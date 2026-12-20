@@ -1,0 +1,324 @@
+// FM-Lite · game/systems/database.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import readExcelFile from 'read-excel-file/universal-single-thread';
+import writeExcelFile from 'write-excel-file/universal-single-thread';
+import { ALL_CLUB_SEEDS, CONFIG, DIVISIONS, DIV_IDS, NATIONS, POSITIONS, divNation } from '../config.js';
+import { AI, ATTRS, ATTR_KEYS, autoSelectLineup, generateAttrs, ovrFromAttrs, tidyUserLineup } from '../engine/match.js';
+import { calcMarketValue, calcWage, clubBaseRating, generatePlayer } from '../factories.js';
+import { getSquad, userLoanees } from '../selectors.js';
+import { addPlayerToClub, positionCounts } from './scouting.js';
+import { clamp } from '../utils.js';
+
+
+
+
+/* ---------- custom database (editor import / export) ---------- */
+
+export const DB_FORMAT = 'fm-lite-database';
+export const POSITION_ALIASES = {
+  GK: 'GK', G: 'GK', GOALKEEPER: 'GK',
+  DEF: 'DEF', D: 'DEF', CB: 'DEF', LB: 'DEF', RB: 'DEF', LWB: 'DEF', RWB: 'DEF', DEFENDER: 'DEF', FB: 'DEF', WB: 'DEF',
+  MID: 'MID', M: 'MID', CM: 'MID', DM: 'MID', CDM: 'MID', AM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID', MIDFIELDER: 'MID',
+  FWD: 'FWD', F: 'FWD', ST: 'FWD', CF: 'FWD', LW: 'FWD', RW: 'FWD', FW: 'FWD', FORWARD: 'FWD', STRIKER: 'FWD',
+};
+export const cleanText = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, max) : '');
+export const cleanColour = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : null);
+export const clubSlot = (id) => Number(String(id).replace('club_', ''));
+
+/** The whole league as an editable file: clubs, colours, reputation and squads with attributes. */
+export function exportDatabase(s) {
+  return {
+    format: DB_FORMAT,
+    version: 1,
+    note: 'Edit names, colours, reputation and squads, then import this file from the Editor or the new-game screen. Attributes are 1-20. Positions: GK, DEF, MID, FWD.',
+    clubs: Object.values(s.clubs).sort((a, b) => clubSlot(a.id) - clubSlot(b.id)).map((c) => ({
+      slot: clubSlot(c.id), name: c.name, short: c.short, primary: c.primary, secondary: c.secondary, reputation: c.reputation, division: c.division || 1,
+      players: getSquad(s, c.id).map((p) => ({ name: p.name, age: p.age, position: p.position, ovr: p.ovr, potential: p.potential, attributes: Object.fromEntries(ATTR_KEYS.map((k, i) => [k, p.at ? p.at[i] : 10])) })),
+    })),
+  };
+}
+
+/** Reads and validates a database file. Throws an Error with a readable message when it can't be used. */
+export function parseDatabase(text) {
+  let raw;
+  try { raw = JSON.parse(text); } catch (e) { throw new Error("That file isn't valid JSON."); }
+  if (raw && raw.calendar && raw.clubs && !Array.isArray(raw.clubs)) throw new Error('That is a saved game, not a database. Use Import on the main menu for saves.');
+  if (!raw || !Array.isArray(raw.clubs)) throw new Error('No "clubs" list found in that file.');
+  const seen = new Set();
+  const clubs = [];
+  raw.clubs.forEach((c, idx) => {
+    if (!c || typeof c !== 'object') return;
+    const slot = Number.isInteger(c.slot) ? c.slot : idx;
+    if (slot < 0 || slot >= ALL_CLUB_SEEDS.length || seen.has(slot)) return;
+    seen.add(slot);
+    const players = Array.isArray(c.players) ? c.players.slice(0, CONFIG.MAX_SQUAD).map((p) => {
+      if (!p || typeof p !== 'object') return null;
+      const name = cleanText(p.name, 40);
+      const position = POSITION_ALIASES[String(p.position || '').toUpperCase().trim()];
+      if (!name || !position) return null;
+      const attrs = {};
+      if (p.attributes && typeof p.attributes === 'object') ATTR_KEYS.forEach((k) => { const v = Number(p.attributes[k]); if (Number.isFinite(v)) attrs[k] = clamp(Math.round(v), 1, 20); });
+      return {
+        name, position,
+        age: clamp(Math.round(Number(p.age) || 25), 15, 42),
+        ovr: Number.isFinite(Number(p.ovr)) ? clamp(Math.round(Number(p.ovr)), 30, 95) : null,
+        potential: Number.isFinite(Number(p.potential)) ? clamp(Math.round(Number(p.potential)), 30, 96) : null,
+        attributes: Object.keys(attrs).length ? attrs : null,
+      };
+    }).filter(Boolean) : null;
+    clubs.push({
+      slot,
+      name: cleanText(c.name, 40) || null,
+      short: cleanText(c.short, 4).toUpperCase() || null,
+      primary: cleanColour(c.primary),
+      secondary: cleanColour(c.secondary),
+      reputation: Number.isFinite(Number(c.reputation)) ? clamp(Math.round(Number(c.reputation)), 40, 95) : null,
+      division: DIV_IDS.includes(c.division) ? c.division : null,
+      players: players && players.length ? players : null,
+    });
+  });
+  if (!clubs.length) throw new Error('No usable clubs found in that file.');
+  return { clubs };
+}
+
+/* ---------- spreadsheet databases (.xlsx / .csv) ----------
+   A spreadsheet is turned into the same database object as a JSON file, then checked by parseDatabase(),
+   so both routes accept and reject exactly the same things. */
+export const SHEET_CLUB_COLS = [['slot', 'Slot'], ['name', 'Club'], ['short', 'Short'], ['primary', 'Primary colour'], ['secondary', 'Secondary colour'], ['reputation', 'Reputation'], ['division', 'Division']];
+export const SHEET_PLAYER_COLS = [['club', 'Club'], ['name', 'Name'], ['age', 'Age'], ['position', 'Position'], ['ovr', 'OVR'], ['potential', 'Potential']];
+export const normHead = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Header text -> field key, for clubs, players and every attribute (by label or key). */
+export let headerMapCache = null;
+/** Built on first use (not when the file loads), so the attribute list is always ready. */
+export const headerMap = () => headerMapCache || (headerMapCache = (() => {
+  const m = {};
+  SHEET_CLUB_COLS.forEach(([k, label]) => { m[`club:${normHead(label)}`] = k; m[`club:${normHead(k)}`] = k; });
+  m['club:name'] = 'name'; m['club:clubname'] = 'name'; m['club:colour1'] = 'primary'; m['club:colour2'] = 'secondary'; m['club:primary'] = 'primary'; m['club:secondary'] = 'secondary';
+  SHEET_PLAYER_COLS.forEach(([k, label]) => { m[`player:${normHead(label)}`] = k; m[`player:${normHead(k)}`] = k; });
+  m['player:player'] = 'name'; m['player:playername'] = 'name'; m['player:pos'] = 'position'; m['player:clubslot'] = 'club'; m['player:team'] = 'club'; m['player:pot'] = 'potential'; m['player:ability'] = 'ovr'; m['player:rating'] = 'ovr';
+  ATTRS.forEach(([key, label]) => { m[`player:${normHead(label)}`] = `at.${key}`; m[`player:${normHead(key)}`] = `at.${key}`; });
+  return m;
+})());
+
+/** Rows (array of arrays, first row = headers) -> objects, with unknown columns ignored. */
+export function rowsToObjects(rows, kind) {
+  const nonEmpty = rows.filter((r) => r && r.some((c) => c !== null && c !== undefined && String(c).trim() !== ''));
+  if (!nonEmpty.length) return [];
+  const heads = nonEmpty[0].map((h) => headerMap()[`${kind}:${normHead(h)}`] || null);
+  return nonEmpty.slice(1).map((r, i) => {
+    const o = { _row: i + 2 };
+    heads.forEach((k, j) => { if (k && r[j] !== null && r[j] !== undefined && String(r[j]).trim() !== '') o[k] = r[j]; });
+    return o;
+  });
+}
+/** Which kind of sheet this is, from its headers. */
+export function sheetKind(rows) {
+  const first = (rows.find((r) => r && r.some((c) => c !== null && String(c).trim() !== '')) || []).map(normHead);
+  if (first.includes('position') || first.includes('pos')) return 'player';
+  if (first.includes('slot') || first.includes('reputation') || first.includes('primarycolour')) return 'club';
+  return null;
+}
+/** A small CSV reader: commas or semicolons, quoted fields, "" escapes. */
+export function parseCsv(text) {
+  const t = text.replace(/^\uFEFF/, '');
+  const firstLine = t.split(/\r?\n/, 1)[0] || '';
+  const sep = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = []; let cur = ''; let q = false;
+  for (let i = 0; i < t.length; i += 1) {
+    const ch = t[i];
+    if (q) {
+      if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i += 1; } else q = false; } else cur += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === sep) { row.push(cur); cur = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i += 1; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += ch;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+/** Clubs and players from a spreadsheet -> the JSON database shape. Throws readable errors. */
+export function sheetsToDatabase(clubRows, playerRows) {
+  const clubs = new Map(); // slot -> club object
+  const nameToSlot = new Map();
+  ALL_CLUB_SEEDS.forEach((seed, i) => nameToSlot.set(normHead(seed.name), i));
+  rowsToObjects(clubRows || [], 'club').forEach((o) => {
+    const slot = Number.isFinite(Number(o.slot)) ? Number(o.slot) : (o.name != null ? nameToSlot.get(normHead(o.name)) : undefined);
+    if (slot === undefined || slot < 0 || slot >= ALL_CLUB_SEEDS.length) throw new Error(`Clubs sheet, row ${o._row}: "Slot" must be a number from 0 to ${ALL_CLUB_SEEDS.length - 1}.`);
+    const c = { slot: Math.round(slot) };
+    if (o.name != null) { c.name = String(o.name); nameToSlot.set(normHead(o.name), c.slot); }
+    if (o.short != null) c.short = String(o.short);
+    if (o.primary != null) c.primary = String(o.primary).startsWith('#') ? String(o.primary) : `#${o.primary}`;
+    if (o.secondary != null) c.secondary = String(o.secondary).startsWith('#') ? String(o.secondary) : `#${o.secondary}`;
+    if (o.reputation != null) c.reputation = Number(o.reputation);
+    if (o.division != null) c.division = Number(o.division);
+    clubs.set(c.slot, c);
+  });
+  const unknown = [];
+  rowsToObjects(playerRows || [], 'player').forEach((o) => {
+    if (o.name == null && o.position == null) return;
+    let slot;
+    if (o.club != null && Number.isFinite(Number(o.club)) && String(o.club).trim() !== '') slot = Math.round(Number(o.club));
+    else if (o.club != null) slot = nameToSlot.get(normHead(o.club));
+    if (slot === undefined || slot < 0 || slot >= ALL_CLUB_SEEDS.length) { unknown.push(`row ${o._row} (${o.club == null ? 'no club' : `"${o.club}"`})`); return; }
+    if (!clubs.has(slot)) clubs.set(slot, { slot });
+    const c = clubs.get(slot);
+    const p = { name: o.name, position: o.position, age: o.age, ovr: o.ovr, potential: o.potential };
+    const at = {};
+    Object.keys(o).forEach((k) => { if (k.startsWith('at.')) at[k.slice(3)] = o[k]; });
+    if (Object.keys(at).length) p.attributes = at;
+    (c.players = c.players || []).push(p);
+  });
+  if (unknown.length) throw new Error(`Players sheet: club not recognised on ${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ` and ${unknown.length - 3} more` : ''}. Use a club name from the Clubs sheet or its slot number.`);
+  if (!clubs.size) throw new Error('No clubs or players found. The first row of each sheet must be the column headings.');
+  return parseDatabase(JSON.stringify({ format: DB_FORMAT, version: 1, clubs: [...clubs.values()] }));
+}
+
+/** Reads a database from a .json, .xlsx or .csv file. */
+export async function readDatabaseFile(file) {
+  const name = (file.name || '').toLowerCase();
+  if (name.endsWith('.xlsx')) {
+    let sheets;
+    try { sheets = await readExcelFile(file); } catch (e) { throw new Error("That spreadsheet couldn't be read. Save it as .xlsx (Excel Workbook) and try again."); }
+    const byName = (n) => sheets.find((s) => normHead(s.sheet) === n);
+    const clubS = byName('clubs') || sheets.find((s) => sheetKind(s.data) === 'club');
+    const playerS = byName('players') || sheets.find((s) => sheetKind(s.data) === 'player');
+    if (!clubS && !playerS) throw new Error('No "Clubs" or "Players" sheet found in that workbook.');
+    return sheetsToDatabase(clubS ? clubS.data : [], playerS ? playerS.data : []);
+  }
+  if (name.endsWith('.csv')) {
+    const rows = parseCsv(await file.text());
+    const kind = sheetKind(rows);
+    if (kind === 'player') return sheetsToDatabase([], rows);
+    if (kind === 'club') return sheetsToDatabase(rows, []);
+    throw new Error('That CSV needs headings in its first row: a players file needs Club, Name, Age and Position; a clubs file needs Slot and Club.');
+  }
+  if (name.endsWith('.xls')) throw new Error('Old .xls files are not supported. In Excel use File → Save As → Excel Workbook (.xlsx).');
+  return parseDatabase(await file.text());
+}
+export const DATABASE_ACCEPT = '.json,.xlsx,.csv,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** The whole league as an Excel workbook: a Read me sheet, Clubs and Players. */
+export async function exportDatabaseXlsx(state) {
+  const db = exportDatabase(state);
+  const head = (labels) => labels.map((v) => ({ value: v, fontWeight: 'bold', backgroundColor: '#1e293b', color: '#ffffff' }));
+  const clubRows = [head(SHEET_CLUB_COLS.map((c) => c[1]))].concat(db.clubs.map((c) => [c.slot, c.name, c.short, c.primary, c.secondary, c.reputation, c.division].map((v) => ({ value: v }))));
+  const attrLabels = ATTRS.map((a) => a[1]);
+  const playerRows = [head([...SHEET_PLAYER_COLS.map((c) => c[1]), ...attrLabels])];
+  db.clubs.forEach((c) => c.players.forEach((p) => {
+    playerRows.push([c.name, p.name, p.age, p.position, p.ovr, p.potential, ...ATTRS.map(([k]) => p.attributes[k])].map((v) => ({ value: v })));
+  }));
+  const readme = [
+    ['FM-Lite database'], [''],
+    ['Edit the Clubs and Players sheets, save as .xlsx, then load the file:'],
+    ['• New career: club selection screen → Load database'],
+    ['• Running game: Editor → Import database'], [''],
+    [`Clubs: Slot 0–${ALL_CLUB_SEEDS.length - 1} picks which club place you are editing (0–39 are the Classic world). Reputation 40–95. Division: a number from the Leagues sheet (new games only; each league keeps 10 clubs from its own country).`],
+    ['Colours: hex codes like #0b3d91.'],
+    ['Players: Club = a club name from the Clubs sheet (or its slot number). Position = GK, DEF, MID, FWD (ST, CB, CM, LW… also work).'],
+    ['OVR 30–95, Potential 30–96, attributes 1–20. Leave any cell empty and the game fills it in sensibly.'],
+    [`At most ${CONFIG.MAX_SQUAD} players per club. A club you list in Players gets exactly those players (topped up if too few).`],
+  ].map((r) => r.map((v, i) => ({ value: v, fontWeight: i === 0 && r === undefined ? 'bold' : undefined })));
+  const leagueRows = [head(['Division', 'Country', 'Tier', 'League'])].concat(DIVISIONS.map((x) => [x.id, NATIONS[x.nation].name, x.tier, x.name].map((v) => ({ value: v }))));
+  return writeExcelFile([
+    { sheet: 'Read me', data: readme, columns: [{ width: 120 }] },
+    { sheet: 'Leagues', data: leagueRows, columns: [{ width: 9 }, { width: 16 }, { width: 6 }, { width: 26 }] },
+    { sheet: 'Clubs', data: clubRows, columns: [{ width: 6 }, { width: 26 }, { width: 7 }, { width: 14 }, { width: 16 }, { width: 11 }, { width: 9 }] },
+    { sheet: 'Players', data: playerRows, columns: [{ width: 24 }, { width: 24 }, { width: 6 }, { width: 9 }, { width: 6 }, { width: 9 }, ...attrLabels.map(() => ({ width: 12 }))] },
+  ]).toBlob();
+}
+
+/** Club seeds with a database's names, colours, reputation and (if it splits 10/10) divisions applied. */
+export function mergedSeeds(db) {
+  const seeds = ALL_CLUB_SEEDS.map((seed) => ({ ...seed }));
+  if (!db) return seeds;
+  db.clubs.forEach((c) => {
+    const seed = seeds[c.slot];
+    if (!seed) return;
+    if (c.name) seed.name = c.name;
+    if (c.short) seed.short = c.short;
+    if (c.primary) seed.primary = c.primary;
+    if (c.secondary) seed.secondary = c.secondary;
+    if (c.reputation) seed.rep = c.reputation;
+    if (c.division) seed.newDivision = c.division;
+  });
+  // Divisions only change if every division keeps its size and clubs stay in their own nation.
+  const ok = DIV_IDS.every((div) => seeds.filter((x) => (x.newDivision || x.division) === div).length === ALL_CLUB_SEEDS.filter((x) => x.division === div).length)
+    && seeds.every((x, i) => !x.newDivision || divNation(x.newDivision) === divNation(ALL_CLUB_SEEDS[i].division));
+  if (ok) seeds.forEach((x) => { if (x.newDivision) x.division = x.newDivision; });
+  seeds.forEach((x) => { delete x.newDivision; });
+  return seeds;
+}
+
+/** Builds a player from a database entry: given attributes win, missing ones are filled to fit the profile. */
+export function playerFromDb(entry, clubId) {
+  const base = entry.ovr || (entry.attributes ? 60 : 62);
+  const p = generatePlayer({ position: entry.position, base, clubId, ageRange: [entry.age, entry.age] });
+  p.name = entry.name;
+  p.age = entry.age;
+  if (entry.attributes) {
+    const at = entry.ovr ? generateAttrs(entry.position, entry.ovr, entry.age) : p.at;
+    Object.entries(entry.attributes).forEach(([k, v]) => { at[AI[k]] = v; });
+    p.at = at;
+    p.ovr = ovrFromAttrs(at, entry.position);
+  } else if (entry.ovr) {
+    p.ovr = entry.ovr;
+    p.at = generateAttrs(entry.position, entry.ovr, entry.age);
+  }
+  const headroom = p.age <= 20 ? 14 : p.age <= 23 ? 8 : p.age <= 27 ? 3 : 0;
+  p.potential = Math.max(p.ovr, entry.potential || p.ovr + headroom);
+  p.value = calcMarketValue(p);
+  p.wage = calcWage(p);
+  return p;
+}
+
+/** Replaces one club's squad with database players (topping up to the minimum squad size if needed). */
+export function replaceSquad(d, clubId, entries) {
+  const club = d.clubs[clubId];
+  club.playerIds.forEach((pid) => {
+    d.market.listings = d.market.listings.filter((l) => l.playerId !== pid);
+    if (d.scouting) d.scouting.shortlist = d.scouting.shortlist.filter((id) => id !== pid);
+    if (d.loans) d.loans.out = d.loans.out.filter((id) => id !== pid);
+    delete d.players[pid];
+  });
+  if (d.loans) userLoanees(d).filter((p) => p.loan.toClubId === clubId).forEach((p) => { delete p.loan; });
+  club.playerIds = [];
+  club.tactics.lineup = [];
+  club.tactics.bench = [];
+  entries.forEach((e) => {
+    const p = playerFromDb(e, null);
+    d.players[p.id] = p;
+    addPlayerToClub(d, p.id, clubId);
+    if (d.scouting && clubId !== d.userClubId) d.scouting.knownPlayers[p.id] = true;
+  });
+  const min = CONFIG.AI_MIN_SQUAD; // short squad lists are topped up to a playable 18
+  let guard = 0;
+  while (club.playerIds.length < min && guard++ < 30) {
+    const counts = positionCounts(d, club);
+    const pos = POSITIONS.slice().sort((a, b) => (counts[a] - CONFIG.SQUAD_TEMPLATE[a]) - (counts[b] - CONFIG.SQUAD_TEMPLATE[b]))[0];
+    const p = generatePlayer({ position: pos, base: clubBaseRating(club.reputation) - 4, clubId: null, ageRange: [18, 30] });
+    d.players[p.id] = p;
+    addPlayerToClub(d, p.id, clubId);
+  }
+  const sel = autoSelectLineup(getSquad(d, clubId), club.tactics.formation);
+  club.tactics.lineup = sel.lineup;
+  club.tactics.bench = sel.bench;
+}
+
+/** Applies a database to a running game: names, colours, reputation; squads only if asked. */
+export function applyDatabase(d, db, { squads }) {
+  let clubs = 0;
+  let players = 0;
+  db.clubs.forEach((c) => {
+    const club = d.clubs[`club_${c.slot}`];
+    if (!club) return;
+    if (c.name) club.name = c.name;
+    if (c.short) club.short = c.short;
+    if (c.primary) club.primary = c.primary;
+    if (c.secondary) club.secondary = c.secondary;
+    if (c.reputation) club.reputation = c.reputation;
+    clubs += 1;
+    if (squads && c.players) { replaceSquad(d, club.id, c.players); players += c.players.length; }
+  });
+  if (d.clubs[d.userClubId]) tidyUserLineup(d);
+  return { clubs, players };
+}

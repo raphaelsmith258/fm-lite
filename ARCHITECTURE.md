@@ -1,0 +1,171 @@
+# How FM-Lite 2.0 is organised
+
+In 1.x the whole game was one 15,600-line file, `src/FootballManager.jsx`. In 2.0 it is split into about 30 files.
+The code itself didn't change: each part was moved as it was. A 3-season test game, played with a fixed seed,
+produces exactly the same result before and after the split (fingerprint `9336f7c6078c2cce`).
+
+## The two halves
+
+```
+src/
+  game/   the game: rules, match engine, AI, saves. Never draws anything.
+  ui/     the screens. Reads the game state and sends actions to the reducer.
+```
+
+**Rule 1:** nothing in `game/` imports from `ui/`. That keeps the game runnable without a screen, which is how
+the test tools (and, later, background simulation) work.
+
+**Rule 2:** the UI changes the game only by dispatching actions to `game/reducer.js`. It never edits state directly.
+
+## game/
+
+| File | What it holds |
+|---|---|
+| `config.js` | `CONFIG` (every tuning number), positions, formations, mentalities |
+| `utils.js` | random numbers, `clamp`, ids |
+| `factories.js` | making players and prospects; market value and wages |
+| `selectors.js` | read-only questions about the state (user club, squad, fixtures, wage bill) |
+| `engine/tactics.js` | positions, roles and duties, how well a player fits a slot |
+| `engine/match.js` | attributes and the match simulation |
+| `engine/boxScore.js` | detailed player stats for a finished match (exact from events, estimated from attributes and possession, own seeded random numbers) |
+| `engine/quickMatch.js` | Quick results for leagues on Quick detail, and which detail each fixture gets |
+| `matchDirector.js` | turns a simulated match into the live pitch view (no drawing) |
+| `systems/scouting.js` | inbox messages, moving players between clubs, scouting, AI youth intake |
+| `systems/aiSquads.js` | AI squad audits, needs, selling and finances |
+| `systems/competitions.js` | cups, draws, prize money, crowds, board mood |
+| `systems/database.js` | spreadsheet and JSON import and export |
+| `systems/career.js` | dressing room, international breaks, national teams |
+| `systems/staff.js` | backroom staff: people, ratings, effects, the staff market and the staff year |
+| `systems/fun.js` | rivals, derbies, manager personas and the other optional modules |
+| `squadReport.js` | the assistant's squad report |
+| `reducer.js` | `gameReducer`: every action (Continue, play match, transfers, new season) |
+| `persistence.js` | saving, loading and old-save migrations |
+| `core.js` | `GameCore`: the headless entry point the test tools use |
+| `simWorker.js` | the background worker: runs the reducer for slow actions |
+
+## ui/
+
+| Folder | What it holds |
+|---|---|
+| `shell/` | `App.jsx` (the app, autosave, Tactical Effectiveness), `TopBar.jsx` (navigation, search, bookmarks) and `simClient.js` (sends slow actions to the worker) |
+| `screens/` | one file per main screen: Home/inbox, Squad, Tactics, League, Club, Academy/scouting, Training, New game |
+| `match/` | live match screen and the pitch canvas |
+| `panels/` | the editor, League detail, Stats (`Stats.jsx`: player Stats tab, league Player stats, match box score), Staff (`Staff.jsx`: staff table, search, profiles), and the larger feature panels (staff, manager, dressing room, deals) |
+| `primitives.jsx` | shared buttons, panels, modals, rating badges |
+
+## Simulation (2.1)
+
+- **Detail levels.** Each fixture is played either by the full engine (`simulateFullMatch`, minute by minute) or the
+  Quick model (`simulateQuickMatch`). `fixtureDetail()` decides: your matches and cup ties are always full; otherwise
+  the league's setting (`state.detail`, set in Game menu → League detail), defaulting to full in your nation and quick
+  elsewhere. `CONFIG.MATCH_DETAIL` can force `'full'` or `'quick'` everywhere (the tests use this).
+- **The Quick model** works out both teams' strength once with the engine's own `teamStrength`, draws the score from
+  Poisson goals (with a Dixon–Coles draw adjustment), then fills in shots, xG, possession, scorers, assists, subs,
+  injuries, fitness and ratings. Its numbers (`QUICK` in `quickMatch.js`) are fitted to 4,000 full-engine matches
+  (`npm run calibrate:quick`). It returns a normal match object, so `applyMatchResult` and every module treat it the same.
+- **Background worker.** `ADVANCE_DAY`, `ADVANCE_UNTIL_MATCH`, `QUICK_SIM_MATCH`, `COMMIT_MATCH` and
+  `START_NEW_SEASON` run in `game/simWorker.js`. The screen shows "Processing…" and ignores clicks until the new state
+  comes back (as `REPLACE_STATE`). If a worker can't start, the action runs on the screen thread as before.
+- **No copies in the worker.** Each worker message already brings its own copy of the state, so the worker turns on
+  `setProduceInPlace(true)` and actions change that copy directly. `npm run test:batch` proves the result is identical.
+- **One copy per action.** On the screen thread every action copies the world once (`produce`). `ADVANCE_UNTIL_MATCH` runs all its days
+  on one copy, and `deepClone` is a plain-data copier about twice as fast as `structuredClone`. This is why game state
+  must stay plain data with no object stored in two places; `npm run test:fingerprint` checks that every day.
+
+## Worlds and leagues (2.2)
+
+- `DIVISIONS` in `config.js` lists every league (18): id, nation, tier, name. A nation can have any number of tiers;
+  `divAbove(div)` / `divBelow(div)` give its neighbours, `nationDivs(nation)` its leagues from the top down.
+- `ALL_CLUB_SEEDS` lists all 180 clubs; a club's id is `club_<index>` (its database Slot). The first 40 are the Classic world.
+- `WORLDS` has `classic` (divisions 1–4) and `big` (all). A career's running leagues are `activeDivs(state)`:
+  `state.world.divisions`, or the classic four when a save has no `world` (all 1.x–2.1 saves, and new Classic careers,
+  which is why a Classic career is identical to 2.1). `ADD_LEAGUES` extends `state.world`; `ensureSecondDivision`
+  creates the clubs at the next season start.
+- Every league has 10 clubs, so all leagues share one calendar (18 rounds). End of season: each pair of neighbouring
+  tiers swaps its bottom 2 and top 2 (all moves are worked out from the final tables before any are applied).
+- The domestic cup is for the nation you manage in (10, 20 or 30 clubs all work). Other nations have no cup yet.
+
+## Staff (2.3)
+
+- `state.people` holds every member of staff (about 400 in Classic, 1,800 in the Big world); `club.staffIds` lists a
+  club's staff. A person has 8 attributes (1–20), a `role`, wage, `contractEnd` (last season of the contract) and history.
+- `STAFF_ROLES` (config.js) gives each role its posts (`slots`) and attribute `weights`; `roleRating(person, role)` is
+  the weighted mix. `roleLevel` is what a club works at in a role (coaches: both posts; an empty post counts as 4/20).
+- `staffEffectFor(state, clubId, key)` maps that level onto `STAFF_EFFECTS` (10/20 = the old 2 stars = neutral) and is
+  used for every club: development (`coach`, `gk` for keepers), training injuries and recovery (`fitness…`), injury
+  length (`physio`), prospect potential (`youth`) and tactics learning (`assistant`, your club).
+- Scouting keeps its own `scouting.scouts` list; `syncScouts` rebuilds it from your club's scouts whenever staff change.
+- `ensureStaff` (from `ensureModules`) creates the staff world for new games, converts pre-2.3 saves (your four old staff
+  and scouts keep their names; scouts keep their ids) and staffs clubs in newly added leagues.
+- Weekly, computer clubs fill empty posts; each season start, staff age, improve or decline, retire, contracts run out
+  (yours leave unless renewed), and bigger clubs may poach your best staff.
+
+## Player stats and transfers (2.4)
+
+- `buildBoxScore(match)` runs on every finished match (full or Quick). Exact from events: minutes, goals, assists,
+  shots, on target, xG, cards, saves, goals conceded, clean sheets. Estimated: passes and completion, key passes and xA,
+  tackles, interceptions, dribbles, fouls, distance, using `BOX` targets per team per 90 (about 455 passes, 16 tackles,
+  10 interceptions…), possession and each player's attributes. It uses its own seeded random numbers, so stats never
+  change a result (a results-only hash over 3 seasons was identical for 2.3 and the stats build before the transfer changes).
+- League matches add to `p.stats` (see `emptyStats`): goals, assists and the detailed stats are league only, so per-90
+  numbers line up. Every fixture keeps team stats (`result.ts`); your matches keep the full box score (`result.box`).
+  Season career rows also keep minutes, xG, xA, key passes, passes, tackles, interceptions and clean sheets.
+- Transfers: computer clubs keep regulars and promising youngsters when contracts end and release others as free agents
+  (`AI_FREE_TRANSFERS`, `aiKeepsPlayer`); squads are topped up from free agents before new players are generated
+  (`FREE_AGENT_TOPUP_MAX`). A regular won't drop to a club more than `STEP_DOWN_TOLERANCE` reputation points smaller
+  unless listed, unhappy, out of the side or 31+ (`playerWouldJoin`, used for computer clubs and your bids). Computer
+  clubs weigh recent form when picking targets (`AI_FORM_WEIGHT`).
+
+## Balance (2.5)
+
+- `tools/test_balance.js` measures how goals and shots are shared inside teams (top scorer's share, forwards' share,
+  league top scorer per game and shots per 90) and the OVR-by-age curve, against real-football ranges.
+- Shot sharing: `ROLE_SHOT_WEIGHT` (config.js) was forwards 6 / midfielders 2.2 / defenders 0.5; now 3.2 / 2.2 / 0.55, and
+  a player's quality counts with exponent `SHOOTER_QUALITY_EXP` (0.5) when picking the shooter.
+- Ageing: decline from 30 (was 31), a little faster, and in-form veterans still decline (half / three quarters).
+- Money and reputation: computer clubs far above their normal budget reinvest part of the excess each season
+  (`AI_BUDGET_COMFORT`, `AI_REINVEST_SHARE`); end-of-season reputation changes are rebalanced per nation so the
+  average doesn't drift up.
+- Match knobs re-tuned with `tools/tune_real.js` (which now starts from the current settings).
+- Player generation (`generatePlayer`): OVR follows `GEN_AGE_CURVE` around the club's level, young players' potential
+  centres on the prime level (`GEN_PRIME`) with rare wonderkids (`GEN_WONDERKID_CHANCE`) and rare prime-age stars
+  (`GEN_STAR_CHANCE`). Before, every age was generated at the same level and youngsters' potential averaged about 11
+  above it, so a new world kept getting stronger for ten seasons before settling.
+- The Quick model (`QUICK` in quickMatch.js) was refitted to the new engine.
+- `test_real_world.js`, `test_balance.js` and `test_real_engine.js` accept `OVERRIDE='{"KEY":value}'` (CONFIG),
+  `SHOTW='{"FWD":3.2}'` (shot weights) and `SEED_BASE=` / `SEED=` to try settings without editing code.
+
+## Saves
+
+- **Browser version:** saves go in the browser's localStorage, as before.
+- **Desktop app:** saves go in a SQLite database, `Documents\FM-Lite\Saves\fm-lite-saves.db`, managed by
+  `electron/storage.cjs`. It uses Node's built-in SQLite (in Electron 38), so nothing needs compiling.
+  Each save is gzip-compressed (about 8–10× smaller) and written in a transaction. There is no size limit; a
+  40,000-player save writes in well under a second. Old 1.x JSON save files are imported the first time
+  they're needed.
+- The game talks to the database only through `window.fmDesktop` (`readSaveSync`, `hasSaveSync`, `writeSave`,
+  `listSaves`), set up in `electron/preload.cjs`.
+
+## Checks to run after any change
+
+```
+npm run test:fingerprint   # must print 71f33bd01d0185b9 unless you meant to change gameplay
+npm run test:storage       # save database
+npm run test:batch         # multi-day continue = day-by-day continue
+npm run test:staff         # staff system
+npm run test:engine        # match realism
+npm run test:world         # 20-season world health
+```
+
+The fingerprint runs with every league on full detail, so it checks the full engine. History: `9336f7c6078c2cce` from
+2.0 to 2.2; `5c44ecf66818d8b9` in 2.3 (staff at every club); `31bd07dbc42b3a9c` in 2.4 (free transfers, player willingness, stats); `71f33bd01d0185b9` from 2.5 (rebalance). If you change gameplay on purpose, the fingerprint will change: check the engine and world tests, then note the new
+fingerprint here.
+
+## Adding something new
+
+- New game rules go in a `game/systems/` file (or a new one), with an action in `reducer.js`.
+- New screens go in `ui/screens/`, using `ui/primitives.jsx`.
+- New tuning numbers go in `CONFIG`, so the tuning tools can reach them.
+- Code that runs when a file loads (not inside a function) must not use things from other game files: the files
+  import each other in a circle, so they might not be ready yet. Put it inside a function, as `headerMap()` in
+  `systems/database.js` does.

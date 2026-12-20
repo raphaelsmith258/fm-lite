@@ -1,0 +1,107 @@
+// FM-Lite · game/utils.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { CONFIG, POS_ORDER } from './config.js';
+
+
+
+/* =============================================================================
+   2. UTILITIES
+   ========================================================================== */
+
+export const rand = (a, b) => a + Math.random() * (b - a);
+export const randInt = (a, b) => Math.floor(rand(a, b + 1));
+export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const round1k = (v) => Math.round(v / 1000) * 1000;
+export const uid = (prefix = 'id') => `${prefix}_${Math.random().toString(36).slice(2, 9)}${(Date.now() % 1e6).toString(36)}`;
+export const other = (side) => (side === 'home' ? 'away' : 'home');
+export const SIDES = ['home', 'away'];
+
+export function weightedPick(items, weight) {
+  const ws = items.map(weight);
+  const total = ws.reduce((a, b) => a + b, 0);
+  if (total <= 0) return items[0];
+  let r = Math.random() * total;
+  for (let i = 0; i < items.length; i += 1) {
+    r -= ws[i];
+    if (r <= 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
+/**
+ * Copies plain game data (objects, arrays, numbers, strings). About twice as fast as structuredClone, which matters
+ * because every action copies the whole world. Game state must stay plain data (it's saved as JSON anyway) and must
+ * not share one object in two places; tools/fingerprint.js checks both.
+ */
+export function deepClone(o) {
+  if (o === null || typeof o !== 'object') return o;
+  if (Array.isArray(o)) {
+    const n = o.length;
+    const a = new Array(n);
+    for (let i = 0; i < n; i += 1) a[i] = deepClone(o[i]);
+    return a;
+  }
+  const r = {};
+  for (const k in o) r[k] = deepClone(o[k]);
+  return r;
+}
+
+let produceInPlace = false;
+/**
+ * The background worker gets its own copy of the state with every message, so it can skip the copy here
+ * (copying the world every day was the biggest cost in big worlds). Only the worker turns this on.
+ */
+export const setProduceInPlace = (on) => { produceInPlace = !!on; };
+
+/** Immutable update helper: clone state, let `recipe` mutate the draft, return the draft. */
+export function produce(state, recipe) {
+  const draft = produceInPlace ? state : deepClone(state);
+  recipe(draft);
+  return draft;
+}
+
+export function formatMoney(v) {
+  const a = Math.abs(v);
+  const s = v < 0 ? '-' : '';
+  if (a >= 1e6) return `${s}${CONFIG.CURRENCY}${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M`;
+  if (a >= 1e3) return `${s}${CONFIG.CURRENCY}${Math.round(a / 1e3)}K`;
+  return `${s}${CONFIG.CURRENCY}${Math.round(a)}`;
+}
+
+export function gameDate(season, day) {
+  const d = new Date(Date.UTC(CONFIG.START_YEAR + season - 1, 7, 1));
+  d.setUTCDate(d.getUTCDate() + day - 1);
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+export const ordinal = (n) => {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
+};
+export const shortName = (n) => {
+  const parts = n.split(' ');
+  return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(' ')}` : n;
+};
+export const surname = (n) => n.split(' ').slice(1).join(' ') || n;
+
+export function hexToRgb(h) {
+  const n = parseInt(h.replace('#', ''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+export function colorDistance(a, b) {
+  const [r1, g1, b1] = hexToRgb(a);
+  const [r2, g2, b2] = hexToRgb(b);
+  return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+}
+/** Stable pseudo-random number in [0, 1) from a string (FNV-1a), used for consistent scouting estimates. */
+export function hashUnit(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 1000) / 1000;
+}
+export const shiftDay = (day, prevDay) => Math.max(1, day - prevDay + 1);
+export const sortByPosition = (a, b) => POS_ORDER[a.position] - POS_ORDER[b.position] || b.ovr - a.ovr;

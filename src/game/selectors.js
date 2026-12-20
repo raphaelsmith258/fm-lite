@@ -1,0 +1,92 @@
+// FM-Lite · game/selectors.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { clubsInDivision } from './factories.js';
+import { sellerQuote } from './systems/aiSquads.js';
+import { clamp, hashUnit, round1k } from './utils.js';
+
+
+
+/* =============================================================================
+   4. SELECTORS (pure, read-only)
+   ========================================================================== */
+
+export const getUserClub = (s) => s.clubs[s.userClubId];
+export const getSquad = (s, clubId) => (s.clubs[clubId]?.playerIds || []).map((id) => s.players[id]).filter(Boolean);
+export const isAvailable = (p) => p.injuryDays <= 0;
+export const involves = (f, clubId) => f.homeId === clubId || f.awayId === clubId;
+export const getWageBill = (s, clubId) => getSquad(s, clubId).reduce((t, p) => t + p.wage, 0);
+export const cupActive = (s) => !!(s.cup && s.cup.season === s.calendar.season);
+export const cupTies = (s) => (cupActive(s) ? s.cup.rounds.flatMap((r) => r.ties) : []);
+/** League fixtures plus this season's drawn cup ties (cup ties carry competition: 'cup'). */
+export const allFixtures = (s) => [...s.fixtures, ...cupTies(s)];
+export const getTodayUserFixture = (s) => allFixtures(s).find((f) => f.day === s.calendar.day && !f.result && involves(f, s.userClubId)) || null;
+export const getNextUserFixture = (s) => allFixtures(s).filter((f) => !f.result && involves(f, s.userClubId)).sort((a, b) => a.day - b.day)[0] || null;
+export const isSeasonOver = (s) => s.fixtures.length > 0 && s.fixtures.every((f) => f.result) && (!cupActive(s) || !!s.cup.winnerId);
+export const fixtureLabel = (f) => (f.competition === 'cup' ? `Cup ${f.roundName}` : `League · Round ${f.round}`);
+
+export const clubDivision = (s, clubId) => (s.clubs[clubId] && s.clubs[clubId].division) || 1;
+export const userDivision = (s) => clubDivision(s, s.userClubId);
+
+/** League table for one division (defaults to the user's division). */
+export function computeTable(s, division = userDivision(s)) {
+  const rows = {};
+  clubsInDivision(s, division).forEach((c) => {
+    rows[c.id] = { clubId: c.id, name: c.name, short: c.short, color: c.primary, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [] };
+  });
+  s.fixtures.filter((f) => f.result).sort((a, b) => a.day - b.day).forEach((f) => {
+    const h = rows[f.homeId];
+    const a = rows[f.awayId];
+    if (!h || !a) return;
+    const { home: hg, away: ag } = f.result;
+    h.p += 1; a.p += 1; h.gf += hg; h.ga += ag; a.gf += ag; a.ga += hg;
+    if (hg > ag) { h.w += 1; a.l += 1; h.pts += 3; h.form.push('W'); a.form.push('L'); }
+    else if (hg < ag) { a.w += 1; h.l += 1; a.pts += 3; a.form.push('W'); h.form.push('L'); }
+    else { h.d += 1; a.d += 1; h.pts += 1; a.pts += 1; h.form.push('D'); a.form.push('D'); }
+  });
+  return Object.values(rows)
+    .map((r) => ({ ...r, gd: r.gf - r.ga, form: r.form.slice(-5) }))
+    .sort((x, y) => y.pts - x.pts || y.gd - x.gd || y.gf - x.gf || x.name.localeCompare(y.name));
+}
+
+/** The club a player turns out for: his loan club while on loan, otherwise his own club. */
+export const playingClubId = (p) => (p && p.loan ? p.loan.toClubId : p && p.clubId);
+export const userLoanees = (s) => ((s.loans && s.loans.out) || []).map((id) => s.players[id]).filter((p) => p && p.loan);
+export const loaneesAt = (s, clubId) => userLoanees(s).filter((p) => p.loan.toClubId === clubId);
+
+export const getTopScorers = (s, n = 10, division = null) => Object.values(s.players)
+  .filter((p) => p.clubId && p.stats.goals > 0 && (division === null || clubDivision(s, playingClubId(p)) === division))
+  .sort((a, b) => b.stats.goals - a.stats.goals || b.stats.assists - a.stats.assists)
+  .slice(0, n);
+
+export const getRecentResults = (s, clubId, n = 5) => s.fixtures
+  .filter((f) => f.result && involves(f, clubId))
+  .sort((a, b) => b.day - a.day)
+  .slice(0, n);
+
+export const isKnown = (s, p) => p.clubId === s.userClubId || !!(s.scouting && s.scouting.knownPlayers[p.id]);
+
+/** Rough rating window for unscouted players — stable per player, always contains the real value. */
+export function estimateRange(p, key) {
+  const width = key === 'ovr' ? 7 : 12;
+  const low = Math.round(p[key] - width * hashUnit(`${p.id}:${key}`));
+  return [clamp(low, 30, 99), clamp(low + width, 30, 99)];
+}
+
+export function teamLevel(s) {
+  const top = getSquad(s, s.userClubId).map((p) => p.ovr).sort((a, b) => b - a).slice(0, 11);
+  return top.length ? top.reduce((a, b) => a + b, 0) / top.length : 60;
+}
+
+/** What the selling club wants: listing price if listed, otherwise a premium that is higher for key players. */
+export function askingPriceFor(s, p) {
+  const listing = s.market.listings.find((l) => l.playerId === p.id);
+  if (listing) return listing.askingPrice;
+  if (!p.clubId) return Math.max(5000, round1k(p.value * 0.3));
+  const quote = sellerQuote(s, s.clubs[p.clubId], p, {});
+  return quote ?? round1k(p.value * 1.6); // untouchable unless the offer is huge
+}
+
+export function resultLetter(f, clubId) {
+  const us = f.homeId === clubId ? f.result.home : f.result.away;
+  const them = f.homeId === clubId ? f.result.away : f.result.home;
+  return us > them ? 'W' : us === them ? 'D' : 'L';
+}

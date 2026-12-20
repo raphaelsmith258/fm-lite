@@ -1,0 +1,70 @@
+{
+  "name": "fm-lite",
+  "productName": "FM-Lite",
+  "version": "2.5.0",
+  "description": "FM-Lite football management game",
+  "author": "Rafi",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "dist": "vite build && electron-builder --win",
+    "build:core": "esbuild tools/core-entry.js --bundle --platform=node --format=cjs --jsx=automatic --loader:.jsx=jsx --outfile=tools/core.cjs --log-level=warning",
+    "test:engine": "npm run build:core && node tools/test_real_engine.js all 4000",
+    "test:world": "npm run build:core && node tools/test_real_world.js 20 3",
+    "tune:engine": "npm run build:core && node tools/tune_real.js 40",
+    "test:fingerprint": "npm run build:core && node tools/fingerprint.js 3",
+    "test:storage": "node tools/test_storage.cjs",
+    "test:batch": "npm run build:core && node tools/test_batch.js",
+    "test:big": "npm run build:core && node tools/test_big_world.js 3",
+    "test:staff": "npm run build:core && node tools/test_staff.js",
+    "test:balance": "npm run build:core && node tools/test_balance.js 2",
+    "calibrate:quick": "npm run build:core && node tools/calibrate_quick.js 4000"
+  },
+  "dependencies": {
+    "read-excel-file": "^9.3.30",
+    "write-excel-file": "^4.1.21"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.1.2",
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0",
+    "lucide-react": "^1.74.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.3.6",
+    "esbuild": "^0.28.2"
+  },
+  "build": {
+    "appId": "com.rafi.fmlite",
+    "productName": "FM-Lite",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "FM-Lite"
+    },
+    "portable": {
+      "artifactName": "FM-Lite-Portable.exe"
+    }
+  }
+}
