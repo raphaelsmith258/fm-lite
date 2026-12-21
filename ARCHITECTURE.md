@@ -159,6 +159,25 @@ the test tools (and, later, background simulation) work.
   importer, plays a Big world headless and checks every fixture list, the calendar, promotion/relegation and league
   sizes; `BY_LEAGUE=1` adds budgets, debt and ratings per league.
 
+## 3D match view (2.7, step 1)
+
+- `src/ui/match/Pitch3D.jsx` draws the same match-director state as `PitchCanvas.jsx` (2D) with three.js, so the
+  engine, results, highlights and timing are identical; it is only another way of drawing. The match screen has a
+  2D/3D switch (remembered in localStorage as `fmlite.matchView`). `Match.jsx` keeps the director state in
+  `visualRef`, shared by both views, so switching mid-match keeps any pending highlights.
+- Loaded with `React.lazy`: three.js is in the Pitch3D chunk and only downloads the first time 3D is picked.
+- World units are metres (x along the pitch, z across, y up; `wx`/`wz` convert the director's 0–1 positions).
+  Players are simple figures built from primitives with swinging legs/arms driven by their speed; long passes and
+  crosses lift the ball on an arc. One broadcast camera on the near touchline follows the ball.
+- Text (status pill, flash, banners, shirt numbers, the ball carrier's name) is HTML over the canvas, placed by
+  projecting 3D positions. Don't switch these to three.js sprites: sprite labels turned the whole frame white on
+  the software (llvmpipe) driver, and some players' PCs may behave the same.
+- No WebGL → `onFail` → the match screen falls back to 2D with a note.
+- Check page: `npm run view3d` opens a real new game and a live match in the 3D view (`?view=2D`, `?speed=4`,
+  `?tick=300`, `?play=0`). It sets `window.FM3D_CAPTURE`, which keeps the drawing buffer for screenshots and exposes
+  the renderer as `window.__fm3d`.
+- Next steps: cameras and replays, ball flight and keeper dives, better player bodies, stadiums.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

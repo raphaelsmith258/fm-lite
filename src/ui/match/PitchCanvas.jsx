@@ -210,7 +210,7 @@ export function drawPitch(ctx, v, m, revealedScore, k = 1) {
  * Canvas host. Reports to the match screen through `directorRef`
  * ({ highlight }) and `onReveal(count)`, never through the match object.
  */
-export function PitchCanvas({ matchRef, speedRef, pausedRef, directorRef, onReveal }) {
+export function PitchCanvas({ matchRef, speedRef, pausedRef, directorRef, onReveal, visualRef }) {
   const canvasRef = useRef(null);
   const onRevealRef = useRef(onReveal);
   useEffect(() => { onRevealRef.current = onReveal; }, [onReveal]);
@@ -223,7 +223,9 @@ export function PitchCanvas({ matchRef, speedRef, pausedRef, directorRef, onReve
     canvas.width = PITCH.W * dpr;
     canvas.height = PITCH.H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const visual = createPitchVisual(matchRef.current);
+    // 2.7: the director state can be shared with the 3D view, so switching views keeps pending highlights.
+    const visual = (visualRef && visualRef.current) || createPitchVisual(matchRef.current);
+    if (visualRef) visualRef.current = visual;
     let raf;
     let last = performance.now();
     let lastReveal = -1;
@@ -248,6 +250,6 @@ export function PitchCanvas({ matchRef, speedRef, pausedRef, directorRef, onReve
       cancelAnimationFrame(raf);
       directorRef.current = { highlight: false };
     };
-  }, [matchRef, speedRef, pausedRef, directorRef]);
+  }, [matchRef, speedRef, pausedRef, directorRef, visualRef]);
   return <canvas ref={canvasRef} style={{ aspectRatio: `${PITCH.W} / ${PITCH.H}` }} className="block h-auto w-full rounded-lg ring-1 ring-slate-800" />;
 }

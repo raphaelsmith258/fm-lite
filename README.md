@@ -68,6 +68,12 @@ See **TESTING.md** for what the tests check and how to tune the settings.
 
 See **ARCHITECTURE.md** for where each part of the game lives and the rules for adding new code.
 
+### 3D match view
+
+On the match screen, switch between **2D** and **3D** next to the Pause button; the game remembers your choice. The
+3D view shows the same match as 2D (same events and highlights), with a camera that follows the ball. It needs
+WebGL; if your PC doesn't have it, the match is shown in 2D.
+
 ### Custom database (players, clubs)
 
 Make your own players and clubs in Excel, then load them:

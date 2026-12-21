@@ -1,6 +1,6 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { AlertTriangle, Award, Check, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG, DIVISION_NAMES, FORMATIONS, MENTALITY, PRESSING, TEAM_TALKS, giveTeamTalk, sharpOf, suggestedTalk, talkSituation } from '../../game/config.js';
 import { AI, activeSlots, beginPeriod, makeSubstitution, setMatchTactics, simulateToEnd, stepMatchMinute } from '../../game/engine/match.js';
 import { INSTRUCTIONS, XG_KIND_LABEL, instrOf, likelyXI, matchShots, piOf, predictAiPlan, spOf } from '../../game/engine/tactics.js';
@@ -9,6 +9,11 @@ import { clubDivision, computeTable, fixtureLabel, getUserClub } from '../../gam
 import { isDerby } from '../../game/systems/fun.js';
 import { SIDES, ordinal, surname } from '../../game/utils.js';
 import { PitchCanvas } from './PitchCanvas.jsx';
+
+// 2.7: the 3D view (three.js) only downloads the first time it's picked.
+const Pitch3D = lazy(() => import('./Pitch3D.jsx'));
+const VIEW_KEY = 'fmlite.matchView';
+const savedView = () => { try { return localStorage.getItem(VIEW_KEY) === '3D' ? '3D' : '2D'; } catch { return '2D'; } };
 import { DerbyTag, ManagerLine, MatchRating, PlayerName } from '../panels/Features.jsx';
 import { Btn, ClubDot, FitnessBar, Modal, PlayerStars, Segmented, starReference, useMediaQuery } from '../primitives.jsx';
 import { ClubBadge } from '../screens/Home.jsx';
@@ -392,6 +397,18 @@ export function MatchScreen({ initialMatch, onFinish }) {
   const [tweaks, setTweaks] = useState({});
   const narrow = useMediaQuery('(max-width: 1023px)');
   const directorRef = useRef({ highlight: false });
+  const visualRef = useRef(null); // director state shared by the 2D and 3D views
+  const [pitchView, setPitchView] = useState(savedView);
+  const [viewNote, setViewNote] = useState('');
+  const choosePitchView = useCallback((v) => {
+    setPitchView(v);
+    setViewNote('');
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage off: the choice lasts this match only */ }
+  }, []);
+  const on3DFail = useCallback(() => {
+    setPitchView('2D');
+    setViewNote("3D isn't available on this computer (no WebGL), so the match is shown in 2D.");
+  }, []);
   const [revealed, setRevealed] = useState(initialMatch.events.length);
   const [subOut, setSubOut] = useState('');
   const [subIn, setSubIn] = useState('');
@@ -470,7 +487,14 @@ export function MatchScreen({ initialMatch, onFinish }) {
 
         <div className="grid gap-2 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-2 sm:space-y-3">
-            <PitchCanvas matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} />
+            {pitchView === '3D' ? (
+              <Suspense fallback={<div style={{ aspectRatio: '840 / 560' }} className="flex w-full items-center justify-center rounded-lg bg-slate-950 text-sm text-slate-400 ring-1 ring-slate-800">Loading 3D view…</div>}>
+                <Pitch3D matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} onFail={on3DFail} />
+              </Suspense>
+            ) : (
+              <PitchCanvas matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} />
+            )}
+            {viewNote && <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">{viewNote}</div>}
             {match.phase === 'ht' && side && <TeamTalkPanel match={match} side={side} onTalk={(id) => commit(giveTeamTalk(matchRef.current, side, id))} />}
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 p-2 sm:p-3">
               {match.phase === 'pre' && <Btn variant="primary" onClick={startPeriod}><Play className="h-4 w-4" /> Kick Off</Btn>}
@@ -485,6 +509,7 @@ export function MatchScreen({ initialMatch, onFinish }) {
                   <Check className="h-4 w-4" /> {pendingHighlights ? 'Skip highlights & finish' : 'Finish & Continue'}
                 </Btn>
               )}
+              <Segmented size="sm" options={['2D', '3D']} value={pitchView} onChange={choosePitchView} />
               <div className="ml-1 hidden items-center gap-1.5 text-xs text-slate-400 sm:flex"><Gauge className="h-4 w-4" /> Speed</div>
               <Segmented size="sm" options={['1x', '2x', '4x']} value={`${speed}x`} onChange={(v) => setSpeed(parseInt(v, 10))} />
               {match.phase !== 'ft' && (
