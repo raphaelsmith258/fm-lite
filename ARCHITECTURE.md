@@ -220,6 +220,22 @@ the test tools (and, later, background simulation) work.
 - The Close camera never goes past z = 43 (it would end up inside the near stand).
 - Next steps (ideas): crowd noise, mascots and tunnels, club-specific stadium shapes.
 
+## Look and feel (2.12)
+
+- The whole game is styled with Tailwind classes, and almost every screen uses the `slate` colours. `src/index.css`
+  redefines the slate scale in `@theme` (a deeper midnight blue-black), so changing those 11 values re-tones every
+  screen at once. The font is Inter Variable, bundled offline through `@fontsource-variable/inter` (the desktop
+  app's CSP blocks web fonts).
+- Shared building blocks in `ui/primitives.jsx`: `Panel` is a glass card (hairline ring, soft gradient, icon chip
+  in the header); `Btn` variants have gradients and a press effect; `Segmented` is a pill switch; `Modal` and
+  `Toast` blur what's behind them; the rating and position badges are softer tinted chips.
+- The desktop header (`FMNav` in `ui/shell/App.jsx`) keeps the FM27 layout (section tabs with drop-downs, sub-menu
+  row, quick buttons, bookmarks). It is now dark glass with a soft wash and a thin top line in the club's colours.
+  The active tab gets an underline in the club colour (CSS variable `--club-accent`). The section bar sits above
+  the sub-menu row (`z-20` over `z-10`) so its drop-downs aren't hidden.
+- New screens should use `Panel`/`Btn`/`Segmented` and the slate scale rather than hard-coded colours, so they
+  follow the theme.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

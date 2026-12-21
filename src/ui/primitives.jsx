@@ -33,11 +33,11 @@ export function useMediaQuery(query) {
 
 export function Panel({ title, icon: Icon, right, children, className = '', bodyClass = 'p-3 sm:p-4' }) {
   return (
-    <section className={`rounded-xl border border-slate-800 bg-slate-900/70 shadow-lg shadow-black/20 ${className}`}>
+    <section className={`rounded-2xl bg-gradient-to-b from-white/[0.045] to-white/[0.02] shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset,0_10px_30px_-12px_rgba(0,0,0,0.6)] ring-1 ring-white/[0.06] backdrop-blur-sm ${className}`}>
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2.5 sm:px-4">
-          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
-            {Icon && <Icon className="h-4 w-4 text-emerald-400" />}
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.05] px-3 py-2.5 sm:px-4">
+          <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+            {Icon && <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/15"><Icon className="h-3.5 w-3.5" /></span>}
             {title}
           </h3>
           {right}
@@ -50,16 +50,16 @@ export function Panel({ title, icon: Icon, right, children, className = '', body
 
 export function Btn({ children, onClick, variant = 'default', size = 'md', disabled = false, className = '', title }) {
   const variants = {
-    primary: 'bg-emerald-500 text-slate-950 hover:bg-emerald-400 shadow shadow-emerald-500/20',
-    default: 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700',
-    danger: 'bg-rose-600 text-white hover:bg-rose-500',
-    ghost: 'text-slate-300 hover:bg-slate-800',
-    warn: 'bg-amber-500 text-slate-950 hover:bg-amber-400',
+    primary: 'bg-gradient-to-b from-emerald-400 to-emerald-500 text-emerald-950 shadow-[0_6px_18px_-6px_rgba(16,185,129,0.55)] hover:from-emerald-300 hover:to-emerald-400',
+    default: 'bg-white/[0.06] text-slate-100 ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.1] hover:ring-white/[0.14]',
+    danger: 'bg-rose-500/90 text-white shadow-[0_6px_18px_-8px_rgba(244,63,94,0.6)] hover:bg-rose-500',
+    ghost: 'text-slate-300 hover:bg-white/[0.06] hover:text-white',
+    warn: 'bg-gradient-to-b from-amber-300 to-amber-400 text-amber-950 hover:from-amber-200 hover:to-amber-300',
   };
   const sizes = { sm: 'px-2.5 py-1.5 text-xs md:px-2 md:py-1', md: 'px-3 py-2 text-sm md:py-1.5', lg: 'px-4 py-2 text-sm' };
   return (
     <button type="button" title={title} onClick={onClick} disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${variants[variant]} ${sizes[size]} ${className}`}>
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${variants[variant]} ${sizes[size]} ${className}`}>
       {children}
     </button>
   );
@@ -67,10 +67,10 @@ export function Btn({ children, onClick, variant = 'default', size = 'md', disab
 
 export function Segmented({ options, value, onChange, size = 'md' }) {
   return (
-    <div className="inline-flex flex-wrap rounded-lg border border-slate-700 bg-slate-950/60 p-0.5">
+    <div className="inline-flex flex-wrap rounded-lg bg-black/30 p-0.5 ring-1 ring-inset ring-white/[0.07]">
       {options.map((o) => (
         <button key={o} type="button" onClick={() => onChange(o)}
-          className={`rounded-md ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm'} font-medium transition ${value === o ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`}>
+          className={`rounded-md ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm'} font-medium transition duration-150 ${value === o ? 'bg-white/[0.12] text-white shadow-[0_1px_0_0_rgba(255,255,255,0.08)_inset] ring-1 ring-inset ring-white/10' : 'text-slate-400 hover:text-slate-100'}`}>
           {o}
         </button>
       ))}
@@ -88,9 +88,9 @@ export function Modal({ title, onClose, children, wide = false }) {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className={`flex max-h-[92vh] w-full flex-col ${wide === 'xl' ? 'sm:max-w-6xl' : wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} rounded-t-2xl border border-slate-700 bg-slate-900 shadow-2xl sm:rounded-xl`}>
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-800 px-4 py-3 sm:px-5">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-md sm:items-center sm:p-4">
+      <div className={`flex max-h-[92vh] w-full flex-col ${wide === 'xl' ? 'sm:max-w-6xl' : wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} rounded-t-2xl bg-slate-900/95 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 sm:rounded-2xl`}>
+        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-3 sm:px-5">
           <h2 className="text-base font-semibold text-slate-100">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded p-2 text-slate-400 hover:bg-slate-800 hover:text-slate-100 sm:p-1"><X className="h-5 w-5 sm:h-4 sm:w-4" /></button>
         </div>
@@ -102,25 +102,25 @@ export function Modal({ title, onClose, children, wide = false }) {
 
 export function Toast({ toast }) {
   if (!toast) return null;
-  const tone = toast.tone === 'error' ? 'border-rose-500/50 bg-rose-950/90 text-rose-100' : toast.tone === 'success' ? 'border-emerald-500/50 bg-emerald-950/90 text-emerald-100' : 'border-slate-600 bg-slate-900/95 text-slate-100';
-  return <div key={toast.id} className={`fixed inset-x-3 bottom-20 z-[60] rounded-lg border px-4 py-3 text-sm shadow-xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm ${tone}`}>{toast.text}</div>;
+  const tone = toast.tone === 'error' ? 'border-rose-400/30 bg-rose-950/80 text-rose-100' : toast.tone === 'success' ? 'border-emerald-400/30 bg-emerald-950/80 text-emerald-100' : 'border-white/10 bg-slate-900/90 text-slate-100';
+  return <div key={toast.id} className={`fixed inset-x-3 bottom-20 z-[60] rounded-xl border px-4 py-3 text-sm shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)] backdrop-blur-md sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm ${tone}`}>{toast.text}</div>;
 }
 
-export const ratingTone = (r) => (r >= 80 ? 'bg-emerald-500/20 text-emerald-300 ring-emerald-500/40'
-  : r >= 70 ? 'bg-lime-500/20 text-lime-300 ring-lime-500/40'
-    : r >= 60 ? 'bg-yellow-500/20 text-yellow-300 ring-yellow-500/40'
-      : r >= 50 ? 'bg-orange-500/20 text-orange-300 ring-orange-500/40'
-        : 'bg-rose-500/20 text-rose-300 ring-rose-500/40');
+export const ratingTone = (r) => (r >= 80 ? 'bg-emerald-400/15 text-emerald-300 ring-emerald-400/25'
+  : r >= 70 ? 'bg-lime-400/15 text-lime-300 ring-lime-400/25'
+    : r >= 60 ? 'bg-yellow-400/15 text-yellow-200 ring-yellow-400/25'
+      : r >= 50 ? 'bg-orange-400/15 text-orange-300 ring-orange-400/25'
+        : 'bg-rose-400/15 text-rose-300 ring-rose-400/25');
 
 export const RatingBadge = ({ value }) => (
-  <span className={`inline-flex min-w-[2.1rem] justify-center rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ring-1 ${ratingTone(value)}`}>{value}</span>
+  <span className={`inline-flex min-w-[2.1rem] justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ring-1 ring-inset ${ratingTone(value)}`}>{value}</span>
 );
 
-export const POS_STYLE = { GK: 'bg-amber-500/15 text-amber-300', DEF: 'bg-sky-500/15 text-sky-300', MID: 'bg-emerald-500/15 text-emerald-300', FWD: 'bg-rose-500/15 text-rose-300' };
+export const POS_STYLE = { GK: 'bg-amber-400/10 text-amber-300 ring-1 ring-inset ring-amber-400/20', DEF: 'bg-sky-400/10 text-sky-300 ring-1 ring-inset ring-sky-400/20', MID: 'bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/20', FWD: 'bg-rose-400/10 text-rose-300 ring-1 ring-inset ring-rose-400/20' };
 /** Position badge: shows the detailed position (CB, LW, DM…) when known, coloured by its group. Hover shows second positions. */
 export const PosBadge = ({ pos, dpos, alt }) => (
   <span title={dpos && DPOS[dpos] ? `${DPOS[dpos].name}${alt && alt.length ? ` · also ${alt.join(', ')}` : ''}` : undefined}
-    className={`inline-block w-10 rounded px-1 py-0.5 text-center text-[11px] font-bold ${POS_STYLE[pos]}`}>
+    className={`inline-block w-10 rounded-md px-1 py-0.5 text-center text-[11px] font-semibold ${POS_STYLE[pos]}`}>
     {dpos || pos}{alt && alt.length ? <span className="opacity-60">+</span> : null}
   </span>
 );
@@ -129,7 +129,7 @@ export function FitnessBar({ value }) {
   const tone = value >= 85 ? 'bg-emerald-400' : value >= 70 ? 'bg-lime-400' : value >= 55 ? 'bg-amber-400' : 'bg-rose-500';
   return (
     <div className="flex items-center gap-1.5">
-      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-800"><div className={`h-full ${tone}`} style={{ width: `${clamp(value, 0, 100)}%` }} /></div>
+      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.06]"><div className={`h-full rounded-full ${tone}`} style={{ width: `${clamp(value, 0, 100)}%` }} /></div>
       <span className="w-7 text-right text-[11px] tabular-nums text-slate-400">{Math.round(value)}</span>
     </div>
   );

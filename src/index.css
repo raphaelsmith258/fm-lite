@@ -1,9 +1,47 @@
 @import "tailwindcss";
-html, body { background: #020617; }
+
+/* 2.12 design system: a deeper midnight palette (every screen uses the slate scale, so this re-tones the whole
+   game), Inter, and a softer page background. */
+@theme {
+  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --color-slate-50: #f6f8fc;
+  --color-slate-100: #eceff6;
+  --color-slate-200: #d6dbe7;
+  --color-slate-300: #b3bbcd;
+  --color-slate-400: #8690a8;
+  --color-slate-500: #5f6982;
+  --color-slate-600: #414a61;
+  --color-slate-700: #2b3246;
+  --color-slate-800: #1a2033;
+  --color-slate-900: #10141f;
+  --color-slate-950: #080a12;
+}
+
+html, body { background: #080a12; }
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01", "ss03";
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(1200px 500px at 12% -10%, rgba(99, 102, 241, 0.10), transparent 60%),
+    radial-gradient(900px 420px at 95% 0%, rgba(217, 70, 239, 0.07), transparent 60%),
+    #080a12;
+  background-attachment: fixed;
+}
+h1, h2, h3, h4 { letter-spacing: -0.01em; }
+::selection { background: rgba(16, 185, 129, 0.35); }
+:focus-visible { outline: 2px solid rgba(52, 211, 153, 0.6); outline-offset: 2px; }
+
 /* Desktop feel: no text selection on UI chrome, thin dark scrollbars. */
 body { user-select: none; }
 input, textarea, select, pre { user-select: text; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #0f172a; }
-::-webkit-scrollbar-thumb { background: #334155; border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: #475569; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2b3246; border-radius: 9999px; border: 2px solid #080a12; }
+::-webkit-scrollbar-thumb:hover { background: #414a61; }
+
+/* Tables: quieter headers and hover rows wherever tables are used. */
+@layer base {
+  th { font-weight: 600; }
+  tbody tr { transition: background-color 120ms ease; }
+}

@@ -974,24 +974,24 @@ export function NavDropdown({ label, active, items, onPick, big = false, current
     <div className="relative" onMouseEnter={enter} onMouseLeave={leave}>
       <button type="button" onClick={() => (big ? onPick(items[0]) : setOpen((o) => !o))}
         className={big
-          ? `flex items-center gap-1 px-2.5 py-3 text-[13px] font-black uppercase tracking-wide transition ${active ? 'text-white' : 'text-white/70 hover:text-white'}`
-          : `flex items-center gap-1 border-b-2 px-2 py-2 text-[13px] transition ${active ? 'border-white font-semibold text-white' : 'border-transparent text-slate-300 hover:text-white'}`}>
+          ? `flex h-full items-center gap-1 px-3 text-[12.5px] font-semibold uppercase tracking-[0.08em] transition ${active ? 'text-white' : 'text-white/55 hover:text-white'}`
+          : `flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[13px] transition ${active ? 'bg-white/[0.08] font-medium text-white' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>
         {label}<ChevronsDown className={`h-3 w-3 opacity-60 transition ${open ? 'rotate-180' : ''}`} />
       </button>
-      {big && active && <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t bg-white" />}
+      {big && active && <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full" style={{ background: 'var(--club-accent, #fff)', boxShadow: '0 0 12px var(--club-accent, #fff)' }} />}
       {open && (
-        <div className="absolute left-0 top-full z-50 min-w-[190px] rounded-lg border border-white/10 bg-slate-900/98 p-1 shadow-2xl shadow-black/60 backdrop-blur">
+        <div className="absolute left-0 top-full z-50 mt-1 min-w-[200px] rounded-xl bg-slate-900/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl">
           {items.map((it) => (it.children ? (
             <div key={it.id} className="py-0.5">
               <div className="px-3 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">{it.label}</div>
               {it.children.map((c) => (
                 <button key={c.id} type="button" onClick={() => { setOpen(false); onPick(c); }}
-                  className={`block w-full rounded-md px-4 py-1.5 text-left text-sm ${current === c.id ? 'bg-white/10 text-white' : 'text-slate-200 hover:bg-white/5'}`}>{c.label}</button>
+                  className={`block w-full rounded-lg px-4 py-1.5 text-left text-[13px] transition ${current === c.id ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'}`}>{c.label}</button>
               ))}
             </div>
           ) : (
             <button key={it.id} type="button" onClick={() => { setOpen(false); onPick(it); }}
-              className={`block w-full rounded-md px-3 py-1.5 text-left text-sm ${current === it.id ? 'bg-white/10 text-white' : 'text-slate-200 hover:bg-white/5'}`}>{it.label}</button>
+              className={`block w-full rounded-lg px-3 py-1.5 text-left text-[13px] transition ${current === it.id ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'}`}>{it.label}</button>
           )))}
         </div>
       )}
@@ -1003,11 +1003,11 @@ export function NavDropdown({ label, active, items, onPick, big = false, current
 export function StripTile({ icon: Icon, title, line, tone = 'text-slate-400', onClick, badge }) {
   return (
     <button type="button" onClick={onClick}
-      className="group flex min-w-[170px] flex-1 items-center gap-2.5 rounded-lg border border-white/5 bg-slate-900/70 px-3 py-2 text-left transition hover:border-white/15 hover:bg-slate-800/80">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white/5"><Icon className="h-4 w-4 text-slate-200" /></span>
+      className="group flex min-w-[170px] flex-1 items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2.5 text-left ring-1 ring-inset ring-white/[0.06] transition duration-150 hover:-translate-y-px hover:bg-white/[0.06] hover:ring-white/[0.12]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-white/[0.1] to-white/[0.02] ring-1 ring-inset ring-white/[0.08]"><Icon className="h-4 w-4 text-slate-100" /></span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-100">{title}{badge}</span>
-        <span className={`block truncate text-[11px] ${tone}`}>{line}</span>
+        <span className="flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.06em] text-slate-400">{title}{badge}</span>
+        <span className={`block truncate text-[13px] font-medium ${tone === 'text-slate-400' ? 'text-slate-100' : tone}`}>{line}</span>
       </span>
       <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-600 transition group-hover:text-slate-300" />
     </button>
@@ -1091,20 +1091,21 @@ export function FMNav({ state, dispatch, ui, nav, unread }) {
   const today = getTodayUserFixture(state);
   const seasonOver = isSeasonOver(state);
   let primary;
-  if (today) primary = <button type="button" onClick={ui.openPreMatch} className="flex h-full items-center gap-2 bg-amber-500 px-5 text-sm font-black uppercase tracking-wide text-slate-950 hover:bg-amber-400"><Play className="h-4 w-4" /> Play Match</button>;
-  else if (seasonOver) primary = <button type="button" onClick={() => dispatch({ type: 'START_NEW_SEASON' })} className="flex h-full items-center gap-2 bg-emerald-500 px-5 text-sm font-black uppercase tracking-wide text-slate-950 hover:bg-emerald-400"><Repeat className="h-4 w-4" /> New Season</button>;
-  else primary = <button type="button" onClick={() => dispatch({ type: 'ADVANCE_DAY' })} className="flex h-full items-center gap-2 bg-gradient-to-r from-fuchsia-600 to-pink-500 px-6 text-sm font-black uppercase tracking-wide text-white hover:from-fuchsia-500 hover:to-pink-400">Continue <ChevronRight className="h-4 w-4" /></button>;
-  const arrow = 'flex h-8 w-8 items-center justify-center rounded-md bg-black/25 text-white/80 transition hover:bg-black/40 disabled:opacity-30';
+  if (today) primary = <button type="button" onClick={ui.openPreMatch} className="my-2 mr-3 flex items-center gap-2 rounded-lg bg-gradient-to-b from-amber-300 to-amber-400 px-4 text-[13px] font-semibold text-amber-950 shadow-[0_8px_22px_-8px_rgba(251,191,36,0.7)] transition hover:from-amber-200 hover:to-amber-300 active:scale-[0.98]"><Play className="h-4 w-4" /> Play Match</button>;
+  else if (seasonOver) primary = <button type="button" onClick={() => dispatch({ type: 'START_NEW_SEASON' })} className="my-2 mr-3 flex items-center gap-2 rounded-lg bg-gradient-to-b from-emerald-300 to-emerald-400 px-4 text-[13px] font-semibold text-emerald-950 shadow-[0_8px_22px_-8px_rgba(16,185,129,0.7)] transition hover:from-emerald-200 hover:to-emerald-300 active:scale-[0.98]"><Repeat className="h-4 w-4" /> New Season</button>;
+  else primary = <button type="button" onClick={() => dispatch({ type: 'ADVANCE_DAY' })} className="my-2 mr-3 flex items-center gap-2 rounded-lg bg-gradient-to-r from-fuchsia-500 to-pink-500 px-5 text-[13px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(236,72,153,0.75)] ring-1 ring-inset ring-white/20 transition hover:brightness-110 active:scale-[0.98]">Continue <ChevronRight className="h-4 w-4" /></button>;
+  const arrow = 'flex h-7 w-7 items-center justify-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-25';
   return (
-    <header className="sticky top-0 z-30 hidden md:block">
-      {/* section bar, tinted with the club's colours */}
-      <div className="relative flex h-12 items-stretch border-b border-black/40" style={{ background: `linear-gradient(90deg, ${club.primary} 0%, ${club.primary} 18%, #0b1530 60%, #0b1530 100%)` }}>
-        <div className="absolute inset-0 bg-black/35" />
+    <header className="sticky top-0 z-30 hidden md:block" style={{ '--club-accent': club.primary }}>
+      {/* section bar: dark glass with a soft wash and a thin line in the club's colours */}
+      <div className="relative z-20 flex h-[52px] items-stretch border-b border-white/[0.06] bg-[#0a0d17]/85 backdrop-blur-xl">
+        <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(600px 120px at 0% 0%, ${club.primary}55, transparent 70%)` }} />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px]" style={{ background: `linear-gradient(90deg, ${club.primary}, ${club.secondary || club.primary} 35%, transparent 75%)` }} />
         <div className="relative flex items-center gap-1.5 pl-3 pr-2">
           <button type="button" className={arrow} onClick={nav.back} disabled={!nav.canBack} title="Back"><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" className={arrow} onClick={nav.forward} disabled={!nav.canForward} title="Forward"><ChevronRight className="h-4 w-4" /></button>
           <button type="button" onClick={() => ui.navigate('club.overview')} title={club.name}
-            className="ml-1 flex h-9 w-9 items-center justify-center rounded-full text-[11px] font-black ring-2 ring-white/30" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</button>
+            className="ml-1.5 mr-2 flex h-8 w-8 items-center justify-center rounded-lg text-[10.5px] font-extrabold shadow-[0_4px_14px_-4px_rgba(0,0,0,0.7)] ring-1 ring-white/20 transition hover:scale-105" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</button>
         </div>
         <nav className="relative flex items-stretch">
           {NAV_SECTIONS.map((s) => (
@@ -1113,42 +1114,42 @@ export function FMNav({ state, dispatch, ui, nav, unread }) {
           ))}
         </nav>
         <div className="relative ml-auto flex items-center gap-2 pr-0">
-          <div className="w-56"><GlobalSearch state={state} ui={ui} /></div>
+          <div className="w-40 2xl:w-60"><GlobalSearch state={state} ui={ui} /></div>
           {state.deadline && !state.deadline.done && state.deadline.day === state.calendar.day && ui.openDeadline && (
             <button type="button" onClick={ui.openDeadline} className="flex shrink-0 animate-pulse items-center gap-1.5 rounded-md bg-amber-500 px-2.5 py-1.5 text-[11px] font-black uppercase text-slate-950">
               <Timer className="h-3.5 w-3.5" /> Deadline {String(Math.min(state.deadline.hour, DEADLINE_CLOSE)).padStart(2, '0')}:00
             </button>
           )}
           <GameMenu actions={ui.saveActions || []} dispatch={dispatch} prefs={ui.prefs} setPrefs={ui.setPrefs} />
-          <div className="pl-2 text-right leading-tight">
-            <div className="text-[12px] font-bold text-white">{gameDate(state.calendar.season, state.calendar.day)}</div>
-            <div className="text-[10px] text-white/60">Season {state.calendar.season} · {DIVISION_NAMES[club.division || 1]}</div>
+          <div className="whitespace-nowrap pl-2 text-right leading-tight">
+            <div className="text-[12.5px] font-semibold tabular-nums text-white">{gameDate(state.calendar.season, state.calendar.day)}</div>
+            <div className="hidden text-[10.5px] text-white/45 2xl:block">Season {state.calendar.season} · {DIVISION_NAMES[club.division || 1]}</div>
           </div>
           {primary}
         </div>
       </div>
       {/* sub-menu bar */}
-      <div className="flex items-center gap-1 border-b border-white/5 bg-[#0b1226]/95 px-3 backdrop-blur">
-        <span className="mr-2 text-[13px] font-black text-white">{section.label}</span>
+      <div className="relative z-10 flex items-center gap-1 border-b border-white/[0.05] bg-[#0a0d17]/70 px-4 py-1.5 backdrop-blur-xl">
+        <span className="mr-3 text-[15px] font-semibold tracking-tight text-white">{section.label}</span>
         {section.items.map((it) => (it.children ? (
           <NavDropdown key={it.id} label={it.label} active={it.children.some((c) => c.id === page.id)} items={it.children} current={page.id} onPick={(c) => ui.navigate(c.id)} />
         ) : (
           <button key={it.id} type="button" onClick={() => ui.navigate(it.id)}
-            className={`border-b-2 px-2 py-2 text-[13px] transition ${page.id === it.id ? 'border-white font-semibold text-white' : 'border-transparent text-slate-300 hover:text-white'}`}>{it.label}</button>
+            className={`rounded-md px-2.5 py-1.5 text-[13px] transition ${page.id === it.id ? 'bg-white/[0.08] font-medium text-white' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>{it.label}</button>
         )))}
         <div className="ml-auto flex items-center gap-1.5 py-1">
-          <span className="mr-1 inline-flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1 text-[12px]">
+          <span className="mr-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/[0.08] px-3 py-1 text-[12px] tabular-nums ring-1 ring-inset ring-emerald-400/15">
             <Wallet className="h-3.5 w-3.5 text-emerald-400" /><span className={club.budget < 0 ? 'font-semibold text-rose-400' : 'font-semibold text-slate-100'}>{formatMoney(club.budget)}</span>
           </span>
-          <button type="button" onClick={() => ui.navigate('portal.messages')} className="inline-flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1 text-[12px] text-slate-200 hover:bg-white/10">
-            <Mail className="h-3.5 w-3.5" /> Messages{unread > 0 && <span className="rounded bg-fuchsia-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
+          <button type="button" onClick={() => ui.navigate('portal.messages')} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] text-slate-300 ring-1 ring-inset ring-white/[0.07] transition hover:bg-white/[0.06] hover:text-white">
+            <Mail className="h-3.5 w-3.5" /> Messages{unread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-semibold text-white">{unread}</span>}
           </button>
-          <button type="button" onClick={() => ui.navigate('squad.overview')} className="inline-flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1 text-[12px] text-slate-200 hover:bg-white/10"><Users className="h-3.5 w-3.5" /> First Team</button>
-          <button type="button" onClick={() => ui.navigate('rec.database')} className="inline-flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1 text-[12px] text-slate-200 hover:bg-white/10"><Search className="h-3.5 w-3.5" /> Player Database</button>
+          <button type="button" onClick={() => ui.navigate('squad.overview')} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] text-slate-300 ring-1 ring-inset ring-white/[0.07] transition hover:bg-white/[0.06] hover:text-white"><Users className="h-3.5 w-3.5" /> First Team</button>
+          <button type="button" onClick={() => ui.navigate('rec.database')} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] text-slate-300 ring-1 ring-inset ring-white/[0.07] transition hover:bg-white/[0.06] hover:text-white"><Search className="h-3.5 w-3.5" /> Player Database</button>
         </div>
       </div>
       {ui.prefs && (ui.prefs.bookmarks || []).length > 0 && (
-        <div className="border-b border-white/5 bg-slate-950/90 px-3 py-1"><BookmarksStrip prefs={ui.prefs} setPrefs={ui.setPrefs} ui={ui} /></div>
+        <div className="border-b border-white/[0.04] bg-[#0a0d17]/60 px-4 py-1 backdrop-blur-xl"><BookmarksStrip prefs={ui.prefs} setPrefs={ui.setPrefs} ui={ui} /></div>
       )}
     </header>
   );

@@ -148,10 +148,10 @@ export function GlobalSearch({ state, ui }) {
       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
       <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
         placeholder="Search players, clubs, staff…" aria-label="Search"
-        className="w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-8 pr-14 text-sm placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
-      <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-slate-700 px-1 text-[10px] text-slate-500">Ctrl K</kbd>
+        className="w-full rounded-lg bg-white/[0.05] py-1.5 pl-8 pr-14 text-[13px] ring-1 ring-inset ring-white/[0.08] transition placeholder:text-slate-500 hover:bg-white/[0.07] focus:bg-white/[0.08] focus:outline-none focus:ring-emerald-400/50" />
+      <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-white/[0.06] px-1.5 py-px text-[10px] font-medium text-slate-400">Ctrl K</kbd>
       {open && q.trim().length >= 2 && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-1 shadow-2xl">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[70vh] overflow-y-auto rounded-xl bg-slate-900/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl">
           {results.length === 0 && <div className="px-3 py-4 text-center text-sm text-slate-500">Nothing found for "{q.trim()}".</div>}
           {results.map((r, i) => (
             <React.Fragment key={`${r.kind}-${r.id}`}>
@@ -243,7 +243,7 @@ export function BookmarksStrip({ prefs, setPrefs, ui }) {
           const Icon = b.icon;
           return (
             <button key={key} type="button" onClick={() => ui.jump(key)}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-xs text-slate-300 transition hover:border-emerald-500/60 hover:text-emerald-200">
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.04] px-2.5 py-0.5 text-xs text-slate-400 ring-1 ring-inset ring-white/[0.06] transition hover:bg-white/[0.08] hover:text-white">
               <Icon className="h-3 w-3" />{b.label}
             </button>
           );
@@ -252,7 +252,7 @@ export function BookmarksStrip({ prefs, setPrefs, ui }) {
       <div ref={ref} className="relative shrink-0">
         <button type="button" onClick={() => setEditing((e) => !e)} title="Choose bookmarks" className="rounded-full p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-200"><Pencil className="h-3.5 w-3.5" /></button>
         {editing && (
-          <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl">
+          <div className="absolute left-0 top-full z-50 mt-1.5 w-64 rounded-xl bg-slate-900/95 p-2 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl">
             <div className="px-1 pb-1.5 text-[11px] text-slate-400">Pick up to {MAX_BOOKMARKS} ({prefs.bookmarks.length} chosen)</div>
             <div className="grid grid-cols-1 gap-0.5">
               {Object.entries(BOOKMARK_TARGETS).map(([key, b]) => {
@@ -301,18 +301,18 @@ export function GameMenu({ actions, dispatch, prefs, setPrefs }) {
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} title="Game menu"
-        className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-bold tracking-wide transition ${open ? 'border-emerald-500 bg-emerald-500/10 text-emerald-200' : 'border-slate-700 text-slate-200 hover:bg-slate-800'}`}>
+        className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold tracking-wide ring-1 ring-inset transition ${open ? 'bg-white/10 text-white ring-white/20' : 'text-slate-300 ring-white/[0.08] hover:bg-white/[0.06] hover:bg-slate-800'}`}>
         <Menu className="h-4 w-4" /> FM
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-56 rounded-xl border border-slate-700 bg-slate-900 p-1 shadow-2xl">
+        <div role="menu" className="absolute right-0 top-full z-50 mt-1.5 w-56 rounded-xl bg-slate-900/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl">
           {actions.map((a, i) => {
             const Icon = a.icon;
             return (
               <React.Fragment key={a.label}>
-                {a.divider && i > 0 && <div className="my-1 border-t border-slate-800" />}
+                {a.divider && i > 0 && <div className="my-1 border-t border-white/[0.06]" />}
                 <button type="button" role="menuitem" disabled={a.disabled} onClick={() => { close(); a.onClick(); }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40">
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-slate-200 transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40">
                   <Icon className="h-4 w-4 text-slate-400" /> <span className="flex-1">{a.label}</span>{a.hint && <span className="text-[10px] text-slate-500">{a.hint}</span>}
                 </button>
               </React.Fragment>
@@ -320,7 +320,7 @@ export function GameMenu({ actions, dispatch, prefs, setPrefs }) {
           })}
           {prefs && setPrefs && (
             <>
-              <div className="my-1 border-t border-slate-800" />
+              <div className="my-1 border-t border-white/[0.06]" />
               <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Settings · Player ratings</div>
               <div className="flex gap-1 px-1.5 pb-1" role="group" aria-label="Player rating display">
                 {[['stars', 'Stars'], ['numbers', 'Numbers']].map(([val, label]) => (
@@ -332,7 +332,7 @@ export function GameMenu({ actions, dispatch, prefs, setPrefs }) {
               </div>
             </>
           )}
-          <div className="my-1 border-t border-slate-800" />
+          <div className="my-1 border-t border-white/[0.06]" />
           {confirmNew ? (
             <div className="flex gap-1 p-1">
               <Btn size="sm" variant="danger" className="flex-1" onClick={() => { close(); dispatch({ type: 'QUIT_TO_MENU' }); }}>Confirm new game</Btn>
