@@ -185,7 +185,17 @@ the test tools (and, later, background simulation) work.
   `directorRef.highlight` stays true, so the match clock keeps its highlight pace and nothing is missed. No replay
   at 4× speed, at full time, or when "Replays off" (saved as `fmlite.replays3d`). `applyPose` is shared by live
   play and replays so both look the same.
-- Next steps: ball flight and keeper dives, better player bodies, stadiums.
+- **Ball flight (2.9):** the director labels each flight (`v.flight.kind`: pass, loose, cross, shot, header,
+  curler, pen; `outcome` for shots: goal, save, miss, post; set in `shotSteps` and `buildAttackScript`). Labels only:
+  no random draws, so results don't change. The director still moves the ball in a straight line along the ground;
+  `startFly` in Pitch3D adds height (arc from `startH` to `endH` plus `peak`), sideways curl (`curve`) and bounces,
+  using view-only randomness. When a flight ends the ball falls under gravity and bounces (`ballSim`).
+- **Keepers and headers (2.9):** a `dive` step marks its override `{ dive: true }`; when the shot is in flight the
+  keeper rolls towards the dive point (`applyPose` roll), or raises his hands if it's within 0.35 m, then stays down
+  ~1 s. The player meeting a cross jumps (`jumpT`). Roll, lift and arms are recorded for replays.
+- **Nets (2.9):** each goal keeps its net's base vertices; `hitNet` pushes the back of the net out around the impact
+  point with a decaying wobble (`updateNets`). Replays replay the bulge at the recorded impact time.
+- Next steps: better player bodies, stadiums.
 
 ## Saves
 

@@ -146,8 +146,8 @@ export function createPitchVisual(m) {
 
 /* ---------- ball flights ---------- */
 
-export function startFlight(v, { toKey = null, x = 0, y = 0, speed }) {
-  v.flight = { toKey, x, y, speed };
+export function startFlight(v, { toKey = null, x = 0, y = 0, speed, kind = 'pass', outcome = null }) {
+  v.flight = { toKey, x, y, speed, kind, outcome }; // kind/outcome only shape how the 3D view draws the ball
   v.carrier = null;
 }
 export const ballSpeed = (v, kind) => (kind === 'loose' ? VIS.LOOSE : VIS.PASS) * (v.hl ? VIS.HIGHLIGHT_BOOST : 1);
@@ -217,7 +217,7 @@ export function updateQuiet(v, m, dt) {
   const holder = v.carrier ? v.players[v.carrier] : null;
   if (!holder || holder.leaving || holder.side !== m.possession) {
     const taker = nearestPlayer(v, m.possession, v.ball.x, v.ball.y, !!holder);
-    if (taker) startFlight(v, { toKey: taker.key, speed: ballSpeed(v, 'loose') });
+    if (taker) startFlight(v, { toKey: taker.key, speed: ballSpeed(v, 'loose'), kind: 'loose' });
     return;
   }
   v.passTimer -= dt;
@@ -239,14 +239,16 @@ export function shotSteps(v, m, e, shooterKey) {
   const lineX = goalX - dir * 0.012;
   const corner = Math.random() < 0.5 ? -1 : 1;
   const steps = [];
+  // 2.9: labels for the 3D view (how the ball travels and how the shot ends). Labels only: no random draws.
+  const kind = e.penalty || e.shootout ? 'pen' : e.shot && e.shot.k === 'header' ? 'header' : e.shot && e.shot.k === 'fk' ? 'curler' : 'shot';
   if (e.type === 'goal') {
     const aimY = 0.5 + corner * rand(0.35, 0.85) * GOAL_HALF;
     if (gkKey) steps.push({ t: 'dive', key: gkKey, x: lineX, y: 0.5 - corner * rand(0, 0.6) * GOAL_HALF });
     if (e.shootout) {
-      steps.push({ t: 'shot', x: goalX + dir * 0.014, y: aimY }, { t: 'reveal' }, { t: 'flash', text: 'SCORED!', color: '#34d399' }, { t: 'wait', dur: 0.9 });
+      steps.push({ t: 'shot', x: goalX + dir * 0.014, y: aimY, kind, outcome: 'goal' }, { t: 'reveal' }, { t: 'flash', text: 'SCORED!', color: '#34d399' }, { t: 'wait', dur: 0.9 });
     } else {
       steps.push(
-        { t: 'shot', x: goalX + dir * 0.014, y: aimY },
+        { t: 'shot', x: goalX + dir * 0.014, y: aimY, kind, outcome: 'goal' },
         { t: 'reveal' },
         { t: 'celebrate', key: shooterKey, scorer: m.playerInfo[e.playerId]?.short || '' },
       );
@@ -254,7 +256,7 @@ export function shotSteps(v, m, e, shooterKey) {
   } else if (e.type === 'save') {
     const aimY = 0.5 + corner * rand(0.1, 0.8) * GOAL_HALF;
     if (gkKey) steps.push({ t: 'dive', key: gkKey, x: lineX, y: aimY });
-    steps.push({ t: 'shot', x: lineX, y: aimY }, { t: 'reveal' }, { t: 'flash', text: e.penalty ? 'PENALTY SAVED!' : 'SAVED!', color: '#38bdf8' });
+    steps.push({ t: 'shot', x: lineX, y: aimY, kind, outcome: 'save' }, { t: 'reveal' }, { t: 'flash', text: e.penalty ? 'PENALTY SAVED!' : 'SAVED!', color: '#38bdf8' });
     if (gkKey && Math.random() < 0.55) {
       steps.push({ t: 'collect', key: gkKey }, { t: 'wait', dur: 0.9 });
     } else {
@@ -269,7 +271,7 @@ export function shotSteps(v, m, e, shooterKey) {
     if (gkKey) steps.push({ t: 'dive', key: gkKey, x: lineX, y: 0.5 + corner * rand(0.2, 0.7) * GOAL_HALF });
     if (post) {
       steps.push(
-        { t: 'shot', x: goalX - dir * 0.003, y: 0.5 + corner * GOAL_HALF },
+        { t: 'shot', x: goalX - dir * 0.003, y: 0.5 + corner * GOAL_HALF, kind, outcome: 'post' },
         { t: 'reveal' },
         { t: 'flash', text: 'OFF THE POST!', color: '#f59e0b' },
         { t: 'ballTo', x: goalX - dir * rand(0.08, 0.14), y: rand(0.32, 0.68), speed: 22 },
@@ -278,7 +280,7 @@ export function shotSteps(v, m, e, shooterKey) {
       );
     } else {
       steps.push(
-        { t: 'shot', x: goalX + dir * 0.02, y: 0.5 + corner * rand(1.4, 2.6) * GOAL_HALF },
+        { t: 'shot', x: goalX + dir * 0.02, y: 0.5 + corner * rand(1.4, 2.6) * GOAL_HALF, kind, outcome: 'miss' },
         { t: 'reveal' },
         { t: 'flash', text: e.penalty ? 'PENALTY MISSED!' : 'WIDE!', color: '#94a3b8' },
         { t: 'wait', dur: 0.7 },
@@ -337,8 +339,10 @@ export function buildAttackScript(v, m, e) {
     const oy = isShooter ? rand(0.36, 0.64) : clamp(ownY + rand(-0.1, 0.1), 0.1, 0.9);
     hl.overrides[p.key] = toWorld(att, ox, oy);
   });
+  // 2.9: the ball to a header comes in as a cross (a label for the 3D view).
+  const crossIn = (e.shot && e.shot.k === 'header') || e.setPiece === 'corner';
   for (let idx = 1; idx < n; idx += 1) {
-    steps.push({ t: 'carry', dur: idx === 1 ? 0.35 : 0.22 }, { t: 'pass', to: chain[idx].key });
+    steps.push({ t: 'carry', dur: idx === 1 ? 0.35 : 0.22 }, { t: 'pass', to: chain[idx].key, ...(crossIn && idx === n - 1 ? { kind: 'cross' } : {}) });
   }
   steps.push({ t: 'carry', dur: 0.3 }, ...shotSteps(v, m, e, shooterKey));
   v.script = steps;
@@ -432,7 +436,7 @@ export function applyStep(v, m, s) {
     case 'loose':
     case 'pass': {
       const p = v.players[s.to];
-      if (p && !p.leaving && v.carrier !== s.to) startFlight(v, { toKey: s.to, speed: ballSpeed(v, s.t) });
+      if (p && !p.leaving && v.carrier !== s.to) startFlight(v, { toKey: s.to, speed: ballSpeed(v, s.t), kind: s.kind || s.t });
       break;
     }
     case 'carry':
@@ -442,13 +446,13 @@ export function applyStep(v, m, s) {
       hl.waitTimer = s.dur;
       break;
     case 'dive':
-      hl.overrides[s.key] = { x: s.x, y: s.y };
+      hl.overrides[s.key] = { x: s.x, y: s.y, dive: true };
       break;
     case 'shot':
-      startFlight(v, { x: s.x, y: s.y, speed: VIS.SHOT });
+      startFlight(v, { x: s.x, y: s.y, speed: VIS.SHOT, kind: s.kind || 'shot', outcome: s.outcome || null });
       break;
     case 'ballTo':
-      startFlight(v, { x: s.x, y: s.y, speed: s.speed });
+      startFlight(v, { x: s.x, y: s.y, speed: s.speed, kind: 'loose' });
       break;
     case 'reveal':
       revealHighlight(v);
@@ -469,7 +473,7 @@ export function applyStep(v, m, s) {
     }
     case 'scramble': {
       const p = nearestPlayer(v, s.side, v.ball.x, v.ball.y, true);
-      if (p) startFlight(v, { toKey: p.key, speed: ballSpeed(v, 'loose') });
+      if (p) startFlight(v, { toKey: p.key, speed: ballSpeed(v, 'loose'), kind: 'loose' });
       break;
     }
     case 'snap': {

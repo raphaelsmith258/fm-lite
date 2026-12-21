@@ -85,8 +85,9 @@ function makeGoal(side) {
   }
   [-3.66, 3.66].forEach((z) => { for (let h = 0; h <= 2.44; h += step) pts.push(0, h, z, -d, Math.min(h, 1.6), z); });
   const net = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)),
-    new THREE.LineBasicMaterial({ color: '#e2e8f0', transparent: true, opacity: 0.35 }));
+    new THREE.LineBasicMaterial({ color: '#f1f5f9', transparent: true, opacity: 0.5 }));
   goal.add(net);
+  goal.userData = { net, base: Float32Array.from(pts) };
   goal.position.set(side === 'left' ? -LEN / 2 : LEN / 2, 0, 0);
   if (side === 'right') goal.rotation.y = Math.PI;
   return goal;
@@ -131,14 +132,19 @@ function makeFigure(shared) {
 }
 
 /** Places a figure and its limbs. The same numbers are recorded for replays, so a replay looks exactly like play. */
-function applyPose(f, x, z, rot, phase, run, opacity) {
+function applyPose(f, x, z, rot, phase, run, opacity, roll = 0, lift = 0, arms = 0) {
   f.root.position.set(x, 0, z);
   f.root.rotation.y = rot;
-  const swing = Math.sin(phase) * 0.75 * run;
+  const busy = Math.min(1, Math.abs(roll) + arms + lift * 2); // diving or jumping: legs stop running
+  const swing = Math.sin(phase) * 0.75 * run * (1 - busy);
   f.legs[0].rotation.x = swing; f.legs[1].rotation.x = -swing;
-  f.arms[0].rotation.x = -swing * 0.8; f.arms[1].rotation.x = swing * 0.8;
-  f.body.position.y = Math.abs(Math.cos(phase)) * 0.06 * run;
-  f.body.rotation.x = 0.12 * run;
+  // Arms: running swing, raised for a dive, a catch or a header.
+  const up = Math.max(arms, Math.min(1, Math.abs(roll) * 1.2), lift * 1.5);
+  f.arms[0].rotation.x = -swing * 0.8 * (1 - up) - 2.9 * up; f.arms[1].rotation.x = swing * 0.8 * (1 - up) - 2.9 * up;
+  f.arms[0].rotation.z = -0.35 * up; f.arms[1].rotation.z = 0.35 * up;
+  f.body.position.y = Math.abs(Math.cos(phase)) * 0.06 * run * (1 - busy) + lift + Math.abs(roll) * 0.28;
+  f.body.rotation.x = 0.12 * run * (1 - busy);
+  f.body.rotation.z = roll;
   if (f.opacity !== opacity) {
     f.opacity = opacity;
     f.mats.forEach((mat) => { mat.transparent = opacity < 1; mat.opacity = opacity; });
@@ -217,7 +223,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     const pt = pitchTexture(renderer); keep(pt.tex);
     const pitch = new THREE.Mesh(keep(new THREE.PlaneGeometry(pt.w, pt.h)), keep(new THREE.MeshStandardMaterial({ map: pt.tex, roughness: 0.95 })));
     pitch.rotation.x = -Math.PI / 2; scene.add(pitch);
-    scene.add(makeGoal('left'), makeGoal('right'));
+    const goals = [makeGoal('left'), makeGoal('right')];
+    scene.add(goals[0], goals[1]);
 
     // Advertising boards round the pitch, in the home club's colours (a cue for depth; stadiums come later).
     const m0 = matchRef.current;
@@ -275,8 +282,10 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
         want.pos.set(0, 106, 47);
         want.look.set(0, 0, 3.5);
       } else if (mode === 'goal') {
-        want.pos.set(end * (LEN / 2 + 13), 9, bz * 0.3);
-        want.look.set(bx, by * 0.4, bz * 0.85);
+        // Stop aiming once the ball is in the goal mouth, so the whole goal stays in shot.
+        const lookX = end > 0 ? Math.min(bx, LEN / 2 - 7) : Math.max(bx, -LEN / 2 + 7);
+        want.pos.set(end * (LEN / 2 + 13), 10, bz * 0.3);
+        want.look.set(lookX, Math.min(by, 2) * 0.4, bz * 0.6);
       } else {
         want.pos.set(cam.x * 0.9, 21, 47 + cam.z * 0.25);
         want.look.set(cam.x, 0, cam.z * 0.6 - 3);
@@ -288,7 +297,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     // its highlight pace, as during any highlight), then carries on where it stopped.
     const rec = { frames: [], t: 0, goalT: null, side: null, scorer: '' };
     const replay = { active: false, t: 0, end: 0, i: 0, cam: 'goal', hidden: [] };
-    const resetRec = () => { rec.frames = []; rec.t = 0; rec.goalT = null; rec.side = null; rec.scorer = ''; };
+    const resetRec = () => { rec.frames = []; rec.t = 0; rec.goalT = null; rec.side = null; rec.scorer = ''; rec.impact = null; };
 
     const resize = () => {
       const w = host.clientWidth || PITCH.W;
@@ -303,7 +312,61 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
 
     const visual = (visualRef && visualRef.current) || createPitchVisual(matchRef.current);
     if (visualRef) visualRef.current = visual;
-    const flightArc = { ref: null, fromX: 0, fromZ: 0, total: 1, peak: 0 };
+    // Ball flight (2.9): the director moves the ball along the ground in a straight line; the 3D view adds height,
+    // curl and bounce from the flight's kind (pass, loose, cross, shot, header, curler, pen) and outcome.
+    const SHOTS = new Set(['shot', 'header', 'curler', 'pen']);
+    const rnd = (a, b) => a + Math.random() * (b - a); // view-only randomness: never touches the match
+    const fly = { ref: null, fromX: 0, fromZ: 0, total: 1, kind: 'pass', outcome: null, startH: BALL_R, endH: BALL_R, peak: 0, bounces: 0, curve: 0, px: 0, pz: 0, lastH: BALL_R, lastX: 0, lastZ: 0, toKey: null };
+    const ballSim = { h: BALL_R, vy: 0 };
+    const startFly = (fl, bx, bz) => {
+      fly.ref = fl;
+      fly.kind = fl.kind || 'pass';
+      fly.outcome = fl.outcome || null;
+      fly.toKey = fl.toKey || null;
+      fly.fromX = bx; fly.fromZ = bz;
+      const tgt = fl.toKey ? visual.players[fl.toKey] : fl;
+      const tx = tgt ? wx(tgt.x) : bx; const tz = tgt ? wz(tgt.y) : bz;
+      fly.total = Math.max(0.5, Math.hypot(tx - bx, tz - bz));
+      fly.px = -(tz - bz) / fly.total; fly.pz = (tx - bx) / fly.total; // sideways, for curl
+      fly.startH = ballSim.h; fly.peak = 0; fly.curve = 0; fly.bounces = 0;
+      const shotEnd = () => (fly.outcome === 'goal' ? rnd(0.25, 2.1) : fly.outcome === 'save' ? rnd(0.3, 1.7) : fly.outcome === 'post' ? rnd(0.5, 2.3) : Math.random() < 0.4 ? rnd(2.6, 4.2) : rnd(0.2, 2));
+      if (fly.kind === 'cross') { fly.peak = rnd(3.5, 6); fly.endH = rnd(1.9, 2.4); }
+      else if (fly.kind === 'header') { fly.startH = 2.25; fly.endH = Math.min(1.6, shotEnd()); }
+      else if (fly.kind === 'curler') { fly.peak = rnd(1.8, 2.8); fly.endH = Math.min(2.2, shotEnd()); fly.curve = (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 2.6); }
+      else if (fly.kind === 'pen') { fly.endH = Math.min(2, shotEnd()); fly.peak = rnd(0, 0.3); }
+      else if (fly.kind === 'shot') { fly.endH = shotEnd(); fly.peak = Math.random() < 0.35 ? rnd(0.3, Math.min(1.5, fly.total / 18)) : 0; fly.curve = Math.random() < 0.3 ? rnd(-0.8, 0.8) : 0; }
+      else if (fly.kind === 'loose') { fly.endH = BALL_R; fly.peak = Math.min(2.4, fly.total * 0.08); fly.bounces = fly.total > 8 ? 2 : 1; }
+      else { fly.endH = BALL_R; fly.peak = fly.total < 20 ? 0 : Math.min(7, (fly.total - 18) * 0.28); } // pass: short ones roll
+    };
+    // Goal nets bulge where the ball hits them.
+    const netHits = [];
+    let netClock = 0;
+    const hitNet = (x, y, z) => {
+      const idx = x < 0 ? 0 : 1;
+      netHits.push({ goal: goals[idx], zl: idx === 0 ? z : -z, y: Math.min(2.3, Math.max(0.2, y)), t0: netClock });
+    };
+    const updateNets = () => {
+      goals.forEach((g) => {
+        const { net, base } = g.userData;
+        const live = netHits.filter((h) => h.goal === g && netClock - h.t0 < 2.4);
+        if (!live.length && !g.userData.bent) return;
+        const pos = net.geometry.attributes.position;
+        const arr = pos.array;
+        arr.set(base);
+        live.forEach((h) => {
+          const age = netClock - h.t0;
+          const amp = 1.25 * Math.exp(-age * 1.7) * (0.7 + 0.3 * Math.cos(age * 11));
+          for (let i = 0; i < arr.length; i += 3) {
+            if (base[i] > -0.05) continue; // the frame (posts and bar) doesn't move
+            const w = Math.exp(-(((base[i + 2] - h.zl) ** 2) + ((base[i + 1] - h.y) ** 2)) / 2.6);
+            arr[i] -= amp * w;
+          }
+        });
+        pos.needsUpdate = true;
+        g.userData.bent = live.length > 0;
+      });
+      for (let i = netHits.length - 1; i >= 0; i -= 1) if (netClock - netHits[i].t0 >= 2.4) netHits.splice(i, 1);
+    };
     let raf;
     let last = performance.now();
     let lastReveal = -1;
@@ -317,6 +380,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     };
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+    if (window.FM3D_CAPTURE) Object.assign(window.__fm3d, { rec, replay, rig, fly, ballSim }); // test-page hooks
     const frame = (now) => {
       const real = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -343,16 +407,18 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           const pose = fr.figs[key];
           if (!pose) { if (f.root.visible) { f.root.visible = false; replay.hidden.push(f); } return; }
           if (!f.root.visible) f.root.visible = true;
-          applyPose(f, pose[0], pose[1], pose[2], pose[3], pose[4], pose[5]);
+          applyPose(f, pose[0], pose[1], pose[2], pose[3], pose[4], pose[5], pose[6], pose[7], pose[8]);
           f.ring.visible = key === fr.carrier;
           if (key === fr.named) named = { f, name: fr.name };
         });
         [bx, by, bz] = fr.ball;
         ball.position.set(bx, by, bz);
+        if (rec.impact && !replay.netDone && replay.t >= rec.impact.t) { replay.netDone = true; hitNet(rec.impact.x, rec.impact.y, rec.impact.z); }
         ball.rotation.set(fr.ball[3], 0, fr.ball[4]);
       } else {
         updatePitchVisual(visual, m, animate ? real : 0, speedRef.current);
 
+        const bx0 = wx(visual.ball.x); const bz0 = wz(visual.ball.y);
         // Players
         const live = new Set();
         Object.values(visual.players).forEach((p) => {
@@ -386,7 +452,30 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           diff = Math.atan2(Math.sin(diff), Math.cos(diff));
           f.px = x; f.pz = z;
           f.phase += real * (4 + f.speed * 1.6);
-          applyPose(f, x, z, f.root.rotation.y + diff * Math.min(1, real * 10), f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1);
+          const rot = f.root.rotation.y + diff * Math.min(1, real * 10);
+          // Keepers dive across the goal at a shot (and stay down a moment), or raise their hands if it's at them.
+          let rollT = 0; let armsT = 0;
+          if (p.role === 'GK') {
+            const ov = visual.hl && visual.hl.overrides[p.key];
+            const atGoal = visual.flight && SHOTS.has(visual.flight.kind) && fly.ref === visual.flight;
+            if (ov && ov.dive && atGoal) {
+              const prog = Math.min(1, Math.hypot(bx0 - fly.fromX, bz0 - fly.fromZ) / fly.total);
+              const lat = wz(ov.y) - z;
+              const lz = -Math.sin(rot); // z part of the figure's local x axis (positive roll tips it towards local -x)
+              if (prog > 0.2) {
+                if (Math.abs(lat) < 0.35) { armsT = 1; f.diveRoll = 0; f.diveArms = 1; }
+                else { f.diveRoll = -Math.sign(lat * lz) * 1.3; f.diveArms = 0; rollT = f.diveRoll; } // falls towards the shot
+                f.diveHold = 1.1;
+              }
+            } else if (f.diveHold > 0) {
+              f.diveHold -= real; rollT = f.diveRoll || 0; armsT = f.diveArms || 0;
+            }
+          }
+          f.roll = (f.roll || 0) + (rollT - (f.roll || 0)) * Math.min(1, real * (rollT ? 11 : 2.5));
+          f.armsUp = (f.armsUp || 0) + (armsT - (f.armsUp || 0)) * Math.min(1, real * (armsT ? 10 : 3));
+          if (f.jumpT > 0) f.jumpT = Math.max(0, f.jumpT - real);
+          f.lift = f.jumpT > 0 ? Math.sin(Math.PI * (1 - f.jumpT / 0.6)) * 0.55 : 0;
+          applyPose(f, x, z, rot, f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1, f.roll, f.lift, f.armsUp);
           const isCarrier = p.key === visual.carrier;
           f.ring.visible = isCarrier;
           if (isCarrier) shared.ringMat.color.set(visual.hl ? '#fde047' : '#ffffff');
@@ -394,34 +483,46 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
         });
         figures.forEach((f, key) => { if (!live.has(key)) { removeFigure(f); figures.delete(key); } });
 
-        // Ball: long passes and crosses lift off the ground (shots stay low and fast).
-        bx = wx(visual.ball.x); bz = wz(visual.ball.y);
-        let height = BALL_R;
+        // Ball: height, curl and bounce on top of the director's path.
         const fl = visual.flight;
-        if (fl && fl !== flightArc.ref) {
-          flightArc.ref = fl;
-          flightArc.fromX = bx; flightArc.fromZ = bz;
-          const tgt = fl.toKey ? visual.players[fl.toKey] : fl;
-          flightArc.total = Math.max(0.5, tgt ? Math.hypot(wx(tgt.x) - bx, wz(tgt.y) - bz) : 1);
-          const shot = fl.speed >= VIS.SHOT * 0.8;
-          flightArc.peak = shot ? Math.min(1.2, flightArc.total / 25) : Math.max(0, Math.min(7, (flightArc.total - 14) * 0.22));
+        if (fl && fl !== fly.ref) startFly(fl, bx0, bz0);
+        if (!fl && fly.ref) {
+          // Flight over: a goal hits the net; a cross is met with a jump; the ball then drops and bounces.
+          if (fly.outcome === 'goal' && SHOTS.has(fly.kind)) {
+            hitNet(fly.lastX, fly.lastH, fly.lastZ);
+            if (visual.hl) rec.impact = { t: rec.t, x: fly.lastX, y: fly.lastH, z: fly.lastZ };
+          }
+          if (fly.kind === 'cross' && fly.toKey && figures.get(fly.toKey)) figures.get(fly.toKey).jumpT = 0.6;
+          ballSim.h = fly.lastH; ballSim.vy = fly.kind === 'header' || fly.kind === 'shot' ? -1 : 0;
+          fly.ref = null;
         }
-        if (fl && flightArc.peak > 0) {
-          const t = Math.min(1, Math.hypot(bx - flightArc.fromX, bz - flightArc.fromZ) / flightArc.total);
-          height += 4 * flightArc.peak * t * (1 - t);
+        bx = bx0; bz = bz0;
+        if (fl && fly.ref === fl) {
+          const t = Math.min(1, Math.hypot(bx0 - fly.fromX, bz0 - fly.fromZ) / fly.total);
+          let h = fly.startH * (1 - t) + fly.endH * t + 4 * fly.peak * t * (1 - t);
+          if (fly.bounces) h = fly.startH * (1 - t) + BALL_R + fly.peak * Math.abs(Math.sin(Math.PI * fly.bounces * t)) * (1 - t * 0.6);
+          const off = fly.curve * Math.sin(Math.PI * t);
+          bx = bx0 + fly.px * off; bz = bz0 + fly.pz * off;
+          ballSim.h = Math.max(BALL_R, h); ballSim.vy = 0;
+          fly.lastH = ballSim.h; fly.lastX = bx; fly.lastZ = bz;
+        } else if (visual.carrier) {
+          ballSim.h += (BALL_R - ballSim.h) * Math.min(1, real * 12); ballSim.vy = 0;
+        } else if (animate) {
+          const g = real * Math.min(2, speedRef.current || 1);
+          ballSim.vy -= 9.8 * g; ballSim.h += ballSim.vy * g;
+          if (ballSim.h <= BALL_R) { ballSim.h = BALL_R; ballSim.vy = Math.abs(ballSim.vy) > 0.8 ? -ballSim.vy * 0.45 : 0; }
         }
-        if (!fl) flightArc.ref = null;
-        by = height;
+        by = ballSim.h;
         const bdx = bx - ball.position.x; const bdz = bz - ball.position.z;
         ball.rotation.x += bdz / BALL_R; ball.rotation.z -= bdx / BALL_R;
-        ball.position.set(bx, height, bz);
+        ball.position.set(bx, by, bz);
 
         // Record highlights for replays.
         const hl = visual.hl;
         if (hl && animate && real > 0) {
           rec.t += real;
           const figs = {};
-          figures.forEach((f, key) => { figs[key] = [f.root.position.x, f.root.position.z, f.root.rotation.y, f.phase, Math.min(1, f.speed / 6), f.opacity]; });
+          figures.forEach((f, key) => { figs[key] = [f.root.position.x, f.root.position.z, f.root.rotation.y, f.phase, Math.min(1, f.speed / 6), f.opacity, f.roll || 0, f.lift || 0, f.armsUp || 0]; });
           rec.frames.push({ t: rec.t, figs, ball: [bx, by, bz, ball.rotation.x, ball.rotation.z], carrier: visual.carrier, named: named && named.key, name: named && named.name });
           if (rec.frames.length > 2400) rec.frames.splice(0, 600); // very long highlight: keep the last ~30 s
           if (hl.phase === 'celebrate' && rec.goalT === null) {
@@ -436,6 +537,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
             replay.t = Math.max(rec.frames[0].t, rec.goalT - REPLAY_BEFORE);
             replay.end = Math.min(rec.t, rec.goalT + REPLAY_AFTER);
             replay.i = 0;
+            replay.netDone = false;
             replay.cam = camModeRef.current === 'goal' ? 'close' : 'goal';
             rig.goalEnd = rec.side === 'home' ? 1 : -1;
           } else resetRec();
@@ -463,6 +565,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       camera.lookAt(rig.look);
       camera.updateMatrixWorld();
 
+      if (!paused) netClock += real * (replay.active ? REPLAY_RATE : 1);
+      updateNets();
       renderer.render(scene, camera);
 
       // Number tags above heads, and the name of the player on the ball.
