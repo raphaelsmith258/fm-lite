@@ -486,7 +486,16 @@ export const ALL_CLUB_SEEDS = [
   ...CLUB_SEEDS_ENG1.map((c) => ({ ...c, division: 3 })), ...CLUB_SEEDS_ENG2.map((c) => ({ ...c, division: 4 })),
   ...CLUB_SEEDS_ENG3.map((c) => ({ ...c, division: 5 })), ...CLUB_SEEDS_ESP1.map((c) => ({ ...c, division: 6 })), ...CLUB_SEEDS_ESP2.map((c) => ({ ...c, division: 7 })), ...CLUB_SEEDS_GER1.map((c) => ({ ...c, division: 8 })), ...CLUB_SEEDS_GER2.map((c) => ({ ...c, division: 9 })), ...CLUB_SEEDS_ITA1.map((c) => ({ ...c, division: 10 })), ...CLUB_SEEDS_ITA2.map((c) => ({ ...c, division: 11 })), ...CLUB_SEEDS_FRA1.map((c) => ({ ...c, division: 12 })), ...CLUB_SEEDS_FRA2.map((c) => ({ ...c, division: 13 })), ...CLUB_SEEDS_NED1.map((c) => ({ ...c, division: 14 })), ...CLUB_SEEDS_POR1.map((c) => ({ ...c, division: 15 })), ...CLUB_SEEDS_BRA1.map((c) => ({ ...c, division: 16 })), ...CLUB_SEEDS_BRA2.map((c) => ({ ...c, division: 17 })), ...CLUB_SEEDS_ARG1.map((c) => ({ ...c, division: 18 })),
 ];
-export const PROMOTION_PLACES = 2; // between each pair of tiers in a nation: the top 2 go up and the bottom 2 go down
+export const PROMOTION_PLACES = 2; // between two 10-club leagues: the top 2 go up and the bottom 2 go down
+/** 2.6: leagues can have 4–24 clubs (from a database). Club slots above 179 are new clubs a database adds. */
+export const MIN_LEAGUE_CLUBS = 4;
+export const MAX_LEAGUE_CLUBS = 24;
+export const MAX_CLUB_SLOTS = 1000;
+/** How many go up and down between two leagues: 2 (as before), 3 once both leagues have 16+ clubs, never more than a quarter of the smaller one. */
+export const promotionPlaces = (topSize, lowSize) => {
+  const small = Math.min(topSize || 10, lowSize || 10);
+  return Math.max(1, Math.min(small >= 16 ? 3 : PROMOTION_PLACES, Math.floor(small / 4)));
+};
 
 export const ACADEMY_LEVELS = {
   1: { label: 'Basic', upgradeCost: 400000, upkeep: 4000 },
@@ -520,8 +529,21 @@ export const moraleTier = (v) => MORALE_TIERS.find((t) => v >= t.min) || MORALE_
 
 export const SQUAD_ROLES = ['Key Player', 'First Team', 'Rotation', 'Backup', 'Youth'];
 export const ROLE_WAGE_FACTOR = { 'Key Player': 0.95, 'First Team': 1, Rotation: 1.06, Backup: 1.12, Youth: 1 };
-export const isTransferWindow = (day) => CONFIG.TRANSFER_WINDOWS.some(([a, b]) => day >= a && day <= b);
-export const nextWindowStart = (day) => (CONFIG.TRANSFER_WINDOWS.find(([a]) => a > day) || [null])[0];
+/**
+ * 2.6: the season calendar. Worlds where every league has 10 clubs use the classic dates in CONFIG, exactly as
+ * before. Bigger leagues need more rounds, so createSeasonFixtures() builds a longer calendar for that career and
+ * stores it in state.world.calendar ({ last, cupDays, windows }). The reducer and the app call applySeasonCalendar(state)
+ * so these helpers (used all over the game and UI, without the state) always answer for the career being played.
+ */
+let SEASON_CAL = null;
+export const applySeasonCalendar = (s) => { SEASON_CAL = (s && s.world && s.world.calendar) || null; };
+export const seasonWindows = () => (SEASON_CAL ? SEASON_CAL.windows : CONFIG.TRANSFER_WINDOWS);
+export const seasonCupDays = () => (SEASON_CAL ? SEASON_CAL.cupDays : CONFIG.CUP_DAYS);
+/** Weekly effects tuned for the classic season (training growth, training injuries) are scaled by this, so a longer season doesn't mean more growth per season. 1 on the classic calendar. */
+export const CLASSIC_LAST_DAY = 3 + 17 * 7;
+export const seasonWeekScale = () => (SEASON_CAL ? CLASSIC_LAST_DAY / SEASON_CAL.last : 1);
+export const isTransferWindow = (day) => seasonWindows().some(([a, b]) => day >= a && day <= b);
+export const nextWindowStart = (day) => (seasonWindows().find(([a]) => a > day) || [null])[0];
 export const POSITION_NAMES = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Striker' };
 /** Detailed position name when known ("Left Winger"), otherwise the group ("Forward"). */
 export const posName = (p) => (p && p.dpos && DPOS[p.dpos] ? DPOS[p.dpos].name : POSITION_NAMES[p.position]);

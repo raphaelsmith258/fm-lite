@@ -1,7 +1,7 @@
 // FM-Lite · game/systems/database.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import readExcelFile from 'read-excel-file/universal-single-thread';
 import writeExcelFile from 'write-excel-file/universal-single-thread';
-import { ALL_CLUB_SEEDS, CONFIG, DIVISIONS, DIV_IDS, NATIONS, POSITIONS, divNation } from '../config.js';
+import { ALL_CLUB_SEEDS, CONFIG, DIVISIONS, DIVISION_NAMES, DIV_IDS, MAX_CLUB_SLOTS, MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, NATIONS, POSITIONS, divNation } from '../config.js';
 import { AI, ATTRS, ATTR_KEYS, autoSelectLineup, generateAttrs, ovrFromAttrs, tidyUserLineup } from '../engine/match.js';
 import { calcMarketValue, calcWage, clubBaseRating, generatePlayer } from '../factories.js';
 import { getSquad, userLoanees } from '../selectors.js';
@@ -48,7 +48,7 @@ export function parseDatabase(text) {
   raw.clubs.forEach((c, idx) => {
     if (!c || typeof c !== 'object') return;
     const slot = Number.isInteger(c.slot) ? c.slot : idx;
-    if (slot < 0 || slot >= ALL_CLUB_SEEDS.length || seen.has(slot)) return;
+    if (slot < 0 || slot >= MAX_CLUB_SLOTS || seen.has(slot)) return;
     seen.add(slot);
     const players = Array.isArray(c.players) ? c.players.slice(0, CONFIG.MAX_SQUAD).map((p) => {
       if (!p || typeof p !== 'object') return null;
@@ -72,12 +72,29 @@ export function parseDatabase(text) {
       primary: cleanColour(c.primary),
       secondary: cleanColour(c.secondary),
       reputation: Number.isFinite(Number(c.reputation)) ? clamp(Math.round(Number(c.reputation)), 40, 95) : null,
-      division: DIV_IDS.includes(c.division) ? c.division : null,
+      division: DIV_IDS.includes(c.division) || c.division === 0 ? c.division : null,
       players: players && players.length ? players : null,
     });
   });
   if (!clubs.length) throw new Error('No usable clubs found in that file.');
+  checkLeagueSizes(clubs);
   return { clubs };
+}
+
+/**
+ * 2.6: a database can change league sizes. Club slots 0–179 keep their default league unless a Division is given;
+ * slots from 180 are new clubs and need a name and a Division; Division 0 leaves a club out of the world.
+ * Every league that has clubs must end up with MIN_LEAGUE_CLUBS–MAX_LEAGUE_CLUBS of them.
+ */
+export function checkLeagueSizes(clubs) {
+  const bySlot = new Map(clubs.map((c) => [c.slot, c]));
+  const missing = clubs.filter((c) => c.slot >= ALL_CLUB_SEEDS.length && (!c.name || c.division == null));
+  if (missing.length) throw new Error(`New clubs (slot ${ALL_CLUB_SEEDS.length} and up) need a name and a Division: check slot ${missing.slice(0, 3).map((c) => c.slot).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''}.`);
+  const counts = {};
+  ALL_CLUB_SEEDS.forEach((seed, i) => { const c = bySlot.get(i); const div = c && c.division != null ? c.division : seed.division; counts[div] = (counts[div] || 0) + 1; });
+  clubs.forEach((c) => { if (c.slot >= ALL_CLUB_SEEDS.length && c.division) counts[c.division] = (counts[c.division] || 0) + 1; });
+  const bad = DIV_IDS.filter((div) => counts[div] && (counts[div] < MIN_LEAGUE_CLUBS || counts[div] > MAX_LEAGUE_CLUBS));
+  if (bad.length) throw new Error(`Each league needs ${MIN_LEAGUE_CLUBS}–${MAX_LEAGUE_CLUBS} clubs. ${bad.map((div) => `${DIVISION_NAMES[div]} (Division ${div}) has ${counts[div]}`).join('; ')}.`);
 }
 
 /* ---------- spreadsheet databases (.xlsx / .csv) ----------
@@ -141,9 +158,20 @@ export function sheetsToDatabase(clubRows, playerRows) {
   const clubs = new Map(); // slot -> club object
   const nameToSlot = new Map();
   ALL_CLUB_SEEDS.forEach((seed, i) => nameToSlot.set(normHead(seed.name), i));
-  rowsToObjects(clubRows || [], 'club').forEach((o) => {
+  const clubObjs = rowsToObjects(clubRows || [], 'club');
+  // Rows with no Slot and a club name the game doesn't know become new clubs in the first free slots from 180.
+  const used = new Set(clubObjs.filter((o) => Number.isFinite(Number(o.slot))).map((o) => Math.round(Number(o.slot))));
+  let nextFree = ALL_CLUB_SEEDS.length;
+  clubObjs.forEach((o) => {
     const slot = Number.isFinite(Number(o.slot)) ? Number(o.slot) : (o.name != null ? nameToSlot.get(normHead(o.name)) : undefined);
-    if (slot === undefined || slot < 0 || slot >= ALL_CLUB_SEEDS.length) throw new Error(`Clubs sheet, row ${o._row}: "Slot" must be a number from 0 to ${ALL_CLUB_SEEDS.length - 1}.`);
+    if (slot === undefined && o.name != null) {
+      while (used.has(nextFree)) nextFree += 1;
+      o.slot = nextFree; used.add(nextFree);
+    }
+  });
+  clubObjs.forEach((o) => {
+    const slot = Number.isFinite(Number(o.slot)) ? Number(o.slot) : (o.name != null ? nameToSlot.get(normHead(o.name)) : undefined);
+    if (slot === undefined || slot < 0 || slot >= MAX_CLUB_SLOTS) throw new Error(`Clubs sheet, row ${o._row}: "Slot" must be a number from 0 to ${MAX_CLUB_SLOTS - 1}.`);
     const c = { slot: Math.round(slot) };
     if (o.name != null) { c.name = String(o.name); nameToSlot.set(normHead(o.name), c.slot); }
     if (o.short != null) c.short = String(o.short);
@@ -159,7 +187,7 @@ export function sheetsToDatabase(clubRows, playerRows) {
     let slot;
     if (o.club != null && Number.isFinite(Number(o.club)) && String(o.club).trim() !== '') slot = Math.round(Number(o.club));
     else if (o.club != null) slot = nameToSlot.get(normHead(o.club));
-    if (slot === undefined || slot < 0 || slot >= ALL_CLUB_SEEDS.length) { unknown.push(`row ${o._row} (${o.club == null ? 'no club' : `"${o.club}"`})`); return; }
+    if (slot === undefined || slot < 0 || slot >= MAX_CLUB_SLOTS) { unknown.push(`row ${o._row} (${o.club == null ? 'no club' : `"${o.club}"`})`); return; }
     if (!clubs.has(slot)) clubs.set(slot, { slot });
     const c = clubs.get(slot);
     const p = { name: o.name, position: o.position, age: o.age, ovr: o.ovr, potential: o.potential };
@@ -212,7 +240,8 @@ export async function exportDatabaseXlsx(state) {
     ['Edit the Clubs and Players sheets, save as .xlsx, then load the file:'],
     ['• New career: club selection screen → Load database'],
     ['• Running game: Editor → Import database'], [''],
-    [`Clubs: Slot 0–${ALL_CLUB_SEEDS.length - 1} picks which club place you are editing (0–39 are the Classic world). Reputation 40–95. Division: a number from the Leagues sheet (new games only; each league keeps 10 clubs from its own country).`],
+    [`Clubs: Slot 0–${ALL_CLUB_SEEDS.length - 1} are the game's own club places (0–39 are the Classic world). Use Slot ${ALL_CLUB_SEEDS.length} and up (or leave Slot empty) to add new clubs. Reputation 40–95.`],
+    [`Division: a number from the Leagues sheet (new games only). Leagues can have ${MIN_LEAGUE_CLUBS}–${MAX_LEAGUE_CLUBS} clubs; Division 0 leaves a club out. Leagues bigger than 10 play midweek rounds too, and 3 go up and down between leagues of 16+ clubs.`],
     ['Colours: hex codes like #0b3d91.'],
     ['Players: Club = a club name from the Clubs sheet (or its slot number). Position = GK, DEF, MID, FWD (ST, CB, CM, LW… also work).'],
     ['OVR 30–95, Potential 30–96, attributes 1–20. Leave any cell empty and the game fills it in sensibly.'],
@@ -227,11 +256,23 @@ export async function exportDatabaseXlsx(state) {
   ]).toBlob();
 }
 
-/** Club seeds with a database's names, colours, reputation and (if it splits 10/10) divisions applied. */
+/**
+ * Club seeds with a database's names, colours, reputation and divisions applied. 2.6: slots from 180 add new clubs
+ * (unused slots are null) and Division 0 leaves a club out; league sizes were checked when the database was read.
+ */
 export function mergedSeeds(db) {
   const seeds = ALL_CLUB_SEEDS.map((seed) => ({ ...seed }));
   if (!db) return seeds;
   db.clubs.forEach((c) => {
+    if (c.slot >= seeds.length && c.name && c.division) {
+      while (seeds.length < c.slot) seeds.push(null);
+      const words = c.name.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, '').split(' ').filter(Boolean);
+      seeds[c.slot] = {
+        name: c.name,
+        short: (words.length > 1 ? words.map((w) => w[0]).join('') : c.name).slice(0, 3).toUpperCase(),
+        primary: '#334155', secondary: '#f8fafc', rep: 60, division: c.division,
+      };
+    }
     const seed = seeds[c.slot];
     if (!seed) return;
     if (c.name) seed.name = c.name;
@@ -239,13 +280,9 @@ export function mergedSeeds(db) {
     if (c.primary) seed.primary = c.primary;
     if (c.secondary) seed.secondary = c.secondary;
     if (c.reputation) seed.rep = c.reputation;
-    if (c.division) seed.newDivision = c.division;
+    if (c.division != null) seed.newDivision = c.division;
   });
-  // Divisions only change if every division keeps its size and clubs stay in their own nation.
-  const ok = DIV_IDS.every((div) => seeds.filter((x) => (x.newDivision || x.division) === div).length === ALL_CLUB_SEEDS.filter((x) => x.division === div).length)
-    && seeds.every((x, i) => !x.newDivision || divNation(x.newDivision) === divNation(ALL_CLUB_SEEDS[i].division));
-  if (ok) seeds.forEach((x) => { if (x.newDivision) x.division = x.newDivision; });
-  seeds.forEach((x) => { delete x.newDivision; });
+  seeds.forEach((x) => { if (x && x.newDivision != null) x.division = x.newDivision; if (x) delete x.newDivision; });
   return seeds;
 }
 

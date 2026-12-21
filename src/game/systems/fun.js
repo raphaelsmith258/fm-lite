@@ -1,5 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, nameFor, nationDivs, posName, sharpOf } from '../config.js';
+import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
 import { ensureAttrs, generateAttrs, syncAttrs, tidyUserLineup } from '../engine/match.js';
 import { aiChooseFormations, ensurePlayerExtras, matchShots, persVal, trainFamiliarity } from '../engine/tactics.js';
@@ -335,7 +335,7 @@ export function resolveStory(d, story) {
 /* ---------- deadline day ---------- */
 
 /** The last day of each transfer window. */
-export const deadlineDays = () => CONFIG.TRANSFER_WINDOWS.map(([, b]) => b);
+export const deadlineDays = () => seasonWindows().map(([, b]) => b);
 export const isDeadlineDay = (d) => deadlineDays().includes(d.calendar.day);
 export const DEADLINE_OPEN = 9;
 export const DEADLINE_CLOSE = 23;

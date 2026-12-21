@@ -20,8 +20,9 @@ export function NewGameScreen({ dispatch, notify, cloud }) {
   const worldDivs = WORLDS[world].divisions;
   const nations = LEAGUE_NATIONS.filter((n) => nationDivs(n).some((div) => worldDivs.includes(div)));
   const shownNation = nations.includes(nation) ? nation : nations[0];
-  const clubCount = worldDivs.length * 10;
   const seeds = useMemo(() => mergedSeeds(db), [db]);
+  const clubCount = seeds.filter((c) => c && worldDivs.includes(c.division)).length;
+  const bigLeagues = seeds.some((c, i, all) => c && worldDivs.includes(c.division) && all.filter((x) => x && x.division === c.division).length > 10);
   const onDb = (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -45,7 +46,7 @@ export function NewGameScreen({ dispatch, notify, cloud }) {
           <div>
             <div className="flex items-center gap-2 text-emerald-400"><Trophy className="h-6 w-6" /><span className="text-xs font-bold uppercase tracking-[0.3em]">FM-Lite</span></div>
             <h1 className="mt-2 text-3xl font-bold">Choose your club</h1>
-            <p className="mt-1 text-sm text-slate-400">{nations.length} countries, {worldDivs.length} leagues and {clubCount} clubs. Bigger clubs have stronger squads and budgets, and higher expectations. Between each pair of tiers, two go up and two go down every season.</p>
+            <p className="mt-1 text-sm text-slate-400">{nations.length} countries, {worldDivs.length} leagues and {clubCount} clubs. Bigger clubs have stronger squads and budgets, and higher expectations. {bigLeagues ? 'Between each pair of tiers, two or three go up and down every season (three between leagues of 16+ clubs), and big leagues play midweek rounds too.' : 'Between each pair of tiers, two go up and two go down every season.'}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {cloud && cloud.checking && (
@@ -84,7 +85,7 @@ export function NewGameScreen({ dispatch, notify, cloud }) {
           <span className="text-sm font-semibold">World</span>
           <Segmented options={['Big', 'Classic']} value={WORLDS[world].label} onChange={(v) => setWorld(v === 'Big' ? 'big' : 'classic')} />
           <span className="text-xs text-slate-400">{world === 'big'
-            ? 'Every league: 10 countries, 18 leagues, 180 clubs and about 3,600 players. Leagues outside your country play Quick results (change it any time in League detail).'
+            ? `Every league: ${LEAGUE_NATIONS.length} countries, ${WORLDS.big.divisions.length} leagues, ${seeds.filter((c) => c && WORLDS.big.divisions.includes(c.division)).length} clubs. Leagues outside your country play Quick results (change it any time in League detail).`
             : 'The original world: South Africa and England, 4 leagues, 40 clubs.'}</span>
         </div>
         {nations.length > 1 && (
@@ -101,7 +102,7 @@ export function NewGameScreen({ dispatch, notify, cloud }) {
         <div key={div} className="mb-6">
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-slate-400">{NATIONS[divNation(div)].name} · {DIVISION_NAMES[div]}{divTier(div) >= 2 ? ' · the tougher challenge' : ''}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {seeds.map((c, i) => ({ c, i })).filter(({ c }) => c.division === div).map(({ c, i }) => {
+          {seeds.map((c, i) => ({ c, i })).filter(({ c }) => c && c.division === div).map(({ c, i }) => {
             const stars = clamp(Math.round((c.rep - 43) / 8), 1, 5);
             return (
               <button key={`${i}-${c.name}`} type="button" onClick={() => dispatch({ type: 'NEW_GAME', payload: { clubIndex: i, db, world } })}

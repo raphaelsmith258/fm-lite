@@ -1,5 +1,5 @@
 // FM-Lite · game/systems/competitions.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { CONFIG, DIVISION_NAMES, FACILITIES, PROMOTION_PLACES, TICKET_PRICES, divBelow, divNation, divTier, isTransferWindow, pairedDiv } from '../config.js';
+import { CONFIG, DIVISION_NAMES, FACILITIES, TICKET_PRICES, divBelow, divNation, divTier, isTransferWindow, pairedDiv, promotionPlaces, seasonCupDays } from '../config.js';
 import { clubsInDivision } from '../factories.js';
 import { clubDivision, computeTable, cupActive, getNextUserFixture, getRecentResults, getSquad, getUserClub, involves, playingClubId, resultLetter, userDivision, userLoanees } from '../selectors.js';
 import { changeGrudge } from './fun.js';
@@ -28,7 +28,10 @@ export function cupStructure(n) {
   const names = [];
   if (prelimClubs > 0) names.push(['Preliminary Round', 'PR']);
   for (let t = main; t >= 2; t /= 2) names.push(CUP_ROUND_NAMES[t] || [`Round of ${t}`, `R${t}`]);
-  const days = CONFIG.CUP_DAYS.slice(-names.length);
+  const all = seasonCupDays();
+  const days = all.slice(-names.length);
+  // More rounds than cup dates (a very big nation on the classic calendar): the earliest rounds share the first date.
+  while (days.length < names.length) days.unshift(all[0]);
   return { byes: n - prelimClubs, rounds: names.map(([name, short], i) => ({ name, short, day: days[i], ties: [] })) };
 }
 
@@ -227,7 +230,7 @@ export function buildPressQuestions(d, phase, fixture) {
     A("It means nothing until the last day.", 'Grounded', 'Board approves', { board: 2 }),
     A("Ask me again in May.", 'Witty', 'Small squad boost', { squad: 1 }),
   ]));
-  if (!isCup && n && ourPos > n - PROMOTION_PLACES - 1 && divBelow(div) && clubsInDivision(d, divBelow(div)).length) addExtra(2.5, () => q('You are in a relegation fight. Can you stay up?', [
+  if (!isCup && n && divBelow(div) && clubsInDivision(d, divBelow(div)).length && ourPos > n - promotionPlaces(n, clubsInDivision(d, divBelow(div)).length) - 1) addExtra(2.5, () => q('You are in a relegation fight. Can you stay up?', [
     A("We have more than enough quality to stay up.", 'Confident', 'Squad lifted', { squad: 3 }),
     A("It'll be a battle. We need everyone together, fans included.", 'Rallying', 'Fans and squad lifted a little', { squad: 1, fans: 0.04 }),
     A("I'm not looking at the table yet.", 'Evasive', 'Board unimpressed', { board: -1 }),

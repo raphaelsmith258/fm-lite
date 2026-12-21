@@ -1,7 +1,7 @@
 {
   "name": "fm-lite",
   "productName": "FM-Lite",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "FM-Lite football management game",
   "author": "Rafi",
   "main": "electron/main.cjs",
@@ -20,6 +20,7 @@
     "test:big": "npm run build:core && node tools/test_big_world.js 3",
     "test:staff": "npm run build:core && node tools/test_staff.js",
     "test:balance": "npm run build:core && node tools/test_balance.js 2",
+    "test:full": "npm run build:core && node tools/test_full_leagues.js",
     "calibrate:quick": "npm run build:core && node tools/calibrate_quick.js 4000"
   },
   "dependencies": {

@@ -1,5 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf } from './config.js';
+import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf } from './config.js';
 import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch, tidyUserLineup } from './engine/match.js';
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
@@ -647,8 +647,9 @@ export const ACTIONS = {
           if (!low) return;
           const played = (tables[low] || []).some((r) => r.p > 0) && (tables[topId] || []).some((r) => r.p > 0);
           if (!played) return;
-          const down = tables[topId].slice(-PROMOTION_PLACES).map((r) => r.clubId);
-          const up = tables[low].slice(0, PROMOTION_PLACES).map((r) => r.clubId);
+          const places = promotionPlaces(tables[topId].length, tables[low].length);
+          const down = tables[topId].slice(-places).map((r) => r.clubId);
+          const up = tables[low].slice(0, places).map((r) => r.clubId);
           relegated.push(...down);
           promoted.push(...up);
           moves.push({ top: topId, low, down, up });
@@ -1083,5 +1084,9 @@ export function gameReducer(state, action) {
   const handler = ACTIONS[action.type];
   if (!handler) return state;
   if (state === null && !['NEW_GAME', 'LOAD_STATE'].includes(action.type)) return state;
-  return handler(state, action.payload || {});
+  // 2.6: transfer windows and cup dates follow this career's calendar (classic dates unless a league is bigger than 10).
+  applySeasonCalendar(state);
+  const next = handler(state, action.payload || {});
+  applySeasonCalendar(next);
+  return next;
 }

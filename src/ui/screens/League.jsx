@@ -1,7 +1,7 @@
 // FM-Lite · ui/screens/League.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { Calendar, ChevronLeft, ChevronRight, Flame, Newspaper, Star, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { DIVISIONS, DIVISION_NAMES, NATIONS, PROMOTION_PLACES, divAbove, divBelow, divNation, divTier, isTransferWindow, nationDivs, nextWindowStart } from '../../game/config.js';
+import { DIVISIONS, DIVISION_NAMES, NATIONS, PROMOTION_PLACES, promotionPlaces, divAbove, divBelow, divNation, divTier, isTransferWindow, nationDivs, nextWindowStart } from '../../game/config.js';
 import { clubsInDivision } from '../../game/factories.js';
 import { computeTable, getTopScorers, involves, playingClubId, userDivision } from '../../game/selectors.js';
 import { isDerby } from '../../game/systems/fun.js';
@@ -20,6 +20,9 @@ export function LeagueTab({ state, ui }) {
   const running = (div) => !!div && clubsInDivision(state, div).length > 0;
   const above = running(divAbove(division)) ? divAbove(division) : null;
   const below = running(divBelow(division)) ? divBelow(division) : null;
+  const leagueSize = (div) => Object.values(state.clubs).filter((c) => (c.division || 1) === div).length;
+  const upPlaces = above ? promotionPlaces(leagueSize(above), leagueSize(division)) : PROMOTION_PLACES;
+  const downPlaces = below ? promotionPlaces(leagueSize(division), leagueSize(below)) : PROMOTION_PLACES;
   const hasD2 = !!(above || below);
   const nationsWithLeagues = [...new Set(DIVISIONS.filter((x) => running(x.id)).map((x) => x.nation))];
   const tiers = nationDivs(divNation(division)).filter(running);
@@ -116,8 +119,8 @@ export function LeagueTab({ state, ui }) {
           <tbody>
             {table.map((r, i) => {
               const user = r.clubId === state.userClubId;
-              const promo = !!above && i < PROMOTION_PLACES;
-              const releg = !!below && i >= table.length - PROMOTION_PLACES;
+              const promo = !!above && i < upPlaces;
+              const releg = !!below && i >= table.length - downPlaces;
               const zone = i === 0 && divTier(division) === 1 ? 'border-l-2 border-l-amber-400' : promo ? 'border-l-2 border-l-emerald-400' : releg ? 'border-l-2 border-l-rose-500' : 'border-l-2 border-l-transparent';
               return (
                 <tr key={r.clubId} className={`border-b border-slate-800/60 ${zone} ${user ? 'bg-emerald-500/10' : 'hover:bg-slate-800/40'}`}>

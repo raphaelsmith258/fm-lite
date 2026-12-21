@@ -1,5 +1,5 @@
 // FM-Lite · game/factories.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { ALL_CLUB_SEEDS, CONFIG, DIVISION_NAMES, DIV_IDS, WORLDS, activeDivs, divAbove, divBelow, FIRST_NAMES, FORMATIONS, LAST_NAMES, NATIONS, PROMOTION_PLACES, SHIRT_POOLS, divNation, divTier, nameFor, randomNation } from './config.js';
+import { ALL_CLUB_SEEDS, CONFIG, DIVISION_NAMES, DIV_IDS, WORLDS, activeDivs, divAbove, divBelow, FIRST_NAMES, FORMATIONS, LAST_NAMES, NATIONS, PROMOTION_PLACES, SHIRT_POOLS, applySeasonCalendar, promotionPlaces, divNation, divTier, nameFor, randomNation } from './config.js';
 import { autoSelectLineup, generateAttrs } from './engine/match.js';
 import { aiChooseFormations, assignDpos, randomPersonality } from './engine/tactics.js';
 import { getSquad, getUserClub, getWageBill } from './selectors.js';
@@ -171,9 +171,13 @@ export function createClub(seed, index) {
   };
 }
 
-/** Double round-robin via the circle method. */
-export function createFixtures(clubIds, season) {
+/**
+ * Double round-robin via the circle method. 2.6: an odd number of clubs gets a bye each round, and `days` (one day per
+ * round) places the rounds on a longer calendar. Without `days`, rounds are a week apart as before.
+ */
+export function createFixtures(clubIds, season, days = null, cycles = 1) {
   const arr = [...clubIds];
+  if (arr.length % 2 === 1) arr.push(null);
   const n = arr.length;
   const rounds = [];
   for (let r = 0; r < n - 1; r += 1) {
@@ -186,16 +190,66 @@ export function createFixtures(clubIds, season) {
     rounds.push(round);
     arr.splice(1, 0, arr.pop());
   }
-  const all = [...rounds, ...rounds.map((round) => round.map(([a, b]) => [b, a]))];
-  return all.flatMap((round, ri) => round.map(([homeId, awayId]) => ({
+  const once = [...rounds, ...rounds.map((round) => round.map(([a, b]) => [b, a]))];
+  // 2.6: small leagues in a long season play each other more than twice (like Scotland), so they keep pace.
+  const all = cycles > 1 ? Array.from({ length: cycles }, (_, c) => (c % 2 === 0 ? once : once.map((round) => round.map(([a, b]) => [b, a])))).flat() : once;
+  return all.flatMap((round, ri) => round.filter(([a, b]) => a !== null && b !== null).map(([homeId, awayId]) => ({
     id: uid('fx'),
     season,
     round: ri + 1,
-    day: CONFIG.FIRST_MATCH_DAY + ri * CONFIG.MATCH_INTERVAL_DAYS,
+    day: days ? days[ri] : CONFIG.FIRST_MATCH_DAY + ri * CONFIG.MATCH_INTERVAL_DAYS,
     homeId,
     awayId,
     result: null,
   })));
+}
+
+/** League rounds for n clubs (a double round-robin; odd numbers add a bye round). */
+export const leagueRounds = (n) => (n < 2 ? 0 : n % 2 === 1 ? 2 * n : 2 * (n - 1));
+
+/** Classic dates (CONFIG.CUP_DAYS) as fractions of the classic season, plus three earlier rounds for big nations. */
+const LONG_CUP_FRACTIONS = [0.05, 0.09, 0.13, 0.17, 0.3, 0.5, 0.7, 0.9];
+
+/**
+ * 2.6: the calendar for a career whose biggest league needs more than 18 rounds (null when every league fits the
+ * classic weekly calendar, so those careers are unchanged). League rounds are played at weekends (day % 7 === 3) and
+ * midweek (day % 7 === 6), skipping the cup dates (also midweek). Days 4–5 of every week stay free, so international
+ * breaks still find room. Transfer windows stretch with the season.
+ */
+export function buildSeasonCalendar(s) {
+  const sizes = activeDivs(s).map((div) => clubsInDivision(s, div).length);
+  const maxRounds = Math.max(0, ...sizes.map(leagueRounds));
+  const classicRounds = 2 * (10 - 1);
+  if (maxRounds <= classicRounds) return null;
+  const isWeekend = (day) => day % 7 === 3;
+  const isMidweek = (day) => day % 7 === 6;
+  const weeks = Math.ceil((maxRounds + LONG_CUP_FRACTIONS.length) / 2);
+  const span = CONFIG.FIRST_MATCH_DAY + weeks * 7;
+  const cupDays = [];
+  LONG_CUP_FRACTIONS.forEach((frac) => {
+    let day = Math.max(6, Math.round(span * frac));
+    while (!isMidweek(day) || cupDays.includes(day)) day += 1;
+    cupDays.push(day);
+  });
+  const leagueDays = [];
+  for (let day = CONFIG.FIRST_MATCH_DAY; leagueDays.length < maxRounds; day += 1) {
+    if ((isWeekend(day) || isMidweek(day)) && !cupDays.includes(day)) leagueDays.push(day);
+  }
+  const last = leagueDays[leagueDays.length - 1];
+  const k = last / (CONFIG.FIRST_MATCH_DAY + (classicRounds - 1) * CONFIG.MATCH_INTERVAL_DAYS);
+  const windows = CONFIG.TRANSFER_WINDOWS.map(([a, b], i) => (i === 0 ? [a, Math.round(b * k)] : [Math.round(a * k), Math.round(b * k)]));
+  return { last, rounds: maxRounds, leagueDays, cupDays: cupDays.filter((day) => day < last), windows };
+}
+
+/** How many times a league plays its double round-robin: 1, or 2 for a small league in a long season. */
+export const leagueCycles = (cal, n) => (cal && leagueRounds(n) ? Math.max(1, Math.min(2, Math.floor(cal.rounds / leagueRounds(n)))) : 1);
+
+/** The days a league with `rounds` rounds plays on: spread evenly over the season so every league ends together. */
+export function leagueDaysFor(cal, rounds) {
+  if (!cal || rounds < 1) return null;
+  if (rounds === 1) return [cal.leagueDays[cal.leagueDays.length - 1]];
+  const step = (cal.leagueDays.length - 1) / (rounds - 1);
+  return Array.from({ length: rounds }, (_, i) => cal.leagueDays[Math.round(i * step)]);
 }
 
 /** Creates a club from a seed with a full generated squad and adds it to the state. */
@@ -220,11 +274,22 @@ export function addSeededClub(state, seed, index) {
 
 export const clubsInDivision = (s, division) => Object.values(s.clubs).filter((c) => (c.division || 1) === division);
 
-/** Double round-robin for each division; every fixture is tagged with its division. */
+/**
+ * Double round-robin for each division; every fixture is tagged with its division. 2.6: also (re)builds this career's
+ * calendar from the league sizes, stores it on state.world (only when a league is bigger than 10 clubs) and makes it
+ * the active calendar.
+ */
 export function createSeasonFixtures(s, season) {
+  const cal = buildSeasonCalendar(s);
+  if (cal) {
+    if (!s.world) s.world = { key: 'classic', divisions: activeDivs(s).slice() };
+    s.world.calendar = { last: cal.last, rounds: cal.rounds, cupDays: cal.cupDays, windows: cal.windows };
+  } else if (s.world && s.world.calendar) delete s.world.calendar;
+  applySeasonCalendar(s);
   return activeDivs(s).flatMap((div) => {
     const ids = clubsInDivision(s, div).map((c) => c.id);
-    return ids.length >= 2 ? createFixtures(ids, season).map((f) => ({ ...f, division: div })) : [];
+    const cycles = leagueCycles(cal, ids.length);
+    return ids.length >= 2 ? createFixtures(ids, season, leagueDaysFor(cal, leagueRounds(ids.length) * cycles), cycles).map((f) => ({ ...f, division: div })) : [];
   });
 }
 
@@ -246,7 +311,7 @@ export function ensureSecondDivision(d) {
   // One message for each old-style addition, or a single summary when several new leagues start together.
   if (newLeagues.length > 2) {
     const nations = [...new Set(newLeagues.map((div) => NATIONS[divNation(div)].name))];
-    pushInbox(d, { category: 'news', title: `${newLeagues.length} new leagues have started`, body: `${newLeagues.length * 10} clubs in ${nations.join(', ')} now play in: ${newLeagues.map((div) => DIVISION_NAMES[div]).join(', ')}.\n\nTheir players can be scouted and signed, and their clubs may offer you a job. Change how much detail each league gets in Game menu → League detail.` });
+    pushInbox(d, { category: 'news', title: `${newLeagues.length} new leagues have started`, body: `${newLeagues.reduce((t, div) => t + clubsInDivision(d, div).length, 0)} clubs in ${nations.join(', ')} now play in: ${newLeagues.map((div) => DIVISION_NAMES[div]).join(', ')}.\n\nTheir players can be scouted and signed, and their clubs may offer you a job. Change how much detail each league gets in Game menu → League detail.` });
   } else {
     newLeagues.forEach((div) => pushInbox(d, { category: 'news', title: div === 2 ? 'A second division has been formed' : `New league: ${DIVISION_NAMES[div]}`, body: div === 2
       ? `${clubsInDivision(d, 2).length} clubs now play in ${DIVISION_NAMES[2]}. From the end of this season, the bottom ${PROMOTION_PLACES} of the ${DIVISION_NAMES[1]} are relegated and the top ${PROMOTION_PLACES} of ${DIVISION_NAMES[2]} are promoted.`
@@ -280,17 +345,26 @@ export function computeBoardExpectation(s) {
   const n = peers.length;
   const last = (s.history || []).slice(-1)[0];
   const justPromoted = last && last.movement === 'promoted' && divTier(div) === 1;
+  const below = divBelow(div) && activeDivs(s).includes(divBelow(div)) ? clubsInDivision(s, divBelow(div)).length : 0;
+  const above = divAbove(div) && activeDivs(s).includes(divAbove(div)) ? clubsInDivision(s, divAbove(div)).length : 0;
+  const downPlaces = below ? promotionPlaces(n, below) : PROMOTION_PLACES;
+  const upPlaces = above ? promotionPlaces(above, n) : 2;
+  const bottom = downPlaces === 2 ? 'the bottom two' : `the bottom ${downPlaces}`;
+  // 10-club leagues keep the classic thresholds; bigger leagues scale them.
+  const big = n > 10;
   if (divTier(div) >= 2) {
-    const canGoDown = divBelow(div) && activeDivs(s).includes(divBelow(div));
-    if (rank < 2) return { text: 'win promotion', targetPos: 2 };
+    const canGoDown = !!below;
+    if (rank < upPlaces) return { text: 'win promotion', targetPos: upPlaces };
     if (rank < n / 2) return { text: 'push for promotion (top half)', targetPos: Math.ceil(n / 2) };
-    if (canGoDown && rank >= n - 2) return { text: 'avoid relegation (stay out of the bottom two)', targetPos: n - PROMOTION_PLACES };
-    return { text: 'a solid mid-table finish', targetPos: n - 2 };
+    if (canGoDown && rank >= n - downPlaces) return { text: `avoid relegation (stay out of ${bottom})`, targetPos: n - downPlaces };
+    return { text: 'a solid mid-table finish', targetPos: big ? n - downPlaces : n - 2 };
   }
-  if (rank < 3) return { text: 'challenge for the title', targetPos: 3 };
+  const titleZone = big ? 4 : 3;
+  if (rank < titleZone) return { text: 'challenge for the title', targetPos: titleZone };
   if (rank < n / 2) return { text: 'finish in the top half', targetPos: Math.ceil(n / 2) };
-  if (justPromoted && rank >= n - 3) return { text: 'stay up in our first season back (avoid the bottom two)', targetPos: n - PROMOTION_PLACES };
-  if (rank >= n - 3) return { text: 'avoid relegation (stay out of the bottom two)', targetPos: n - PROMOTION_PLACES };
+  const dangerZone = big ? downPlaces + 2 : 3;
+  if (justPromoted && rank >= n - dangerZone) return { text: `stay up in our first season back (avoid ${bottom})`, targetPos: n - downPlaces };
+  if (rank >= n - dangerZone) return { text: `avoid relegation (stay out of ${bottom})`, targetPos: n - downPlaces };
   return { text: 'a comfortable mid-table finish', targetPos: Math.ceil(n * 0.7) };
 }
 
@@ -315,7 +389,7 @@ export function createNewGame(userIndex, db = null, opts = {}) {
   };
   if (worldKey !== 'classic') state.world = { key: worldKey, divisions: divisions.slice() };
   // Clubs keep their slot number as their id (club_<slot>), whichever leagues are running.
-  mergedSeeds(db).forEach((seed, i) => { if (divisions.includes(ALL_CLUB_SEEDS[i].division)) addSeededClub(state, seed, i); });
+  mergedSeeds(db).forEach((seed, i) => { if (seed && divisions.includes(seed.division)) addSeededClub(state, seed, i); });
   if (!state.clubs[state.userClubId]) throw new Error('That club is not in this world.');
   if (db) {
     state.market = { listings: [] };

@@ -1,5 +1,5 @@
 // FM-Lite · game/systems/aiSquads.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { CONFIG, DIV_IDS, activeDivs, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, NEED_REASONS, POSITIONS, POSITION_NAMES, TRAINING_SCHEDULES, isTransferWindow, posName } from '../config.js';
+import { CONFIG, DIV_IDS, activeDivs, seasonWeekScale, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, NEED_REASONS, POSITIONS, POSITION_NAMES, TRAINING_SCHEDULES, isTransferWindow, posName } from '../config.js';
 import { staffEffectFor } from './staff.js';
 import { autoSelectLineup } from '../engine/match.js';
 import { PERS, positionFactor } from '../engine/tactics.js';
@@ -297,6 +297,7 @@ export const userFacility = (s, key) => FACILITIES[key].levels[(s.facilities && 
 export function runWeeklyTraining(d) {
   const schedule = d.training.trainingSchedule;
   const report = { season: d.calendar.season, day: d.calendar.day, schedule, improved: [], declined: [], injured: [] };
+  const weekScale = seasonWeekScale(); // 2.6: 1 on the classic calendar
   // Each club's staff effects, worked out once per week.
   const fx = {};
   const staffFx = (clubId) => fx[clubId] || (fx[clubId] = {
@@ -309,13 +310,13 @@ export function runWeeklyTraining(d) {
     const sf = staffFx(p.clubId);
     const sched = TRAINING_SCHEDULES[isUser ? schedule : 'Balanced'];
     const medical = isUser ? userFacility(d, 'medical') : FACILITIES.medical.levels[1];
-    const injuryRisk = sched.injury * (isUser && p.trainingFocus === 'Physical Conditioning' ? 0.5 : 1) * (1 - medical.injuryCut) * (1 - sf.fitnessInjury);
+    const injuryRisk = weekScale * sched.injury * (isUser && p.trainingFocus === 'Physical Conditioning' ? 0.5 : 1) * (1 - medical.injuryCut) * (1 - sf.fitnessInjury);
     if (p.injuryDays <= 0 && Math.random() < injuryRisk) {
       p.injuryDays = Math.max(1, Math.round(randInt(3, 12) * (1 - medical.injuryCut - sf.physio)));
       if (isUser) report.injured.push(`${p.name} (${p.injuryDays} days)`);
     }
     const facilityMult = (isUser ? userFacility(d, 'training').devMult : 1) * (p.position === 'GK' ? sf.gk : sf.coach);
-    p.developmentProgress += weeklyDevelopmentGain(p, schedule, isUser, facilityMult) * rand(0.85, 1.15);
+    p.developmentProgress += weeklyDevelopmentGain(p, schedule, isUser, facilityMult) * rand(0.85, 1.15) * weekScale;
     while (p.developmentProgress >= 100) {
       if (p.ovr >= p.potential) { p.developmentProgress = 0; break; }
       p.ovr += 1;

@@ -14,7 +14,7 @@ import { buildSquadReport } from './squadReport.js';
 import { auditSquad, runWeeklyTraining, weeklyDevelopmentGain } from './systems/aiSquads.js';
 import { dressingRoom, jobCandidates, loanDestinations, loanEligibility, nationalSquad, runInternationalBreak, sackManager, switchClub } from './systems/career.js';
 import { buildPressQuestions, computeAwards, cupStructure, isHallOfFamer, startCup } from './systems/competitions.js';
-import { exportDatabase, parseDatabase } from './systems/database.js';
+import { exportDatabase, parseDatabase, readDatabaseFile } from './systems/database.js';
 import { MODULES } from './systems/fun.js';
 import { clubRoles, contractDemand, fairWage } from './systems/scouting.js';
 
@@ -31,6 +31,6 @@ export const GameCore = {
   loanEligibility, loanDestinations, userLoanees, playingClubId,
   evaluateDeal, giveTeamTalk, computeAwards, isHallOfFamer, suggestedTalk,
   dressingRoom, nationalSquad, runInternationalBreak, jobCandidates, switchClub, sackManager, personalityLabel, slotRatingFor,
-  exportDatabase, parseDatabase, roleRating, ovrFromAttrs, ATTR_KEYS, teamStrength, effRating, minutesPlayed,
+  exportDatabase, parseDatabase, readDatabaseFile, roleRating, ovrFromAttrs, ATTR_KEYS, teamStrength, effRating, minutesPlayed,
   QUICK, fixtureDetail, quickExpectedGoals, simulateQuickMatch, setProduceInPlace, Staff,
 };

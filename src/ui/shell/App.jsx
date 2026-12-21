@@ -5,7 +5,7 @@ import { BACKGROUND_ACTIONS, runInBackground } from './simClient.js';
 import { LeagueDetailModal } from '../panels/LeagueDetail.jsx';
 import { StaffProfileModal, StaffStars } from '../panels/Staff.jsx';
 import { roleRating, staffInRole } from '../../game/systems/staff.js';
-import { CONFIG, DIVISION_NAMES, FORMATIONS, isTransferWindow, nextWindowStart, posName } from '../../game/config.js';
+import { CONFIG, DIVISION_NAMES, FORMATIONS, applySeasonCalendar, isTransferWindow, nextWindowStart, posName } from '../../game/config.js';
 import { AI, createMatch, setMatchTactics, tidyUserLineup } from '../../game/engine/match.js';
 import { DEFAULT_INSTR, DPOS, ROLES, dposFamiliarity, instrOf, likelyXI, predictAiPlan, slotDpos, slotRatingFor, slotRole } from '../../game/engine/tactics.js';
 import { boardExpectation } from '../../game/factories.js';
@@ -1331,6 +1331,8 @@ export default function FootballManagerGame() {
     const s = Persistence.load(CONFIG.SAVE_KEY_AUTO);
     return s ? produce(s, (d) => tidyUserLineup(d)) : s;
   });
+  // 2.6: transfer windows and cup dates on screen follow this career's calendar.
+  applySeasonCalendar(state);
   // Slow actions (Continue, quick-sim, new season) run in a background worker so the screen never freezes.
   // While one runs, the game shows "Processing" and ignores other clicks, so nothing can change the world mid-way.
   const stateRef = useRef(state);

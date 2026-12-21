@@ -78,9 +78,16 @@ Make your own players and clubs in Excel, then load them:
 
 A workbook has a **Leagues** sheet (division numbers, for reference), a **Clubs** sheet (Slot 0–179, Club, Short, Primary colour, Secondary colour, Reputation, Division) and a **Players** sheet (Club, Name, Age, Position, OVR, Potential, then any attributes 1–20). Empty cells are filled in by the game. A CSV can hold either sheet on its own.
 
+**Full-size leagues (2.6):** a league can have 4–24 clubs. Give clubs a Division to move them, use Slot 180 and up
+(or leave Slot empty) for extra clubs, and Division 0 to leave a club out. Leagues bigger than 10 clubs play weekend
+and midweek rounds (the season runs to about day 190 instead of 122), leagues still at 10 clubs in such a world play
+each other four times, and 3 go up and down between leagues of 16+ clubs. Worlds where every league has 10 clubs are
+exactly as before.
+
 
 ### Browser version and big worlds
 
 Browsers only allow about 5 MB of storage per site. A Big world starts at about 3.5 MB and grows each season, so in the
-browser version autosave can eventually fail (the game tells you; use Game menu → Export). The desktop app saves to its
+browser version autosave can eventually fail (the game tells you; use Game menu → Export). A world with full-size
+leagues (about 320 clubs and 8,000 players) starts at about 10 MB, so play it in the desktop app. The desktop app saves to its
 database with no size limit.

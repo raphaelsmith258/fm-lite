@@ -135,6 +135,30 @@ the test tools (and, later, background simulation) work.
 - `test_real_world.js`, `test_balance.js` and `test_real_engine.js` accept `OVERRIDE='{"KEY":value}'` (CONFIG),
   `SHOTW='{"FWD":3.2}'` (shot weights) and `SEED_BASE=` / `SEED=` to try settings without editing code.
 
+## Full-size leagues (2.6)
+
+- A database can give any league 4–24 clubs (`MIN_LEAGUE_CLUBS`, `MAX_LEAGUE_CLUBS` in config.js). Slots 0–179 are
+  the built-in clubs; slots from 180 (up to `MAX_CLUB_SLOTS`) add new clubs, which need a name and a Division;
+  Division 0 leaves a club out. `checkLeagueSizes` (database.js) rejects a database with a league outside the limits.
+  The old rule (divisions only change if every league stays at 10) is gone.
+- **Calendar.** `buildSeasonCalendar` (factories.js) runs at every season start. If every league fits 18 rounds it
+  returns null and nothing changes (Classic and the 10-club Big world use the exact 2.5 dates; the fingerprint is
+  unchanged). Otherwise the career gets `state.world.calendar` = `{ last, rounds, cupDays, windows }`: league rounds
+  at weekends (day % 7 = 3) and midweek (day % 7 = 6), skipping 8 cup dates; days 4–5 of each week stay free for
+  international breaks; transfer windows stretch with the season. Every league spreads its rounds over the same
+  days (`leagueDaysFor`), so all leagues end together. A small league in a long season plays its double round-robin
+  twice (`leagueCycles`), so its clubs get as many matches and home gates as the big leagues.
+- `applySeasonCalendar(state)` makes a career's calendar the active one for `isTransferWindow`, `nextWindowStart`,
+  `seasonWindows`, `seasonCupDays` and `seasonWeekScale`. `gameReducer` calls it before and after every action and
+  the app calls it on every render, so code without the state (and the worker) always sees the right dates.
+- `seasonWeekScale()` (classic season length ÷ this season's length; 1 on the classic calendar) scales weekly
+  training growth and training injuries, so a longer season doesn't mean more development per season.
+- Odd-sized leagues get a bye each round. `promotionPlaces(topSize, lowSize)`: 2 as before, 3 once both leagues have
+  16+ clubs, never more than a quarter of the smaller league. The board's targets and the league table zones use it.
+- `npm run test:full -- <database.xlsx> [seasons]` (`tools/test_full_leagues.js`) loads a database through the real
+  importer, plays a Big world headless and checks every fixture list, the calendar, promotion/relegation and league
+  sizes; `BY_LEAGUE=1` adds budgets, debt and ratings per league.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
@@ -155,6 +179,7 @@ npm run test:batch         # multi-day continue = day-by-day continue
 npm run test:staff         # staff system
 npm run test:engine        # match realism
 npm run test:world         # 20-season world health
+npm run test:full -- <db>  # full-size leagues from a database (2.6)
 ```
 
 The fingerprint runs with every league on full detail, so it checks the full engine. History: `9336f7c6078c2cce` from
