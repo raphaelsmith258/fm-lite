@@ -1,5 +1,5 @@
 // FM-Lite · ui/screens/Home.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { Activity, BookmarkPlus, Briefcase, Calendar, Check, ChevronRight, ClipboardList, Dumbbell, FileSignature, GraduationCap, HandCoins, Handshake, HeartPulse, Landmark, Mail, Medal, Play, Repeat, Shield, SkipForward, Telescope, Trophy, Users, Wallet, X } from 'lucide-react';
+import { Activity, ArrowUpRight, BookmarkPlus, Briefcase, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Dumbbell, FileSignature, GraduationCap, HandCoins, Handshake, HeartPulse, Landmark, Layers, Lightbulb, Mail, Medal, Play, Repeat, Shield, SkipForward, Smile, Sparkles, Telescope, Trophy, Users, Wallet, X } from 'lucide-react';
 import { MatchBoxScore } from '../panels/Stats.jsx';
 import { useMemo, useRef, useState } from 'react';
 import { DIVISION_NAMES, NATIONS, SQUAD_ROLES, divShort } from '../../game/config.js';
@@ -15,7 +15,7 @@ import { ShotMap, XgTimeline, normaliseShots } from '../match/Match.jsx';
 import { NationTag } from '../panels/Editor.jsx';
 import { CATEGORY_ICON, DerbyTag, MatchRating, PlayerName } from '../panels/Features.jsx';
 import { Btn, CONTRACT_STATUS_BADGE, FormChip, Modal, MoraleBadge, Panel, PlayerStars, PosBadge, RatingBadge, Segmented, useMediaQuery } from '../primitives.jsx';
-import { RecommendationCard, runReportAction } from './Squad.jsx';
+import { runReportAction } from './Squad.jsx';
 import { messageSender } from '../shell/App.jsx';
 
 
@@ -545,17 +545,7 @@ export function HomeTab({ state, dispatch, ui }) {
             </div>
           ) : <p className="text-sm text-slate-400">No fixtures remaining this season.</p>}
         </Panel>
-        {(() => {
-          const top = buildSquadReport(state).recommendations.slice(0, 3);
-          return (
-            <Panel title="Assistant's Advice" icon={ClipboardList}
-              right={<Btn size="sm" variant="ghost" onClick={() => { ui.setSquadView('Assistant Report'); ui.goTo('squad'); }}>Full report <ChevronRight className="h-3.5 w-3.5" /></Btn>}>
-              {top.length ? (
-                <div className="space-y-2">{top.map((r) => <RecommendationCard key={r.id} rec={r} state={state} dispatch={dispatch} ui={ui} compact />)}</div>
-              ) : <p className="text-sm text-slate-400">No concerns. The squad looks in good shape.</p>}
-            </Panel>
-          );
-        })()}
+        <AdvicePanel state={state} dispatch={dispatch} ui={ui} />
         <Panel title="Club Overview" icon={Activity}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <dt className="text-slate-400">League position</dt><dd className="text-right font-semibold">{ordinal(position)} <span className="text-xs font-normal text-slate-400">· {DIVISION_NAMES[club.division || 1]}</span></dd>
@@ -660,5 +650,86 @@ export function HomeTab({ state, dispatch, ui }) {
         </Modal>
       )}
     </div>
+  );
+}
+
+
+/* ---------- Assistant's Advice (Portal) ---------- */
+
+/** Urgency → dot/tint colours and label (same levels as the full Assistant Report). */
+const ADVICE_LEVEL = {
+  high: { dot: 'bg-rose-400', tint: 'bg-rose-500/10 text-rose-300 ring-rose-500/20', label: 'Priority' },
+  medium: { dot: 'bg-amber-400', tint: 'bg-amber-500/10 text-amber-300 ring-amber-500/20', label: 'Important' },
+  low: { dot: 'bg-sky-400', tint: 'bg-sky-500/10 text-sky-300 ring-sky-500/20', label: 'Suggestion' },
+};
+const ADVICE_ICON = { 'Weak spot': Crosshair, Depth: Layers, Contracts: FileSignature, Fitness: HeartPulse, Morale: Smile };
+
+/** The Portal's slim advice list: the top three recommendations, each one row with small actions. */
+function AdvicePanel({ state, dispatch, ui }) {
+  const recs = useMemo(() => buildSquadReport(state).recommendations, [state]);
+  const top = recs.slice(0, 3);
+  const openReport = () => { ui.setSquadView('Assistant Report'); ui.goTo('squad'); };
+  return (
+    <Panel title="Assistant's Advice" icon={ClipboardList} bodyClass="p-0"
+      right={(
+        <div className="flex items-center gap-2">
+          {recs.length > 0 && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-300">{recs.length} insight{recs.length === 1 ? '' : 's'}</span>}
+          <Btn size="sm" variant="ghost" onClick={openReport}>Full report <ChevronRight className="h-3.5 w-3.5" /></Btn>
+        </div>
+      )}>
+      {top.length ? (
+        <ul className="divide-y divide-white/5">
+          {top.map((r) => {
+            const level = ADVICE_LEVEL[r.severity] || ADVICE_LEVEL.low;
+            const Icon = ADVICE_ICON[r.category] || Lightbulb;
+            return (
+              <li key={r.id} className="group flex gap-3 px-3 py-3 transition-colors hover:bg-white/[0.02] sm:px-4">
+                <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${level.tint}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm font-medium leading-snug text-slate-100">{r.title}</p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className={`h-1.5 w-1.5 rounded-full ${level.dot}`} />
+                    <span className="text-slate-400">{level.label}</span>
+                    <span>·</span>
+                    <span>{r.category}</span>
+                  </p>
+                  {r.actions.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {r.actions.slice(0, 2).map((a, i) => (
+                        <button key={a.label} type="button" onClick={() => runReportAction(a, dispatch, ui, state)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${a.kind === 'sell'
+                            ? 'bg-rose-500/10 text-rose-300 ring-1 ring-inset ring-rose-500/20 hover:bg-rose-500/20'
+                            : i === 0
+                              ? 'bg-emerald-500/10 text-emerald-300 ring-1 ring-inset ring-emerald-500/20 hover:bg-emerald-500/20'
+                              : 'text-slate-400 ring-1 ring-inset ring-slate-700 hover:bg-slate-800 hover:text-slate-200'}`}>
+                          {a.label}
+                          {i === 0 && <ArrowUpRight className="h-3 w-3" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+          {recs.length > top.length && (
+            <li>
+              <button type="button" onClick={openReport}
+                className="flex w-full items-center justify-between px-3 py-2.5 text-xs text-slate-400 transition-colors hover:bg-white/[0.02] hover:text-slate-200 sm:px-4">
+                <span>+{recs.length - top.length} more in the full report</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          )}
+        </ul>
+      ) : (
+        <div className="flex items-center gap-3 px-3 py-4 text-sm text-slate-400 sm:px-4">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-300 ring-1 ring-inset ring-emerald-500/20"><Sparkles className="h-4 w-4" /></span>
+          No concerns. The squad looks in good shape.
+        </div>
+      )}
+    </Panel>
   );
 }
