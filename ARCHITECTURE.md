@@ -176,7 +176,16 @@ the test tools (and, later, background simulation) work.
 - Check page: `npm run view3d` opens a real new game and a live match in the 3D view (`?view=2D`, `?speed=4`,
   `?tick=300`, `?play=0`). It sets `window.FM3D_CAPTURE`, which keeps the drawing buffer for screenshots and exposes
   the renderer as `window.__fm3d`.
-- Next steps: cameras and replays, ball flight and keeper dives, better player bodies, stadiums.
+- **Cameras (2.8):** `CAMERAS` = TV, Close, Tactical, Behind goal (buttons inside the 3D view, saved as
+  `fmlite.camera3d`). `aim(mode, …)` sets where each camera wants to be; the rig eases towards it every frame, so
+  switching glides. Behind goal uses the end being attacked (the highlight's side, else the half the ball is in).
+- **Replays (2.8):** while a highlight plays, each frame's poses (figures, ball, carrier, name) are recorded in `rec`.
+  When a goal's celebration ends, `replay` plays the last `REPLAY_BEFORE` s up to `REPLAY_AFTER` s after the goal at
+  `REPLAY_RATE` (0.4×) from another camera, with a REPLAY tag and Skip. The director is frozen during the replay and
+  `directorRef.highlight` stays true, so the match clock keeps its highlight pace and nothing is missed. No replay
+  at 4× speed, at full time, or when "Replays off" (saved as `fmlite.replays3d`). `applyPose` is shared by live
+  play and replays so both look the same.
+- Next steps: ball flight and keeper dives, better player bodies, stadiums.
 
 ## Saves
 

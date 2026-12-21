@@ -1,7 +1,7 @@
 // FM-Lite · ui/match/Pitch3D.jsx — 3D match view (2.7, step 1). See ARCHITECTURE.md "3D match view".
 // Draws the same match-director state as PitchCanvas (2D), so results, highlights and timing are identical.
 // Loaded on demand (React.lazy) so three.js only downloads when the 3D view is picked.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GK_KITS, PITCH, VIS, createPitchVisual, revealedView, updatePitchVisual } from '../../game/matchDirector.js';
 import { surname } from '../../game/utils.js';
@@ -130,6 +130,36 @@ function makeFigure(shared) {
   return { root, body, legs, arms, mats, shirt, shorts, socks, skin, ring, tag, kitKey: '', heading: 0, phase: Math.random() * 6, px: null, pz: null, speed: 0 };
 }
 
+/** Places a figure and its limbs. The same numbers are recorded for replays, so a replay looks exactly like play. */
+function applyPose(f, x, z, rot, phase, run, opacity) {
+  f.root.position.set(x, 0, z);
+  f.root.rotation.y = rot;
+  const swing = Math.sin(phase) * 0.75 * run;
+  f.legs[0].rotation.x = swing; f.legs[1].rotation.x = -swing;
+  f.arms[0].rotation.x = -swing * 0.8; f.arms[1].rotation.x = swing * 0.8;
+  f.body.position.y = Math.abs(Math.cos(phase)) * 0.06 * run;
+  f.body.rotation.x = 0.12 * run;
+  if (f.opacity !== opacity) {
+    f.opacity = opacity;
+    f.mats.forEach((mat) => { mat.transparent = opacity < 1; mat.opacity = opacity; });
+  }
+}
+
+/** Cameras (2.7 step 2). Labels are what the buttons show. */
+export const CAMERAS = [
+  { id: 'tv', label: 'TV', title: 'Broadcast camera on the touchline' },
+  { id: 'close', label: 'Close', title: 'Low camera close to the ball' },
+  { id: 'tactical', label: 'Tactical', title: 'High camera showing the whole pitch' },
+  { id: 'goal', label: 'Behind goal', title: 'Behind the goal being attacked' },
+];
+const CAM_KEY = 'fmlite.camera3d';
+const REPLAY_KEY = 'fmlite.replays3d';
+const readPref = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
+const savePref = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage off: lasts this match */ } };
+const REPLAY_RATE = 0.4; // replay speed (slow motion)
+const REPLAY_BEFORE = 6; // seconds of play shown before the ball goes in
+const REPLAY_AFTER = 1.4; // and after
+
 /**
  * 3D pitch. Same props and director loop as PitchCanvas. `visualRef` shares the director state with the 2D view so
  * switching views mid-match keeps pending highlights. `onFail` is called if WebGL isn't available.
@@ -141,6 +171,14 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
   const bannerRef = useRef(null);
   const tagsRef = useRef(null);
   const nameRef = useRef(null);
+  const replayBarRef = useRef(null);
+  const [camMode, setCamMode] = useState(() => { const v = readPref(CAM_KEY, 'tv'); return CAMERAS.some((c) => c.id === v) ? v : 'tv'; });
+  const [replaysOn, setReplaysOn] = useState(() => readPref(REPLAY_KEY, 'on') !== 'off');
+  const camModeRef = useRef(camMode);
+  const replaysRef = useRef(replaysOn);
+  const skipRef = useRef(false);
+  useEffect(() => { camModeRef.current = camMode; savePref(CAM_KEY, camMode); }, [camMode]);
+  useEffect(() => { replaysRef.current = replaysOn; savePref(REPLAY_KEY, replaysOn ? 'on' : 'off'); }, [replaysOn]);
   const onRevealRef = useRef(onReveal);
   useEffect(() => { onRevealRef.current = onReveal; }, [onReveal]);
 
@@ -224,7 +262,33 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
 
     const camera = new THREE.PerspectiveCamera(38, ASPECT, 0.5, 600);
     if (window.FM3D_CAPTURE) window.__fm3d = { renderer, scene, camera };
-    const cam = { x: 0, z: 0 };
+    const cam = { x: 0, z: 0 }; // where the TV camera is pointing (lags the ball)
+    const rig = { pos: new THREE.Vector3(0, 21, 47), look: new THREE.Vector3(0, 0, -3), goalEnd: 1, ready: false };
+    const want = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+    const clampX = (x, edge) => Math.max(-LEN / 2 + edge, Math.min(LEN / 2 - edge, x));
+    /** Where camera `mode` wants to be for a ball at (bx, by, bz); `end` = which goal (+1 right, -1 left). */
+    const aim = (mode, bx, by, bz, end) => {
+      if (mode === 'close') {
+        want.pos.set(clampX(bx, 6), 9.5, bz + 21);
+        want.look.set(clampX(bx, 2), by * 0.4, bz - 1.5);
+      } else if (mode === 'tactical') {
+        want.pos.set(0, 106, 47);
+        want.look.set(0, 0, 3.5);
+      } else if (mode === 'goal') {
+        want.pos.set(end * (LEN / 2 + 13), 9, bz * 0.3);
+        want.look.set(bx, by * 0.4, bz * 0.85);
+      } else {
+        want.pos.set(cam.x * 0.9, 21, 47 + cam.z * 0.25);
+        want.look.set(cam.x, 0, cam.z * 0.6 - 3);
+      }
+    };
+
+    // Replays: while a highlight plays, every frame's pose is recorded; after a goal's celebration the build-up and
+    // the goal play again in slow motion from another angle. The director is frozen meanwhile (the match clock keeps
+    // its highlight pace, as during any highlight), then carries on where it stopped.
+    const rec = { frames: [], t: 0, goalT: null, side: null, scorer: '' };
+    const replay = { active: false, t: 0, end: 0, i: 0, cam: 'goal', hidden: [] };
+    const resetRec = () => { rec.frames = []; rec.t = 0; rec.goalT = null; rec.side = null; rec.scorer = ''; };
 
     const resize = () => {
       const w = host.clientWidth || PITCH.W;
@@ -257,91 +321,146 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       const real = Math.min(0.05, (now - last) / 1000);
       last = now;
       const m = matchRef.current;
-      const animate = !pausedRef.current && m.phase !== 'pre';
-      const dt = animate ? real * (speedRef.current || 1) : 0;
-      updatePitchVisual(visual, m, animate ? real : 0, speedRef.current);
-      const revealed = revealedView(m, visual.cursor);
-
-      // Players
-      const live = new Set();
+      const paused = !!pausedRef.current;
+      const animate = !paused && m.phase !== 'pre';
       let named = null;
-      Object.values(visual.players).forEach((p) => {
-        live.add(p.key);
-        let f = figures.get(p.key);
-        if (!f) { f = makeFigure(shared); figures.set(p.key, f); scene.add(f.root); }
-        const kit = p.role === 'GK' ? GK_KITS[p.side] : m.kits[p.side];
-        const info = m.playerInfo[p.pid] || {};
-        const kitKey = `${kit.primary}|${kit.secondary}|${p.pid}`;
-        if (f.kitKey !== kitKey) {
-          f.kitKey = kitKey;
-          f.shirt.color.set(kit.primary);
-          f.shorts.color.set(kit.secondary);
-          f.socks.color.set(kit.primary);
-          let h = 0; String(p.pid).split('').forEach((ch) => { h = (h * 31 + ch.charCodeAt(0)) % 997; });
-          f.skin.color.set(SKIN[h % SKIN.length]);
-          f.tag.textContent = String(info.number ?? '');
-          f.tag.style.background = kit.primary;
-          f.tag.style.color = kit.secondary;
-          f.tag.style.borderColor = kit.secondary;
+      let bx; let by; let bz;
+
+      if (replay.active && (skipRef.current || replay.t >= replay.end)) {
+        replay.active = false;
+        skipRef.current = false;
+        replay.hidden.forEach((f) => { f.root.visible = true; });
+        replay.hidden = [];
+        resetRec();
+      }
+
+      if (replay.active) {
+        // Replay: play recorded frames back, slowly.
+        if (!paused) replay.t += real * REPLAY_RATE;
+        while (replay.i < rec.frames.length - 1 && rec.frames[replay.i + 1].t <= replay.t) replay.i += 1;
+        const fr = rec.frames[replay.i];
+        figures.forEach((f, key) => {
+          const pose = fr.figs[key];
+          if (!pose) { if (f.root.visible) { f.root.visible = false; replay.hidden.push(f); } return; }
+          if (!f.root.visible) f.root.visible = true;
+          applyPose(f, pose[0], pose[1], pose[2], pose[3], pose[4], pose[5]);
+          f.ring.visible = key === fr.carrier;
+          if (key === fr.named) named = { f, name: fr.name };
+        });
+        [bx, by, bz] = fr.ball;
+        ball.position.set(bx, by, bz);
+        ball.rotation.set(fr.ball[3], 0, fr.ball[4]);
+      } else {
+        updatePitchVisual(visual, m, animate ? real : 0, speedRef.current);
+
+        // Players
+        const live = new Set();
+        Object.values(visual.players).forEach((p) => {
+          live.add(p.key);
+          let f = figures.get(p.key);
+          if (!f) { f = makeFigure(shared); figures.set(p.key, f); scene.add(f.root); }
+          const kit = p.role === 'GK' ? GK_KITS[p.side] : m.kits[p.side];
+          const info = m.playerInfo[p.pid] || {};
+          const kitKey = `${kit.primary}|${kit.secondary}|${p.pid}`;
+          if (f.kitKey !== kitKey) {
+            f.kitKey = kitKey;
+            f.shirt.color.set(kit.primary);
+            f.shorts.color.set(kit.secondary);
+            f.socks.color.set(kit.primary);
+            let h = 0; String(p.pid).split('').forEach((ch) => { h = (h * 31 + ch.charCodeAt(0)) % 997; });
+            f.skin.color.set(SKIN[h % SKIN.length]);
+            f.tag.textContent = String(info.number ?? '');
+            f.tag.style.background = kit.primary;
+            f.tag.style.color = kit.secondary;
+            f.tag.style.borderColor = kit.secondary;
+          }
+          const x = wx(p.x); const z = wz(p.y);
+          if (f.px === null) { f.px = x; f.pz = z; }
+          const dx = x - f.px; const dz = z - f.pz;
+          const moved = Math.hypot(dx, dz);
+          const inst = real > 0 ? moved / Math.max(real, 1e-3) : 0;
+          f.speed += (inst - f.speed) * Math.min(1, real * 8);
+          if (moved > 0.01) f.heading = Math.atan2(dx, dz);
+          else if (f.speed < 0.5) f.heading = Math.atan2(wx(visual.ball.x) - x, wz(visual.ball.y) - z);
+          let diff = f.heading - f.root.rotation.y;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          f.px = x; f.pz = z;
+          f.phase += real * (4 + f.speed * 1.6);
+          applyPose(f, x, z, f.root.rotation.y + diff * Math.min(1, real * 10), f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1);
+          const isCarrier = p.key === visual.carrier;
+          f.ring.visible = isCarrier;
+          if (isCarrier) shared.ringMat.color.set(visual.hl ? '#fde047' : '#ffffff');
+          if (isCarrier || (visual.hl && p.key === visual.hl.celebrateKey)) named = { f, name: surname(info.name || ''), key: p.key };
+        });
+        figures.forEach((f, key) => { if (!live.has(key)) { removeFigure(f); figures.delete(key); } });
+
+        // Ball: long passes and crosses lift off the ground (shots stay low and fast).
+        bx = wx(visual.ball.x); bz = wz(visual.ball.y);
+        let height = BALL_R;
+        const fl = visual.flight;
+        if (fl && fl !== flightArc.ref) {
+          flightArc.ref = fl;
+          flightArc.fromX = bx; flightArc.fromZ = bz;
+          const tgt = fl.toKey ? visual.players[fl.toKey] : fl;
+          flightArc.total = Math.max(0.5, tgt ? Math.hypot(wx(tgt.x) - bx, wz(tgt.y) - bz) : 1);
+          const shot = fl.speed >= VIS.SHOT * 0.8;
+          flightArc.peak = shot ? Math.min(1.2, flightArc.total / 25) : Math.max(0, Math.min(7, (flightArc.total - 14) * 0.22));
         }
-        const x = wx(p.x); const z = wz(p.y);
-        if (f.px === null) { f.px = x; f.pz = z; }
-        const dx = x - f.px; const dz = z - f.pz;
-        const moved = Math.hypot(dx, dz);
-        const inst = real > 0 ? moved / Math.max(real, 1e-3) : 0;
-        f.speed += (inst - f.speed) * Math.min(1, real * 8);
-        if (moved > 0.01) f.heading = Math.atan2(dx, dz);
-        else if (f.speed < 0.5) f.heading = Math.atan2(wx(visual.ball.x) - x, wz(visual.ball.y) - z);
-        let diff = f.heading - f.root.rotation.y;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-        f.root.rotation.y += diff * Math.min(1, real * 10);
-        f.root.position.set(x, 0, z);
-        f.px = x; f.pz = z;
-        const run = Math.min(1, f.speed / 6);
-        f.phase += real * (4 + f.speed * 1.6);
-        const swing = Math.sin(f.phase) * 0.75 * run;
-        f.legs[0].rotation.x = swing; f.legs[1].rotation.x = -swing;
-        f.arms[0].rotation.x = -swing * 0.8; f.arms[1].rotation.x = swing * 0.8;
-        f.body.position.y = Math.abs(Math.cos(f.phase)) * 0.06 * run;
-        f.body.rotation.x = 0.12 * run;
-        const fade = p.leaving ? 0.5 : 1;
-        f.mats.forEach((mat) => { mat.transparent = fade < 1; mat.opacity = fade; });
-        const isCarrier = p.key === visual.carrier;
-        f.ring.visible = isCarrier;
-        if (isCarrier) shared.ringMat.color.set(visual.hl ? '#fde047' : '#ffffff');
-        if (isCarrier || (visual.hl && p.key === visual.hl.celebrateKey)) named = { f, name: surname(info.name || '') };
-      });
-      figures.forEach((f, key) => { if (!live.has(key)) { removeFigure(f); figures.delete(key); } });
+        if (fl && flightArc.peak > 0) {
+          const t = Math.min(1, Math.hypot(bx - flightArc.fromX, bz - flightArc.fromZ) / flightArc.total);
+          height += 4 * flightArc.peak * t * (1 - t);
+        }
+        if (!fl) flightArc.ref = null;
+        by = height;
+        const bdx = bx - ball.position.x; const bdz = bz - ball.position.z;
+        ball.rotation.x += bdz / BALL_R; ball.rotation.z -= bdx / BALL_R;
+        ball.position.set(bx, height, bz);
 
-      // Ball: long passes and crosses lift off the ground (shots stay low and fast).
-      const bx = wx(visual.ball.x); const bz = wz(visual.ball.y);
-      let height = BALL_R;
-      const fl = visual.flight;
-      if (fl && fl !== flightArc.ref) {
-        flightArc.ref = fl;
-        flightArc.fromX = bx; flightArc.fromZ = bz;
-        const tgt = fl.toKey ? visual.players[fl.toKey] : fl;
-        flightArc.total = Math.max(0.5, tgt ? Math.hypot(wx(tgt.x) - bx, wz(tgt.y) - bz) : 1);
-        const shot = fl.speed >= VIS.SHOT * 0.8;
-        flightArc.peak = shot ? Math.min(1.2, flightArc.total / 25) : Math.max(0, Math.min(7, (flightArc.total - 14) * 0.22));
+        // Record highlights for replays.
+        const hl = visual.hl;
+        if (hl && animate && real > 0) {
+          rec.t += real;
+          const figs = {};
+          figures.forEach((f, key) => { figs[key] = [f.root.position.x, f.root.position.z, f.root.rotation.y, f.phase, Math.min(1, f.speed / 6), f.opacity]; });
+          rec.frames.push({ t: rec.t, figs, ball: [bx, by, bz, ball.rotation.x, ball.rotation.z], carrier: visual.carrier, named: named && named.key, name: named && named.name });
+          if (rec.frames.length > 2400) rec.frames.splice(0, 600); // very long highlight: keep the last ~30 s
+          if (hl.phase === 'celebrate' && rec.goalT === null) {
+            // The ball went in just before the celebration starts.
+            rec.goalT = rec.t;
+            rec.side = hl.side;
+          }
+        }
+        if (rec.goalT !== null && (!hl || hl.phase !== 'celebrate') && !replay.active) {
+          if (replaysRef.current && rec.frames.length > 10 && m.phase !== 'ft' && (speedRef.current || 1) < 4) {
+            replay.active = true;
+            replay.t = Math.max(rec.frames[0].t, rec.goalT - REPLAY_BEFORE);
+            replay.end = Math.min(rec.t, rec.goalT + REPLAY_AFTER);
+            replay.i = 0;
+            replay.cam = camModeRef.current === 'goal' ? 'close' : 'goal';
+            rig.goalEnd = rec.side === 'home' ? 1 : -1;
+          } else resetRec();
+        }
+        if (!hl && !replay.active && rec.frames.length) resetRec();
       }
-      if (fl && flightArc.peak > 0) {
-        const t = Math.min(1, Math.hypot(bx - flightArc.fromX, bz - flightArc.fromZ) / flightArc.total);
-        height += 4 * flightArc.peak * t * (1 - t);
-      }
-      if (!fl) flightArc.ref = null;
-      const bdx = bx - ball.position.x; const bdz = bz - ball.position.z;
-      ball.rotation.x += bdz / BALL_R; ball.rotation.z -= bdx / BALL_R;
-      ball.position.set(bx, height, bz);
-      ballShadow.position.set(bx + height * 0.15, 0.025, bz + height * 0.1);
-      ballShadow.scale.setScalar(1 + height * 0.08);
+      ballShadow.position.set(bx + by * 0.15, 0.025, bz + by * 0.1);
+      ballShadow.scale.setScalar(1 + by * 0.08);
 
-      // Broadcast camera on the near touchline, following the ball along the pitch.
-      const follow = Math.min(1, real * 1.6 + (dt === 0 && m.phase === 'pre' ? 1 : 0));
-      cam.x += (Math.max(-LEN / 2 + 22, Math.min(LEN / 2 - 22, bx)) - cam.x) * follow;
+      // Cameras: each mode aims at the ball; the rig glides there, so switching is smooth.
+      const mode = replay.active ? replay.cam : camModeRef.current;
+      const follow = Math.min(1, real * 1.6 + (m.phase === 'pre' ? 1 : 0));
+      cam.x += (clampX(bx, 22) - cam.x) * follow;
       cam.z += (bz * 0.35 - cam.z) * follow;
-      camera.position.set(cam.x * 0.9, 21, 47 + cam.z * 0.25);
-      camera.lookAt(cam.x, 0, cam.z * 0.6 - 3);
+      if (!replay.active) {
+        if (visual.hl) rig.goalEnd = visual.hl.side === 'home' ? 1 : -1;
+        else if (Math.abs(bx) > 12) rig.goalEnd = Math.sign(bx);
+      }
+      aim(mode, bx, by, bz, rig.goalEnd);
+      const k = rig.ready ? 1 - Math.exp(-real * (mode === 'tv' ? 6 : 3.2)) : 1;
+      rig.ready = true;
+      rig.pos.lerp(want.pos, k);
+      rig.look.lerp(want.look, k);
+      camera.position.copy(rig.pos);
+      camera.lookAt(rig.look);
       camera.updateMatrixWorld();
 
       renderer.render(scene, camera);
@@ -349,7 +468,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       // Number tags above heads, and the name of the player on the ball.
       figures.forEach((f) => {
         const s = toScreen(f.root.position.x, 1.95 * FIG + 0.35, f.root.position.z);
-        f.tag.style.display = s.ok ? '' : 'none';
+        f.tag.style.display = s.ok && f.root.visible ? '' : 'none';
         f.tag.style.transform = `translate(${s.sx.toFixed(1)}px,${s.sy.toFixed(1)}px)`;
         f.tag.style.opacity = f.mats[0].opacity < 1 ? '0.5' : '1';
       });
@@ -360,16 +479,19 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
         nameTag.style.transform = `translate(-50%,-100%) translate(${s.sx.toFixed(1)}px,${(s.sy - 12).toFixed(1)}px)`;
       } else if (nameTag) nameTag.style.display = 'none';
 
-      // Text overlays (sharp HTML on top of the 3D view), same rules as the 2D view.
-      const livePhase = m.phase === 'first' || m.phase === 'second';
-      const pill = visual.hl ? `<span class="fm3d-dot"></span>KEY HIGHLIGHT · ${esc(visual.hl.label)}` : livePhase ? esc(visual.status || '') : '';
+      // Text overlays (sharp HTML on top of the 3D view), same rules as the 2D view. Hidden during a replay.
+      const revealed = revealedView(m, visual.cursor);
+      if (replayBarRef.current) replayBarRef.current.style.display = replay.active ? 'flex' : 'none';
+      const livePhase = !replay.active && (m.phase === 'first' || m.phase === 'second');
+      const pill = replay.active ? '' : visual.hl ? `<span class="fm3d-dot"></span>KEY HIGHLIGHT · ${esc(visual.hl.label)}` : livePhase ? esc(visual.status || '') : '';
       setText(pillRef.current, 'pill', pill, { background: visual.hl ? 'rgba(153,27,27,0.92)' : 'rgba(2,6,23,0.72)' });
-      const fla = visual.flash && !visual.banner ? `<div style="font-weight:800;font-size:clamp(16px,3.2vw,26px);color:${visual.flash.color || '#f8fafc'}">${esc(visual.flash.text)}</div>${visual.flash.sub ? `<div style="font-size:13px;color:#e2e8f0;margin-top:2px">${esc(visual.flash.sub)}</div>` : ''}` : '';
+      const fla = !replay.active && visual.flash && !visual.banner ? `<div style="font-weight:800;font-size:clamp(16px,3.2vw,26px);color:${visual.flash.color || '#f8fafc'}">${esc(visual.flash.text)}</div>${visual.flash.sub ? `<div style="font-size:13px;color:#e2e8f0;margin-top:2px">${esc(visual.flash.sub)}</div>` : ''}` : '';
       setText(flashRef.current, 'flash', fla);
       if (flashRef.current && fla) flashRef.current.style.opacity = String(Math.max(0, Math.min(1, visual.flash.timer / 0.4)));
       const score = revealed.score || m.score;
       let ban = null;
-      if (visual.banner) ban = [visual.banner.title, visual.banner.subtitle, visual.banner.color];
+      if (replay.active) ban = null;
+      else if (visual.banner) ban = [visual.banner.title, visual.banner.subtitle, visual.banner.color];
       else if (!visual.hl && m.phase === 'pre') ban = ['KICK-OFF', 'Press Kick Off to start the match'];
       else if (!visual.hl && m.phase === 'ht') ban = ['HALF-TIME', `${m.shorts.home} ${score.home} – ${score.away} ${m.shorts.away}`];
       else if (!visual.hl && m.phase === 'ft') {
@@ -378,7 +500,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       }
       setText(bannerRef.current, 'banner', ban ? `<div style="height:4px;background:${ban[2] || '#34d399'}"></div><div style="padding:14px 18px"><div style="font-weight:800;font-size:clamp(22px,4.5vw,38px);line-height:1.1">${esc(ban[0])}</div>${ban[1] ? `<div style="margin-top:6px;font-size:clamp(11px,2vw,15px);color:#cbd5e1">${esc(ban[1])}</div>` : ''}</div>` : '');
 
-      directorRef.current = { highlight: !!visual.hl };
+      // During a replay the match clock keeps its highlight pace (it doesn't race ahead of what you've seen).
+      directorRef.current = { highlight: !!visual.hl || replay.active };
       if (visual.cursor !== lastReveal) {
         lastReveal = visual.cursor;
         if (onRevealRef.current) onRevealRef.current(visual.cursor);
@@ -404,6 +527,18 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       <style>{'.fm3d-dot{display:inline-block;width:8px;height:8px;border-radius:9999px;background:#fecaca;margin-right:8px;animation:fm3dPulse .8s ease-in-out infinite alternate}@keyframes fm3dPulse{from{opacity:.55}to{opacity:1}}'}</style>
       <div ref={tagsRef} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }} />
       <div ref={nameRef} style={{ display: 'none', position: 'absolute', left: 0, top: 0, background: 'rgba(2,6,23,0.78)', color: '#f8fafc', font: '600 11px ui-sans-serif, system-ui, sans-serif', padding: '1px 6px', whiteSpace: 'nowrap', pointerEvents: 'none', willChange: 'transform' }} />
+      <div ref={replayBarRef} style={{ display: 'none', position: 'absolute', left: 8, top: 8, alignItems: 'center', gap: 8, zIndex: 2 }}>
+        <span style={{ background: '#b91c1c', color: '#fff', font: '800 11px ui-sans-serif, system-ui, sans-serif', letterSpacing: 1, padding: '3px 8px', borderRadius: 4 }}>REPLAY</span>
+        <button type="button" onClick={() => { skipRef.current = true; }} style={{ background: 'rgba(2,6,23,0.8)', color: '#e2e8f0', font: '600 11px ui-sans-serif, system-ui, sans-serif', padding: '3px 8px', borderRadius: 4, border: '1px solid #334155', cursor: 'pointer' }}>Skip ▸</button>
+      </div>
+      <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4, zIndex: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        {CAMERAS.map((c) => (
+          <button key={c.id} type="button" title={c.title} onClick={() => setCamMode(c.id)}
+            style={{ background: camMode === c.id ? '#10b981' : 'rgba(2,6,23,0.72)', color: camMode === c.id ? '#022c22' : '#e2e8f0', font: '600 11px ui-sans-serif, system-ui, sans-serif', padding: '3px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.25)', cursor: 'pointer' }}>{c.label}</button>
+        ))}
+        <button type="button" title="Slow-motion replay after every goal" onClick={() => setReplaysOn((v) => !v)}
+          style={{ background: 'rgba(2,6,23,0.72)', color: replaysOn ? '#fde68a' : '#64748b', font: '600 11px ui-sans-serif, system-ui, sans-serif', padding: '3px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.25)', cursor: 'pointer' }}>Replays {replaysOn ? 'on' : 'off'}</button>
+      </div>
       <div ref={pillRef} style={{ display: 'none', position: 'absolute', left: '50%', top: 4, transform: 'translateX(-50%)', maxWidth: '95%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', borderRadius: 9999, padding: '2px 12px', fontSize: 12, fontWeight: 600, color: '#f8fafc', pointerEvents: 'none' }} />
       <div ref={flashRef} style={{ display: 'none', position: 'absolute', left: '50%', top: 36, transform: 'translateX(-50%)', borderRadius: 10, background: 'rgba(2,6,23,0.8)', padding: '8px 20px', textAlign: 'center', pointerEvents: 'none' }} />
       <div ref={bannerRef} style={{ display: 'none', position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 'min(380px, 90%)', overflow: 'hidden', background: 'rgba(2,6,23,0.75)', textAlign: 'center', color: '#f8fafc', pointerEvents: 'none' }} />
