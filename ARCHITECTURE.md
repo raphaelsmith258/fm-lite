@@ -236,6 +236,22 @@ the test tools (and, later, background simulation) work.
 - New screens should use `Panel`/`Btn`/`Segmented` and the slate scale rather than hard-coded colours, so they
   follow the theme.
 
+## Quality of life (2.13)
+
+- **Continue until…** (`ContinueButton` in `ui/shell/App.jsx`): the arrow next to Continue offers next day, one
+  week, next match and transfer window opens/closes. They run the `ADVANCE_UNTIL` action ({ until:
+  'week' | 'match' | 'window', maxDays }) in the background worker. It calls `advanceOneDay` exactly like
+  Continue, so results are identical to pressing Continue day by day (tested). It always stops early for matchday
+  (`dayBlocked`), a new season, deadline day, or a new message that needs a reply.
+- **Autosave slots** (`game/autosaves.js`): after each normal autosave, `runAutosaves(state)` writes a rolling slot
+  every 7 in-game days (3 kept, oldest overwritten) and a pre-match slot once per fixture on matchday. Slots go
+  to the desktop save database, or IndexedDB in a browser (browser storage is ~5 MB and the main autosave of a
+  big world nearly fills it). The index of slots lives in IndexedDB. Game menu → Autosaves lists and loads them.
+- **Pre-match checks** (`ui/match/prematchChecks.js`): pure read-only checks of your XI. Errors: no keeper in
+  goal, keeper outfield, empty slots, injured. Warnings: out of position, tired (<75%), rusty, tactic under 50%
+  familiar, empty bench. Info: no backup keeper. They show in the pre-match screen with "Fix with Auto pick", and
+  as a red count on the Play Match button.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

@@ -362,6 +362,7 @@ export function makeSaveActions(state, dispatch, ui, openImport) {
   return [
     { label: 'Save', icon: Save, hint: 'manual slot', onClick: () => ui.notify(Persistence.save(CONFIG.SAVE_KEY_MANUAL, state) ? 'Game saved.' : 'Saving is blocked in this browser — use Export.', Persistence.has(CONFIG.SAVE_KEY_MANUAL) ? 'success' : 'error') },
     { label: 'Load', icon: FolderOpen, disabled: !Persistence.has(CONFIG.SAVE_KEY_MANUAL), onClick: () => { const s = Persistence.load(CONFIG.SAVE_KEY_MANUAL); if (s) { dispatch({ type: 'LOAD_STATE', payload: { state: s } }); ui.notify('Save loaded.', 'success'); } } },
+    ...(ui.openAutosaves ? [{ label: 'Autosaves', icon: Hourglass, hint: 'weekly · pre-match', onClick: ui.openAutosaves }] : []),
     { label: 'Export', icon: Download, divider: true, onClick: () => Persistence.exportFile(state).then((r) => { if (r === 'failed') ui.notify('Export is not available here.', 'error'); }) },
     { label: 'Import', icon: Upload, onClick: openImport },
     ...(ui.cloud && ui.cloud.available ? [

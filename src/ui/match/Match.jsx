@@ -1,5 +1,5 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { AlertTriangle, Award, Check, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
+import { AlertTriangle, Award, Check, CheckCircle2, Info, Wand2, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG, DIVISION_NAMES, FORMATIONS, MENTALITY, PRESSING, TEAM_TALKS, giveTeamTalk, sharpOf, suggestedTalk, talkSituation } from '../../game/config.js';
 import { AI, activeSlots, beginPeriod, makeSubstitution, setMatchTactics, simulateToEnd, stepMatchMinute } from '../../game/engine/match.js';
@@ -9,6 +9,7 @@ import { clubDivision, computeTable, fixtureLabel, getUserClub } from '../../gam
 import { isDerby } from '../../game/systems/fun.js';
 import { SIDES, ordinal, surname } from '../../game/utils.js';
 import { PitchCanvas } from './PitchCanvas.jsx';
+import { autoPickHelps, prematchChecks } from './prematchChecks.js';
 
 // 2.7: the 3D view (three.js) only downloads the first time it's picked.
 const Pitch3D = lazy(() => import('./Pitch3D.jsx'));
@@ -141,9 +142,7 @@ export function PreMatchModal({ state, fixture, onClose, onPlayLive, onQuickSim,
   const club = getUserClub(state);
   const home = state.clubs[fixture.homeId];
   const away = state.clubs[fixture.awayId];
-  const injuredInXI = club.tactics.lineup.map((id) => state.players[id]).filter((p) => p && p.injuryDays > 0);
-  const rustyInXI = club.tactics.lineup.map((id) => state.players[id]).filter((p) => p && p.injuryDays <= 0 && sharpOf(p) < 55);
-  const empty = FORMATIONS[club.tactics.formation].filter((_, i) => !club.tactics.lineup[i]).length;
+  const checks = prematchChecks(state);
   return (
     <Modal title={`${fixtureLabel(fixture)} · Matchday`} onClose={onClose} wide>
       <div className="flex items-center justify-between gap-3">
@@ -159,15 +158,24 @@ export function PreMatchModal({ state, fixture, onClose, onPlayLive, onQuickSim,
       </div>
       <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-400">
         {club.tactics.formation} · {club.tactics.mentality} · {club.tactics.pressing} pressing
-        {(injuredInXI.length > 0 || empty > 0) && (
-          <p className="mt-2 flex items-start gap-1.5 text-amber-300"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {injuredInXI.length > 0 ? `${injuredInXI.map((p) => p.name).join(', ')} injured. ` : ''}{empty > 0 ? `${empty} empty slot(s). ` : ''}Replacements will be picked automatically.
-          </p>
-        )}
-        {rustyInXI.length > 0 && (
-          <p className="mt-2 flex items-start gap-1.5 text-rose-300"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Lacking match sharpness: {rustyInXI.map((p) => `${surname(p.name)} (${Math.round(sharpOf(p))}%)`).join(', ')}. They will play below their best.
-          </p>
+      </div>
+      <div className="mt-3 rounded-xl bg-white/[0.03] p-3 ring-1 ring-inset ring-white/[0.06]" data-testid="prematch-checks">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Pre-match checks</span>
+          {dispatch && autoPickHelps(checks) && (
+            <Btn size="sm" onClick={() => { dispatch({ type: 'AUTO_PICK' }); if (ui) ui.notify('Lineup set to the assistant\'s best XI.', 'success'); }}><Wand2 className="h-3.5 w-3.5" /> Fix with Auto pick</Btn>
+          )}
+        </div>
+        {checks.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-emerald-300"><CheckCircle2 className="h-4 w-4" /> All clear. Your team is ready.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {checks.map((c) => {
+              const Icon = c.level === 'info' ? Info : AlertTriangle;
+              const tone = c.level === 'error' ? 'text-rose-300' : c.level === 'warn' ? 'text-amber-300' : 'text-slate-400';
+              return <li key={c.id} className={`flex items-start gap-2 text-[13px] ${tone}`}><Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />{c.text}</li>;
+            })}
+          </ul>
         )}
       </div>
       {dispatch && ui && (

@@ -1,6 +1,7 @@
 // FM-Lite · ui/shell/App.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { Activity, ArrowLeftRight, ArrowUpRight, BookmarkPlus, Building2, Calendar, Check, ChevronLeft, ChevronRight, ChevronsDown, ClipboardList, Dumbbell, FileSignature, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home, Landmark, Mail, MailOpen, Medal, MessageSquare, Play, PlusCircle, Repeat, Search, Shield, Stethoscope, Telescope, Timer, Trophy, UserCog, Users, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { runAutosaves } from '../../game/autosaves.js';
 import { BACKGROUND_ACTIONS, runInBackground } from './simClient.js';
 import { LeagueDetailModal } from '../panels/LeagueDetail.jsx';
 import { StaffProfileModal, StaffStars } from '../panels/Staff.jsx';
@@ -10,6 +11,8 @@ import { AI, createMatch, setMatchTactics, tidyUserLineup } from '../../game/eng
 import { DEFAULT_INSTR, DPOS, ROLES, dposFamiliarity, instrOf, likelyXI, predictAiPlan, slotDpos, slotRatingFor, slotRole } from '../../game/engine/tactics.js';
 import { boardExpectation } from '../../game/factories.js';
 import { Persistence, useCloudSave } from '../../game/persistence.js';
+import { listAutosaves, loadAutosave } from '../../game/autosaves.js';
+import { prematchChecks } from '../match/prematchChecks.js';
 import { gameReducer } from '../../game/reducer.js';
 import { allFixtures, computeTable, cupActive, cupTies, estimateRange, fixtureLabel, getNextUserFixture, getRecentResults, getSquad, getTodayUserFixture, getUserClub, getWageBill, involves, isKnown, isSeasonOver, resultLetter } from '../../game/selectors.js';
 import { buildSquadReport } from '../../game/squadReport.js';
@@ -1083,6 +1086,84 @@ export function ControlStrip({ section, state, ui }) {
   );
 }
 
+/** 2.13: Continue, with a drop-down to keep going until something happens. Always stops early for matchday,
+ * deadline day, the end of the season or a message that needs a reply. */
+export function ContinueButton({ state, dispatch }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const day = state.calendar.day;
+  const next = getNextUserFixture(state);
+  const inWindow = isTransferWindow(day);
+  const nws = nextWindowStart(day);
+  const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
+  const items = [
+    { id: 'day', label: 'Next day', sub: gameDate(state.calendar.season, day + 1), action: { type: 'ADVANCE_DAY' } },
+    { id: 'week', label: 'One week', sub: 'Seven days ahead', action: { type: 'ADVANCE_UNTIL', payload: { until: 'week' } } },
+    next && { id: 'match', label: 'Next match', sub: `${state.clubs[next.homeId === state.userClubId ? next.awayId : next.homeId].name} · in ${days(next.day - day)}`, action: { type: 'ADVANCE_UNTIL', payload: { until: 'match' } } },
+    inWindow ? { id: 'window', label: 'Transfer window closes', sub: 'Stops on the first day after', action: { type: 'ADVANCE_UNTIL', payload: { until: 'window' } } }
+      : nws ? { id: 'window', label: 'Transfer window opens', sub: gameDate(state.calendar.season, nws), action: { type: 'ADVANCE_UNTIL', payload: { until: 'window' } } } : null,
+  ].filter(Boolean);
+  const go = (a) => { setOpen(false); dispatch(a); };
+  return (
+    <div ref={ref} className="relative my-2 mr-3 flex">
+      <button type="button" onClick={() => go({ type: 'ADVANCE_DAY' })} className="flex items-center gap-2 rounded-l-lg bg-gradient-to-r from-fuchsia-500 to-pink-500 pl-5 pr-3 text-[13px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(236,72,153,0.75)] ring-1 ring-inset ring-white/20 transition hover:brightness-110 active:scale-[0.98]">Continue <ChevronRight className="h-4 w-4" /></button>
+      <button type="button" aria-label="Continue until" title="Continue until…" onClick={() => setOpen((o) => !o)} className={`flex items-center rounded-r-lg border-l border-white/25 bg-pink-500 px-1.5 text-white ring-1 ring-inset ring-white/20 transition hover:brightness-110 ${open ? 'brightness-110' : ''}`}><ChevronsDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} /></button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl bg-slate-900/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl">
+          <div className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Continue until</div>
+          {items.map((it) => (
+            <button key={it.id} type="button" role="menuitem" onClick={() => go(it.action)} className="block w-full rounded-lg px-2.5 py-1.5 text-left transition hover:bg-white/[0.06]">
+              <span className="block text-[13px] font-medium text-slate-100">{it.label}</span>
+              <span className="block truncate text-[11px] text-slate-500">{it.sub}</span>
+            </button>
+          ))}
+          <div className="mt-1 border-t border-white/[0.06] px-2.5 pb-1 pt-1.5 text-[11px] leading-snug text-slate-500">Stops early for matchday, deadline day, or a message that needs a reply.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 2.13: the weekly autosaves and the pre-match save, newest first. */
+export function AutosavesModal({ dispatch, notify, onClose }) {
+  const [saves, setSaves] = useState(null);
+  useEffect(() => { let live = true; listAutosaves().then((x) => { if (live) setSaves(x); }); return () => { live = false; }; }, []);
+  const when = (iso) => { try { return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+  const load = async (key) => {
+    const s = await loadAutosave(key);
+    if (!s) { notify('That autosave could not be read.', 'error'); return; }
+    dispatch({ type: 'LOAD_STATE', payload: { state: s } });
+    notify('Autosave loaded.', 'success');
+    onClose();
+  };
+  return (
+    <Modal title="Autosaves" onClose={onClose}>
+      <p className="mb-3 text-[13px] text-slate-400">A save every in-game week (the last 3 are kept) and one before each match. Loading one replaces your current game, so save first if you want to keep it.</p>
+      {saves === null ? <p className="py-6 text-center text-sm text-slate-500">Loading…</p> : saves.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">No autosaves yet. They appear as you play.</p> : (
+        <ul className="space-y-1.5">
+          {saves.map((e) => (
+            <li key={e.key} className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2 ring-1 ring-inset ring-white/[0.06]">
+              <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ${e.kind === 'prematch' ? 'bg-amber-400/10 text-amber-300 ring-1 ring-inset ring-amber-400/20' : 'bg-sky-400/10 text-sky-300 ring-1 ring-inset ring-sky-400/20'}`}>{e.kind === 'prematch' ? 'Match' : 'Weekly'}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-100">{e.label} · {gameDate(e.season, e.day)}</span>
+                <span className="block truncate text-[11px] text-slate-500">{e.club} · Season {e.season} · saved {when(e.savedAt)}</span>
+              </span>
+              <Btn size="sm" onClick={() => load(e.key)}>Load</Btn>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
 /** Desktop header in the FM27 layout: section bar (club colours), sub-menu bar, quick buttons. */
 export function FMNav({ state, dispatch, ui, nav, unread }) {
   const club = getUserClub(state);
@@ -1091,9 +1172,10 @@ export function FMNav({ state, dispatch, ui, nav, unread }) {
   const today = getTodayUserFixture(state);
   const seasonOver = isSeasonOver(state);
   let primary;
-  if (today) primary = <button type="button" onClick={ui.openPreMatch} className="my-2 mr-3 flex items-center gap-2 rounded-lg bg-gradient-to-b from-amber-300 to-amber-400 px-4 text-[13px] font-semibold text-amber-950 shadow-[0_8px_22px_-8px_rgba(251,191,36,0.7)] transition hover:from-amber-200 hover:to-amber-300 active:scale-[0.98]"><Play className="h-4 w-4" /> Play Match</button>;
+  const issues = today ? prematchChecks(state).filter((c) => c.level !== 'info').length : 0;
+  if (today) primary = <button type="button" onClick={ui.openPreMatch} title={issues ? `${issues} pre-match warning${issues === 1 ? '' : 's'}` : 'Team ready'} className="relative my-2 mr-3 flex items-center gap-2 rounded-lg bg-gradient-to-b from-amber-300 to-amber-400 px-4 text-[13px] font-semibold text-amber-950 shadow-[0_8px_22px_-8px_rgba(251,191,36,0.7)] transition hover:from-amber-200 hover:to-amber-300 active:scale-[0.98]"><Play className="h-4 w-4" /> Play Match{issues > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-[#0a0d17]">{issues}</span>}</button>;
   else if (seasonOver) primary = <button type="button" onClick={() => dispatch({ type: 'START_NEW_SEASON' })} className="my-2 mr-3 flex items-center gap-2 rounded-lg bg-gradient-to-b from-emerald-300 to-emerald-400 px-4 text-[13px] font-semibold text-emerald-950 shadow-[0_8px_22px_-8px_rgba(16,185,129,0.7)] transition hover:from-emerald-200 hover:to-emerald-300 active:scale-[0.98]"><Repeat className="h-4 w-4" /> New Season</button>;
-  else primary = <button type="button" onClick={() => dispatch({ type: 'ADVANCE_DAY' })} className="my-2 mr-3 flex items-center gap-2 rounded-lg bg-gradient-to-r from-fuchsia-500 to-pink-500 px-5 text-[13px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(236,72,153,0.75)] ring-1 ring-inset ring-white/20 transition hover:brightness-110 active:scale-[0.98]">Continue <ChevronRight className="h-4 w-4" /></button>;
+  else primary = <ContinueButton state={state} dispatch={dispatch} />;
   const arrow = 'flex h-7 w-7 items-center justify-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-25';
   return (
     <header className="sticky top-0 z-30 hidden md:block" style={{ '--club-accent': club.primary }}>
@@ -1389,6 +1471,7 @@ export default function FootballManagerGame() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [staffId, setStaffId] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [autosavesOpen, setAutosavesOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
   const notify = useCallback((text, tone = 'info') => setToast({ text, tone, id: Date.now() }), []);
@@ -1412,6 +1495,7 @@ export default function FootballManagerGame() {
     if (!state) return undefined;
     const t = setTimeout(() => {
       const ok = Persistence.save(CONFIG.SAVE_KEY_AUTO, state);
+      runAutosaves(state); // 2.13: weekly rolling slots + a save before each match (IndexedDB / desktop database)
       if (!ok && !warnedFull.current) {
         warnedFull.current = true;
         setToast({ text: 'Autosave failed: this world is too big for browser storage. Use Game menu → Export to keep your career, or play in the desktop app (no size limit).', tone: 'error', id: Date.now() });
@@ -1449,6 +1533,7 @@ export default function FootballManagerGame() {
   }, [achCount, state]);
   const ui = useMemo(() => ({
     openDeadline: () => setDeadlineOpen(true),
+    openAutosaves: () => setAutosavesOpen(true),
     notify, goTo: setTab, openPreMatch: () => setPreMatchOpen(true), openNegotiation: (id) => setNegotiatingId(id), openPlayer: (id) => setProfileId(id), openDeal: (id) => setDealId(id), openEditor: () => setEditorOpen(true), openLeagueDetail: () => setDetailOpen(true), openStaff: (id) => setStaffId(id), squadView, setSquadView, transferView, setTransferView, cloud,
     academyView, setAcademyView, openClub: (id) => setClubViewId(id), jump, prefs, setPrefs, navigate, openMessage, focusMessageId, openCupDraw: () => setCupDrawOpen(true),
   }), [notify, setTab, openMessage, focusMessageId, squadView, transferView, academyView, setSquadView, setTransferView, setAcademyView, cloud, jump, prefs, setPrefs, navigate]);
@@ -1489,6 +1574,7 @@ export default function FootballManagerGame() {
       )}
       {state.manager && state.manager.sacked && !liveMatch && <SackedModal state={state} dispatch={dispatch} />}
       {staffId && !liveMatch && <StaffProfileModal key={staffId} state={state} personId={staffId} ui={ui} onClose={() => setStaffId(null)} />}
+      {autosavesOpen && !liveMatch && <AutosavesModal dispatch={dispatch} notify={notify} onClose={() => setAutosavesOpen(false)} />}
       {detailOpen && !liveMatch && <LeagueDetailModal state={state} dispatch={dispatch} onClose={() => setDetailOpen(false)} />}
       {editorOpen && !liveMatch && <EditorModal state={state} dispatch={dispatch} ui={ui} onClose={() => setEditorOpen(false)} />}
       {cupDrawOpen && !liveMatch && <CupDrawModal state={state} ui={ui} onClose={() => setCupDrawOpen(false)} />}

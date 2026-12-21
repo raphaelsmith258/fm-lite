@@ -4,7 +4,7 @@
 import { gameReducer } from '../../game/reducer.js';
 
 /** Actions that simulate the world. Everything else is instant and stays on the screen thread. */
-export const BACKGROUND_ACTIONS = new Set(['ADVANCE_DAY', 'ADVANCE_UNTIL_MATCH', 'QUICK_SIM_MATCH', 'COMMIT_MATCH', 'START_NEW_SEASON']);
+export const BACKGROUND_ACTIONS = new Set(['ADVANCE_DAY', 'ADVANCE_UNTIL_MATCH', 'ADVANCE_UNTIL', 'QUICK_SIM_MATCH', 'COMMIT_MATCH', 'START_NEW_SEASON']);
 
 let worker = null;
 let failed = false;

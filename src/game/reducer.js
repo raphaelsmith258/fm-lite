@@ -1,5 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf } from './config.js';
+import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf } from './config.js';
 import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch, tidyUserLineup } from './engine/match.js';
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
@@ -277,6 +277,27 @@ export const ACTIONS = {
     if (dayBlocked(s)) return s;
     return produce(s, (d) => {
       for (let i = 0; i < maxDays && !dayBlocked(d); i += 1) advanceOneDay(d);
+    });
+  },
+
+  // 2.13 "Continue until…": day by day exactly like Continue, stopping at the goal, at matchday / season end
+  // (dayBlocked), on deadline day, or as soon as a new message needs a reply. Capped at maxDays.
+  ADVANCE_UNTIL: (s, { until = 'match', maxDays = 120 } = {}) => {
+    if (dayBlocked(s)) return s;
+    return produce(s, (d) => {
+      const startSeason = d.calendar.season;
+      const startDay = d.calendar.day;
+      const pendingIds = () => d.inbox.filter((m) => m.action && m.action.status === 'pending').map((m) => m.id);
+      const seen = new Set(pendingIds());
+      const windowAtStart = isTransferWindow(startDay);
+      for (let i = 0; i < maxDays && !dayBlocked(d); i += 1) {
+        advanceOneDay(d);
+        if (d.calendar.season !== startSeason) break;
+        if (pendingIds().some((id) => !seen.has(id))) break;
+        if (d.deadline && !d.deadline.done && d.deadline.day === d.calendar.day) break;
+        if (until === 'week' && d.calendar.day - startDay >= 7) break;
+        if (until === 'window' && isTransferWindow(d.calendar.day) !== windowAtStart) break;
+      }
     });
   },
 
