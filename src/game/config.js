@@ -627,6 +627,60 @@ export function giveTeamTalk(m, side, talkId) {
   return n;
 }
 
+/* ---------- touchline shouts (2.14) ---------- */
+// Short emotional shouts from the touchline. One at a time; each lasts SHOUT.MINUTES and you must wait SHOUT.COOLDOWN
+// minutes before the next. The reaction depends only on the scoreline and the minute (no dice), so it's predictable:
+// read the situation and pick the right one. Effects multiply attack / defence strength and the team's foul rate.
+export const SHOUT = { MINUTES: 10, COOLDOWN: 5 };
+const shoutSit = (m, side) => {
+  const diff = m.score[side] - m.score[other(side)];
+  return diff >= 2 ? 'cruising' : diff === 1 ? 'ahead' : diff === 0 ? 'level' : diff === -1 ? 'behind' : 'losing';
+};
+// Per situation: [attack, defence, fouls] multipliers.
+export const TOUCHLINE_SHOUTS = {
+  encourage: { label: 'Encourage', line: 'Come on, keep going!', hint: 'Lifts a side that is level or behind.',
+    cruising: [1.01, 1.01, 1], ahead: [1.015, 1.015, 1], level: [1.025, 1.02, 1], behind: [1.03, 1.02, 1], losing: [1.03, 1.015, 1] },
+  demand: { label: 'Demand More', line: 'That\'s not good enough!', hint: 'Big push when behind; resented when ahead.',
+    cruising: [0.97, 0.97, 1.05], ahead: [0.985, 0.985, 1], level: [1.03, 1, 1], behind: [1.05, 0.99, 1.05], losing: [1.045, 0.98, 1.1] },
+  focus: { label: 'Focus', line: 'Concentrate! Stay switched on!', hint: 'Tightens the defence to protect a lead.',
+    cruising: [1, 1.03, 0.95], ahead: [1, 1.045, 0.95], level: [1, 1.02, 1], behind: [0.99, 1.01, 1], losing: [0.98, 1, 1] },
+  praise: { label: 'Praise', line: 'Brilliant, lads! Keep it up!', hint: 'Keeps a winning side happy; complacency if not.',
+    cruising: [1.025, 1.025, 1], ahead: [1.025, 1.02, 1], level: [1.005, 1.005, 1], behind: [0.975, 0.985, 1], losing: [0.96, 0.97, 1] },
+  fireUp: { label: 'Fire Up', line: 'Get into them! Win every battle!', hint: 'Big intensity boost, but more fouls and cards.',
+    cruising: [1.01, 1, 1.35], ahead: [1.02, 1.01, 1.3], level: [1.04, 1.015, 1.3], behind: [1.055, 1.01, 1.3], losing: [1.05, 1, 1.35] },
+  calmDown: { label: 'Calm Down', line: 'Calm heads! Keep your discipline!', hint: 'Fewer fouls and cards; less urgency.',
+    cruising: [0.99, 1.02, 0.65], ahead: [0.995, 1.02, 0.65], level: [0.99, 1.01, 0.7], behind: [0.97, 1, 0.75], losing: [0.95, 0.99, 0.75] },
+};
+const shoutReaction = (a, d) => {
+  const net = (a + d) / 2 - 1;
+  if (net >= 0.025) return ['great', 'The players respond brilliantly.'];
+  if (net >= 0.008) return ['good', 'That gets a reaction.'];
+  if (net > -0.008) return ['ok', 'The shout has little effect.'];
+  return ['bad', 'That backfires. The players look rattled.'];
+};
+/** Minutes until a new shout is allowed for this side (0 = now). */
+export const shoutWait = (m, side) => {
+  const sh = m.shout && m.shout[side];
+  if (!sh) return 0;
+  return Math.max(0, sh.from + SHOUT.COOLDOWN - m.minute);
+};
+/** What a shout would do right now: { quality, text } (no effect applied). */
+export function previewShout(m, side, id) {
+  const t = TOUCHLINE_SHOUTS[id];
+  const [a, d] = t[shoutSit(m, side)];
+  return shoutReaction(a, d)[0];
+}
+export function giveShout(m, side, id) {
+  const t = TOUCHLINE_SHOUTS[id];
+  if (!t || !(m.phase === 'first' || m.phase === 'second') || shoutWait(m, side) > 0) return m;
+  const n = deepClone(m);
+  const [att, def, fouls] = t[shoutSit(n, side)];
+  const [quality, reaction] = shoutReaction(att, def);
+  n.shout = { ...(n.shout || {}), [side]: { id, from: n.minute, until: n.minute + SHOUT.MINUTES, att, def, fouls, quality } };
+  pushEvent(n, 'tactic', side, `Touchline shout (${t.label}): "${t.line}" ${reaction}`);
+  return n;
+}
+
 export const TICKET_PRICES = { Low: { price: 10, demand: 1.15 }, Normal: { price: 15, demand: 1 }, High: { price: 22, demand: 0.82 } };
 
 /* ---------- match sharpness ---------- */

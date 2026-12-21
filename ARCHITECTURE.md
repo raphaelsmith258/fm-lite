@@ -252,6 +252,22 @@ the test tools (and, later, background simulation) work.
   familiar, empty bench. Info: no backup keeper. They show in the pre-match screen with "Fix with Auto pick", and
   as a red count on the Play Match button.
 
+## Match day (2.14)
+
+- **Touchline shouts** (`TOUCHLINE_SHOUTS`, `giveShout`, `shoutWait`, `previewShout` in `config.js`): Encourage,
+  Demand More, Focus, Praise, Fire Up, Calm Down. One at a time, each lasting `SHOUT.MINUTES` (10), with a
+  `SHOUT.COOLDOWN` (5) before the next. The effect depends only on the scoreline (cruising / ahead / level /
+  behind / losing): [attack, defence, fouls] multipliers stored in `m.shout[side]`. The engine reads them through
+  `shoutFx(m, side)` in `teamStrength` (attack/defence) and `maybeFoul` (foul rate). With no shout the
+  multiplier is exactly 1, so quick sims and the fingerprint are unchanged. Over 250 test matches, constant Fire
+  Up gave about +10% goals, +27% fouls and +41% yellow cards; Calm Down gave about -24% fouls.
+- **Momentum graph** (`momentumSeries` / `MomentumGraph` in `ui/match/Match.jsx`): 3-minute bars from what the
+  viewer has seen (shots weighted by xG, corners, free kicks, spells of play, fouls won), lightly smoothed, home
+  up / away down, goals marked. Dark kit colours are lightened with `visibleOnDark`.
+- **Full-time card** (`FullTimeCard`): Man of the Match with goals/assists, an xG verdict (deserved, against the
+  run of play, fair draw), and each side's top 3 ratings and average. Ratings and MOTM come from the engine's
+  existing live ratings.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

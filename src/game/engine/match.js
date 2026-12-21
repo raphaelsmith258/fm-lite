@@ -424,6 +424,12 @@ export function effRating(m, pid, role, side = null, i = null) {
   return base * (0.62 + 0.38 * fit / 100) * (1 + moraleTier(info.morale).mod) * sharpFactor(info.sharp ?? 75) * (1 + (info.conf || 0) * 0.004);
 }
 
+/** 2.14: the active touchline shout's multipliers for this side ({ att, def, fouls }), or null. */
+export function shoutFx(m, side) {
+  const sh = m.shout && m.shout[side];
+  return sh && m.minute < sh.until ? sh : null;
+}
+
 export function teamStrength(m, side) {
   const lu = m.lineups[side];
   const slots = FORMATIONS[lu.formation];
@@ -438,8 +444,9 @@ export function teamStrength(m, side) {
   const manpower = Math.pow(n / 11, 1.4);
   const tk = m.talk && m.talk[side];
   const mods = sideMods(m, side);
-  const ta = (tk ? tk.att : 1) * mods.att;
-  const td = (tk ? tk.def : 1) * mods.def;
+  const sh = shoutFx(m, side);
+  const ta = (tk ? tk.att : 1) * mods.att * (sh ? sh.att : 1);
+  const td = (tk ? tk.def : 1) * mods.def * (sh ? sh.def : 1);
   const tm = mods.mid;
   return {
     attack: (avg(g.FWD) * 0.6 + avg(g.MID) * 0.4) * manpower * ta,
@@ -598,7 +605,8 @@ export function resolveChance(m, att, def, S, prevPossession, opts = {}) {
 
 export function maybeFoul(m, def, S = null) {
   const tackleRate = activeSlots(m, def).reduce((x, c) => x * ({ Harder: 1.07, 'Stay on feet': 0.94 }[piOf(m.lineups[def], c.pid).tackle] || 1), 1);
-  if (Math.random() >= CONFIG.FOUL_RATE * PRESSING[m.lineups[def].pressing].turnover * tackleRate * (m.derby ? 1.3 : 1)) return;
+  const shF = shoutFx(m, def);
+  if (Math.random() >= CONFIG.FOUL_RATE * PRESSING[m.lineups[def].pressing].turnover * tackleRate * (m.derby ? 1.3 : 1) * (shF ? shF.fouls : 1)) return;
   const outfield = activeSlots(m, def).filter((c) => c.role !== 'GK');
   if (!outfield.length) return;
   const tackleW = (pid) => ({ Harder: 1.6, 'Stay on feet': 0.55 }[piOf(m.lineups[def], pid).tackle] || 1);

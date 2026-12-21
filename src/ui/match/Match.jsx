@@ -1,7 +1,7 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { AlertTriangle, Award, Check, CheckCircle2, Info, Wand2, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CONFIG, DIVISION_NAMES, FORMATIONS, MENTALITY, PRESSING, TEAM_TALKS, giveTeamTalk, sharpOf, suggestedTalk, talkSituation } from '../../game/config.js';
+import { CONFIG, DIVISION_NAMES, FORMATIONS, MENTALITY, PRESSING, SHOUT, TEAM_TALKS, TOUCHLINE_SHOUTS, giveShout, giveTeamTalk, previewShout, shoutWait, sharpOf, suggestedTalk, talkSituation } from '../../game/config.js';
 import { AI, activeSlots, beginPeriod, makeSubstitution, setMatchTactics, simulateToEnd, stepMatchMinute } from '../../game/engine/match.js';
 import { INSTRUCTIONS, XG_KIND_LABEL, instrOf, likelyXI, matchShots, piOf, predictAiPlan, spOf } from '../../game/engine/tactics.js';
 import { revealedView } from '../../game/matchDirector.js';
@@ -394,6 +394,158 @@ export function TeamTalkPanel({ match, side, onTalk }) {
   );
 }
 
+/* ---------- 2.14: momentum, touchline shouts, full-time summary ---------- */
+const MOMENTUM_STEP = 3; // minutes per bar
+/** Who's on top, minute by minute, from what the viewer has seen: shots (weighted by xG), corners, set pieces and
+ * spells of play. Home bars point up, away bars down. */
+export function momentumSeries(events, endMinute) {
+  const n = Math.max(1, Math.ceil(endMinute / MOMENTUM_STEP));
+  const raw = { home: new Array(n).fill(0), away: new Array(n).fill(0) };
+  events.forEach((e) => {
+    if (!e.side || e.minute == null || e.type === 'shootout') return;
+    const b = Math.min(n - 1, Math.max(0, Math.floor((Math.max(1, e.minute) - 1) / MOMENTUM_STEP)));
+    let w = 0;
+    if (e.shot) w = 0.5 + e.shot.xg * 4 + (e.type === 'goal' ? 0.8 : e.type === 'save' ? 0.3 : 0);
+    else if (e.type === 'corner') w = 0.45;
+    else if (e.type === 'freekick') w = 0.3;
+    else if (e.type === 'play') w = 0.25;
+    else if (e.type === 'foul' || e.type === 'yellow') { raw[e.side === 'home' ? 'away' : 'home'][b] += 0.15; return; }
+    raw[e.side][b] += w;
+  });
+  // Light smoothing so one shot doesn't look like a spell of pressure.
+  const out = [];
+  let prev = 0;
+  for (let i = 0; i < n; i += 1) {
+    const v = raw.home[i] - raw.away[i];
+    const sm = i === 0 ? v : prev * 0.35 + v * 0.65;
+    prev = sm;
+    out.push(sm);
+  }
+  return out;
+}
+
+/** Kit colours can be near-black; lift dark ones so bars show on the dark panel. */
+export function visibleOnDark(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return hex || '#94a3b8';
+  const n = parseInt(m[1], 16);
+  let r = (n >> 16) & 255; let g = (n >> 8) & 255; let b = n & 255;
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (lum >= 0.28) return hex;
+  const t = Math.min(0.75, (0.28 - lum) * 2.6 + 0.2);
+  r = Math.round(r + (255 - r) * t); g = Math.round(g + (255 - g) * t); b = Math.round(b + (255 - b) * t);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+
+export function MomentumGraph({ events, colors: rawColors, minute, endMinute = 90, compact = false }) {
+  const colors = { home: visibleOnDark(rawColors.home), away: visibleOnDark(rawColors.away) };
+  const series = momentumSeries(events, Math.max(endMinute, minute));
+  const end = Math.max(endMinute, series.length * MOMENTUM_STEP);
+  const W = 600;
+  const H = compact ? 64 : 84;
+  const mid = H / 2;
+  const peak = Math.max(1.2, ...series.map((v) => Math.abs(v)));
+  const bw = (W / end) * MOMENTUM_STEP;
+  const goals = events.filter((e) => e.type === 'goal' && e.side);
+  const shown = Math.ceil(Math.max(0, minute) / MOMENTUM_STEP);
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+        <span>Momentum</span>
+        <span className="flex items-center gap-3 normal-case tracking-normal text-slate-500"><span className="flex items-center gap-1"><ClubDot color={colors.home} size="h-2 w-2" />up</span><span className="flex items-center gap-1"><ClubDot color={colors.away} size="h-2 w-2" />down</span></span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" preserveAspectRatio="none" style={{ height: H }} data-testid="momentum">
+        <line x1="0" x2={W} y1={mid} y2={mid} stroke="rgba(255,255,255,0.12)" />
+        <line x1={(45 / end) * W} x2={(45 / end) * W} y1="2" y2={H - 2} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+        {series.slice(0, shown).map((v, i) => {
+          const h = Math.max(1, (Math.abs(v) / peak) * (mid - 4));
+          const up = v >= 0;
+          return <rect key={i} x={i * bw + 1} width={Math.max(1, bw - 2)} y={up ? mid - h : mid} height={h} rx="1.5" fill={up ? colors.home : colors.away} opacity={0.85} />;
+        })}
+        {goals.map((g) => {
+          const x = (Math.min(g.minute, end) / end) * W;
+          const y = g.side === 'home' ? 6 : H - 6;
+          return <circle key={g.id} cx={x} cy={y} r="4" fill="#fff" stroke={colors[g.side]} strokeWidth="2" />;
+        })}
+      </svg>
+      <div className="mt-0.5 flex justify-between text-[10px] tabular-nums text-slate-500"><span>0'</span><span>45'</span><span>{end}'</span></div>
+    </div>
+  );
+}
+
+const SHOUT_TONE = { great: 'text-emerald-300', good: 'text-lime-300', ok: 'text-slate-400', bad: 'text-rose-300' };
+export function ShoutsBar({ match, side, onShout }) {
+  const wait = shoutWait(match, side);
+  const active = match.shout && match.shout[side] && match.minute < match.shout[side].until ? match.shout[side] : null;
+  return (
+    <div className="rounded-xl bg-white/[0.03] p-2 ring-1 ring-inset ring-white/[0.06] sm:p-3" data-testid="shouts">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400"><Megaphone className="h-3.5 w-3.5" /> Touchline shouts</span>
+        <span className="text-[11px] text-slate-500">
+          {active ? <>Active: <span className={`font-semibold ${SHOUT_TONE[active.quality]}`}>{TOUCHLINE_SHOUTS[active.id].label}</span> until {active.until}'</> : 'Lasts ' + SHOUT.MINUTES + ' minutes'}
+          {wait > 0 && <> · next in {wait}'</>}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {Object.entries(TOUCHLINE_SHOUTS).map(([id, t]) => {
+          const q = previewShout(match, side, id);
+          return (
+            <button key={id} type="button" disabled={wait > 0} onClick={() => onShout(id)} title={`${t.hint} Right now: ${q === 'great' ? 'a strong lift' : q === 'good' ? 'a small lift' : q === 'ok' ? 'little effect' : 'likely to backfire'}.`}
+              className={`rounded-lg px-2.5 py-1 text-[12.5px] font-medium ring-1 ring-inset transition disabled:cursor-not-allowed disabled:opacity-35 ${active && active.id === id ? 'bg-white/[0.12] text-white ring-white/20' : 'bg-white/[0.04] text-slate-200 ring-white/[0.08] hover:bg-white/[0.09]'}`}>
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Full-time card: Man of the Match, the best performers, and whether the result was deserved on xG. */
+export function FullTimeCard({ match, view, onRatings }) {
+  const motm = view.motm;
+  const info = motm ? match.playerInfo[motm] : null;
+  const gl = (pid) => view.events.filter((e) => e.type === 'goal' && e.playerId === pid).length;
+  const as = (pid) => view.events.filter((e) => e.type === 'goal' && e.assistId === pid).length;
+  const best = (sd) => match.appeared[sd].map((pid) => ({ pid, r: view.ratings[pid] ?? match.ratingBase[pid] ?? 6.5 })).sort((a, b) => b.r - a.r).slice(0, 3);
+  const avg = (sd) => { const r = match.appeared[sd].map((pid) => view.ratings[pid] ?? 6.5); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0; };
+  const xh = view.xg.home; const xa = view.xg.away; const gh = view.score.home; const ga = view.score.away;
+  const xgWinner = xh - xa > 0.6 ? 'home' : xa - xh > 0.6 ? 'away' : null;
+  const resWinner = gh > ga ? 'home' : ga > gh ? 'away' : null;
+  const verdict = xgWinner === resWinner ? (resWinner ? `${match.names[resWinner]} deserved it on chances.` : 'A fair draw on chances.')
+    : !xgWinner ? `Even on chances; ${resWinner ? `${match.names[resWinner]} took theirs.` : 'nothing to split them.'}`
+      : resWinner ? `${match.names[resWinner]} won it against the run of play.` : `${match.names[xgWinner]} will feel they should have won.`;
+  return (
+    <div className="rounded-2xl bg-gradient-to-b from-amber-400/[0.07] to-white/[0.02] p-3 ring-1 ring-inset ring-amber-400/15 sm:p-4" data-testid="fulltime-card">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/15 ring-1 ring-inset ring-amber-400/30"><Award className="h-5 w-5 text-amber-300" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-300/80">Man of the Match</div>
+          {info ? (
+            <div className="flex flex-wrap items-center gap-x-2 text-base font-semibold text-white">
+              {info.name}
+              <span className="text-[12px] font-normal text-slate-400">{match.names[match.appeared.home.includes(motm) ? 'home' : 'away']}{gl(motm) ? ` · ${gl(motm)} goal${gl(motm) > 1 ? 's' : ''}` : ''}{as(motm) ? ` · ${as(motm)} assist${as(motm) > 1 ? 's' : ''}` : ''}</span>
+            </div>
+          ) : <div className="text-sm text-slate-400">Revealed after the highlights.</div>}
+        </div>
+        {info && <MatchRating value={view.ratings[motm]} motm />}
+      </div>
+      <p className="mt-2 text-[13px] text-slate-300">xG {xh.toFixed(2)} – {xa.toFixed(2)}. {verdict}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {SIDES.map((sd) => (
+          <div key={sd}>
+            <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500"><span className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-slate-400"><ClubDot color={match.kits[sd].primary} />{match.shorts[sd]}</span><span>avg {avg(sd).toFixed(2)}</span></div>
+            <ul className="space-y-0.5">
+              {best(sd).map(({ pid, r }) => <li key={pid} className="flex items-center gap-2 text-[13px]"><span className="flex-1 truncate text-slate-200">{match.playerInfo[pid].short}</span><MatchRating value={r} motm={pid === motm} /></li>)}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={onRatings} className="mt-2 text-[12px] font-medium text-amber-200/80 hover:text-amber-100">All player ratings →</button>
+    </div>
+  );
+}
+
 export function MatchScreen({ initialMatch, onFinish, venue = null }) {
   const [match, setMatch] = useState(initialMatch);
   const matchRef = useRef(initialMatch);
@@ -503,6 +655,7 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
               <PitchCanvas matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} />
             )}
             {viewNote && <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">{viewNote}</div>}
+            {match.phase === 'ft' && !pendingHighlights && <FullTimeCard match={match} view={view} onRatings={() => setPanel('Ratings')} />}
             {match.phase === 'ht' && side && <TeamTalkPanel match={match} side={side} onTalk={(id) => commit(giveTeamTalk(matchRef.current, side, id))} />}
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 p-2 sm:p-3">
               {match.phase === 'pre' && <Btn variant="primary" onClick={startPeriod}><Play className="h-4 w-4" /> Kick Off</Btn>}
@@ -524,7 +677,9 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
                 <Btn className="ml-auto" size="sm" onClick={() => { commit(simulateToEnd(matchRef.current)); setPaused(false); }}><SkipForward className="h-4 w-4" /> Sim to end</Btn>
               )}
             </div>
+            {live && side && <ShoutsBar match={match} side={side} onShout={(id) => commit(giveShout(matchRef.current, side, id))} />}
             <div className="hidden gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:grid-cols-2 lg:grid">
+              <div className="sm:col-span-2"><MomentumGraph events={view.events} colors={{ home: match.kits.home.primary, away: match.kits.away.primary }} minute={match.phase === 'pre' ? 0 : match.phase === 'ft' ? match.endMinute || 90 : match.minute} endMinute={match.endMinute === 120 || match.minute > 90 ? 120 : 90} /></div>
               <StatRow label="Possession" home={possHome} away={100 - possHome} pct />
               <StatRow label="Expected goals (xG)" home={view.xg.home} away={view.xg.away} decimals={2} />
               <StatRow label="Shots" home={view.shots.home} away={view.shots.away} />
@@ -541,6 +696,7 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
             <div className="border-b border-slate-800 p-2"><Segmented size="sm" options={narrow ? ['Commentary', 'Tweaks', 'Stats', 'Shot Map', 'Ratings', 'Tactics', 'Subs'] : ['Commentary', 'Tweaks', 'Shot Map', 'Ratings', 'Tactics', 'Subs']} value={panel} onChange={setPanel} /></div>
             {panel === 'Stats' && (
               <div className="grid gap-3 p-4 sm:grid-cols-2">
+                <div className="sm:col-span-2"><MomentumGraph compact events={view.events} colors={{ home: match.kits.home.primary, away: match.kits.away.primary }} minute={match.phase === 'pre' ? 0 : match.phase === 'ft' ? match.endMinute || 90 : match.minute} endMinute={match.endMinute === 120 || match.minute > 90 ? 120 : 90} /></div>
                 <StatRow label="Possession" home={possHome} away={100 - possHome} pct />
                 <StatRow label="Expected goals (xG)" home={view.xg.home} away={view.xg.away} decimals={2} />
               <StatRow label="Shots" home={view.shots.home} away={view.shots.away} />
