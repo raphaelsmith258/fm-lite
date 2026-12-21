@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GK_KITS, PITCH, VIS, createPitchVisual, revealedView, updatePitchVisual } from '../../game/matchDirector.js';
 import { surname } from '../../game/utils.js';
+import { buildStadium } from './stadium3d.js';
 
 const LEN = PITCH.LEN; // metres
 const WID = PITCH.WID;
@@ -272,7 +273,7 @@ const REPLAY_AFTER = 1.4; // and after
  * 3D pitch. Same props and director loop as PitchCanvas. `visualRef` shares the director state with the 2D view so
  * switching views mid-match keeps pending highlights. `onFail` is called if WebGL isn't available.
  */
-export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, onReveal, visualRef, onFail }) {
+export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, onReveal, visualRef, onFail, venue }) {
   const hostRef = useRef(null);
   const pillRef = useRef(null);
   const flashRef = useRef(null);
@@ -312,7 +313,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0b1a2e');
     scene.fog = new THREE.Fog('#0b1a2e', 120, 260);
-    scene.add(new THREE.HemisphereLight('#dbeafe', '#14532d', 1.1));
+    const hemi = new THREE.HemisphereLight('#dbeafe', '#14532d', 1.1);
+    scene.add(hemi);
     const sun = new THREE.DirectionalLight('#ffffff', 1.6);
     sun.position.set(-30, 60, 40);
     scene.add(sun);
@@ -327,6 +329,10 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     pitch.rotation.x = -Math.PI / 2; scene.add(pitch);
     const goals = [makeGoal('left'), makeGoal('right')];
     scene.add(goals[0], goals[1]);
+
+    // The ground (2.11): stands from capacity, crowd from attendance, sky, floodlights and weather.
+    const stadium = buildStadium(scene, venue || { capacity: 15000, attendance: 11000, home: matchRef.current.kits.home, away: matchRef.current.kits.away }, keep, { hemi, sun });
+    if (window.FM3D_CAPTURE) window.__fm3dStadium = stadium.info;
 
     // Advertising boards round the pitch, in the home club's colours (a cue for depth; stadiums come later).
     const m0 = matchRef.current;
@@ -407,7 +413,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     /** Where camera `mode` wants to be for a ball at (bx, by, bz); `end` = which goal (+1 right, -1 left). */
     const aim = (mode, bx, by, bz, end) => {
       if (mode === 'close') {
-        want.pos.set(clampX(bx, 6), 9.5, bz + 21);
+        want.pos.set(clampX(bx, 6), 9.5, Math.min(bz + 21, 43)); // never inside the near stand
         want.look.set(clampX(bx, 2), by * 0.4, bz - 1.5);
       } else if (mode === 'tactical') {
         want.pos.set(0, 106, 47);
@@ -721,6 +727,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       camera.lookAt(rig.look);
       camera.updateMatrixWorld();
 
+      const cheer = !replay.active && visual.hl && visual.hl.phase === 'celebrate' ? visual.hl.side : null;
+      stadium.update(paused ? 0 : real, cheer, camera, { x: cx, z: cz });
       if (!paused) netClock += real * (replay.active ? REPLAY_RATE : 1);
       updateNets();
       renderer.render(scene, camera);
@@ -787,7 +795,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [matchRef, speedRef, pausedRef, directorRef, visualRef, onFail]);
+  }, [matchRef, speedRef, pausedRef, directorRef, visualRef, onFail, venue]);
 
   return (
     <div ref={hostRef} style={{ position: 'relative', width: '100%', aspectRatio: `${PITCH.W} / ${PITCH.H}`, overflow: 'hidden', borderRadius: 8, background: '#020617', boxShadow: '0 0 0 1px #1e293b' }}>

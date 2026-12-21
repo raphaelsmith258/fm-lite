@@ -11,6 +11,7 @@ import { createNewGame } from '../../src/game/factories.js';
 import { beginPeriod, createMatch, stepMatchMinute } from '../../src/game/engine/match.js';
 import { CONFIG, applySeasonCalendar } from '../../src/game/config.js';
 import Pitch3D from '../../src/ui/match/Pitch3D.jsx';
+import { matchVenue } from '../../src/ui/match/venue.js';
 import { PitchCanvas } from '../../src/ui/match/PitchCanvas.jsx';
 
 const q = new URLSearchParams(location.search);
@@ -45,6 +46,12 @@ const state = createNewGame(+(q.get('club') || 20), null, { world: 'classic' });
 applySeasonCalendar(state);
 const fx = state.fixtures.find((f) => f.homeId === state.userClubId || f.awayId === state.userClubId);
 const m = createMatch(state, fx);
+// ?cap=40000 ?att=30000 ?eve=1 ?wx=rain|snow|cloudy|clear override the venue (sizes, time and weather).
+const venue = matchVenue(state, fx);
+if (q.get('cap')) { venue.capacity = +q.get('cap'); venue.attendance = Math.min(venue.capacity, +(q.get('att') || venue.capacity * 0.85)); }
+if (q.get('eve')) venue.evening = q.get('eve') === '1';
+if (q.get('wx')) venue.weather = q.get('wx');
+window.__venue = venue;
 
 function Host() {
   const matchRef = useRef(m);
@@ -54,7 +61,7 @@ function Host() {
   const visualRef = useRef(null);
   window.__fm = { matchRef, visualRef, directorRef, pausedRef, speedRef };
   const View = q.get('view') === '2D' ? PitchCanvas : Pitch3D;
-  return <View matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={() => {}} visualRef={visualRef} onFail={(e) => { document.title = `FAIL ${e}`; }} />;
+  return <View matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={() => {}} visualRef={visualRef} onFail={(e) => { document.title = `FAIL ${e}`; }} venue={venue} />;
 }
 createRoot(document.getElementById('root')).render(<Host />);
 

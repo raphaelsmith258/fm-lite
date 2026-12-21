@@ -74,7 +74,8 @@ On the match screen, switch between **2D** and **3D** next to the Pause button; 
 3D view shows the same match as 2D (same events and highlights). Pick a camera in the bottom-right of the view (TV,
 Close, Tactical, Behind goal); every goal gets a slow-motion replay (Skip to move on, or turn Replays off). Crosses, headers, curling free kicks and
 shots fly at real heights, keepers dive and the net bulges. Players run, kick, jump for headers and celebrate, and
-each has their own look (height, skin, hair, boots). It needs
+each has their own look (height, skin, hair, boots). Every ground is built to its capacity, the crowd fills to the
+attendance, evening games are under floodlights, and some matches are played in rain or snow (visual only). It needs
 WebGL; if your PC doesn't have it, the match is shown in 2D.
 
 ### Custom database (players, clubs)

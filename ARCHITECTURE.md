@@ -205,7 +205,20 @@ the test tools (and, later, background simulation) work.
   catches (`arms`) and celebrations (`mood`: 1 scorer with aeroplane arms, 2 teammates arms up, 3 the other team
   hands on heads). During a celebration the cameras follow the scorer and the GOAL! banner sits at the top.
 - About 400 draw calls and 30k triangles for a full match scene.
-- Next step: stadiums.
+- **Stadiums (2.11):** `ui/match/venue.js` `matchVenue(state, fixture)` (pure: no game random numbers) gives
+  capacity (yours from Facilities; other clubs 5k–80k from reputation; 60k for neutral finals), attendance (the
+  user gate formula without its random part), kits, kick-off (`evening`: midweek, cup ties, some weekends, more in
+  winter) and `weather` (clear/cloudy/rain/snow by date and country). Kick-off time and weather are visual only.
+  App computes it on Play Live and passes it via MatchScreen to Pitch3D.
+- `ui/match/stadium3d.js` `buildStadium(scene, venue, keep, lights)`: four stands (stepped tiers extruded along
+  each side, 1–3 tiers, rows from capacity; small grounds have one main stand and terraces; corners filled from
+  30k; roofs from 12k/20k), back walls, floodlight pylons with glows in the evening, a sky gradient and fog, rain
+  (line streaks) or snow (points) that follow the camera. The crowd is two instanced meshes (flat bodies and
+  heads facing the pitch, up to 30,000), filled to the attendance, mostly dark/neutral clothing with home colours,
+  away fans in a block at the left end; the scoring side's fans jump during a celebration. Draw calls stay ~400;
+  triangles 45k–150k by ground size.
+- The Close camera never goes past z = 43 (it would end up inside the near stand).
+- Next steps (ideas): crowd noise, mascots and tunnels, club-specific stadium shapes.
 
 ## Saves
 

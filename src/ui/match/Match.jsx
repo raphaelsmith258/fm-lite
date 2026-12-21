@@ -386,7 +386,7 @@ export function TeamTalkPanel({ match, side, onTalk }) {
   );
 }
 
-export function MatchScreen({ initialMatch, onFinish }) {
+export function MatchScreen({ initialMatch, onFinish, venue = null }) {
   const [match, setMatch] = useState(initialMatch);
   const matchRef = useRef(initialMatch);
   const [speed, setSpeed] = useState(1);
@@ -489,7 +489,7 @@ export function MatchScreen({ initialMatch, onFinish }) {
           <div className="space-y-2 sm:space-y-3">
             {pitchView === '3D' ? (
               <Suspense fallback={<div style={{ aspectRatio: '840 / 560' }} className="flex w-full items-center justify-center rounded-lg bg-slate-950 text-sm text-slate-400 ring-1 ring-slate-800">Loading 3D view…</div>}>
-                <Pitch3D matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} onFail={on3DFail} />
+                <Pitch3D matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} onFail={on3DFail} venue={venue} />
               </Suspense>
             ) : (
               <PitchCanvas matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} />
