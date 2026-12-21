@@ -10,7 +10,7 @@ const LEN = PITCH.LEN; // metres
 const WID = PITCH.WID;
 const ASPECT = PITCH.W / PITCH.H; // same shape as the 2D pitch, so the screen layout doesn't move
 const FIG = 1.35; // players are drawn a little bigger than life so they read at broadcast distance
-const BALL_R = 0.11 * 2.2;
+const BALL_R = 0.11 * 1.9; // a little bigger than life so it reads at broadcast distance
 const SKIN = ['#f1c7a5', '#e0ac85', '#c68a5f', '#9b6a43', '#6f4a2e', '#4b2f1d'];
 
 /** Pitch position (0–1 from the director) → world metres. x runs goal to goal, z across, y up. */
@@ -93,32 +93,60 @@ function makeGoal(side) {
   return goal;
 }
 
-/** A simple footballer: legs and arms swing from hips and shoulders; kit colours come from the match. */
+/* ---------- players (2.10: jointed bodies with variety and procedural animation) ---------- */
+
+const HAIR_COLOURS = ['#111111', '#1f140d', '#3b2416', '#5a3a22', '#8a5a2b', '#c89b5a', '#e5c07b', '#7c2d12', '#6b7280'];
+const BOOT_COLOURS = ['#111827', '#111827', '#f8fafc', '#facc15', '#22d3ee', '#f97316', '#ef4444', '#a3e635', '#e879f9'];
+/** A stable 0–1 number from a player id and a salt, so a player always looks the same. */
+const pidHash = (pid, salt) => {
+  let h = 2166136261 ^ salt;
+  const str = String(pid);
+  for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 10007) / 10007;
+};
+
+/** Pose numbers, recorded for replays: */
+// [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch]
+// kick: 0 none, else 0–1 progress of a kick (negative = a harder shot); mood: 0 play, 1 scorer, 2 teammate, 3 dejected.
+
+/** Builds a footballer: hips → legs (knee, foot) and spine → chest, head, arms (elbow, hand). */
 function makeFigure(shared) {
   const root = new THREE.Group();
-  const body = new THREE.Group();
+  const body = new THREE.Group(); // tips over for dives; lifts for jumps
   root.add(body);
-  const shirt = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75 });
-  const shorts = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
-  const socks = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
-  const skin = new THREE.MeshStandardMaterial({ color: '#e0ac85', roughness: 0.7 });
-  const legs = [-0.1, 0.1].map((x) => {
-    const hip = new THREE.Group(); hip.position.set(x, 0.92, 0);
-    const thigh = new THREE.Mesh(shared.leg, shorts); thigh.position.y = -0.18; hip.add(thigh);
-    const shin = new THREE.Mesh(shared.leg, socks); shin.position.y = -0.62; shin.scale.set(0.85, 1.15, 0.85); hip.add(shin);
-    const boot = new THREE.Mesh(shared.boot, shared.bootMat); boot.position.set(0, -0.9, 0.05); hip.add(boot);
-    body.add(hip);
-    return hip;
+  const mat = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const shirt = mat('#ffffff'); const shorts = mat('#ffffff', 0.8); const socks = mat('#ffffff', 0.8);
+  const skin = mat('#e0ac85', 0.7); const hair = mat('#111111', 0.9); const boots = mat('#111827', 0.45); const gloves = mat('#e0ac85', 0.6);
+  const mesh = (geo, m, parent, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
+
+  const hips = new THREE.Group(); hips.position.y = 0.93; body.add(hips);
+  mesh(shared.pelvis, shorts, hips, 0, 0.02, 0);
+  const legs = [-0.095, 0.095].map((x) => {
+    const hip = new THREE.Group(); hip.position.set(x, -0.04, 0); hips.add(hip);
+    mesh(shared.shortsLeg, shorts, hip, 0, -0.1, 0);
+    mesh(shared.thigh, skin, hip, 0, -0.27, 0);
+    const knee = new THREE.Group(); knee.position.y = -0.44; hip.add(knee);
+    mesh(shared.shin, socks, knee, 0, -0.21, 0);
+    const foot = new THREE.Group(); foot.position.y = -0.43; knee.add(foot);
+    mesh(shared.boot, boots, foot, 0, -0.02, 0.05);
+    return { hip, knee, foot };
   });
-  const torso = new THREE.Mesh(shared.torso, shirt); torso.position.y = 1.22; body.add(torso);
-  const arms = [-0.29, 0.29].map((x) => {
-    const sh = new THREE.Group(); sh.position.set(x, 1.45, 0);
-    const arm = new THREE.Mesh(shared.arm, shirt); arm.position.y = -0.2; sh.add(arm);
-    const hand = new THREE.Mesh(shared.hand, skin); hand.position.y = -0.48; sh.add(hand);
-    body.add(sh);
-    return sh;
+  const spine = new THREE.Group(); spine.position.y = 0.06; hips.add(spine);
+  mesh(shared.chest, shirt, spine, 0, 0.26, 0);
+  const back = mesh(shared.numberPlane, null, spine, 0, 0.31, -0.165); // shirt number (material set per player)
+  back.rotation.y = Math.PI;
+  mesh(shared.neck, skin, spine, 0, 0.55, 0);
+  const head = new THREE.Group(); head.position.y = 0.68; spine.add(head);
+  mesh(shared.head, skin, head, 0, 0, 0.005);
+  const hairMeshes = shared.hairs.map((g) => { const h = mesh(g.geo, hair, head, 0, g.y || 0, g.z || 0); if (g.sx) h.scale.set(g.sx, g.sy, g.sz); h.visible = false; return h; });
+  const arms = [-1, 1].map((side) => {
+    const shoulder = new THREE.Group(); shoulder.position.set(side * 0.215, 0.47, 0); spine.add(shoulder);
+    mesh(shared.upperArm, shirt, shoulder, 0, -0.13, 0);
+    const elbow = new THREE.Group(); elbow.position.y = -0.27; shoulder.add(elbow);
+    mesh(shared.forearm, skin, elbow, 0, -0.12, 0);
+    mesh(shared.hand, gloves, elbow, 0, -0.26, 0);
+    return { shoulder, elbow, side };
   });
-  const head = new THREE.Mesh(shared.head, skin); head.position.y = 1.68; body.add(head);
   body.scale.setScalar(FIG);
   const shadow = new THREE.Mesh(shared.shadow, shared.shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root.add(shadow);
   const ring = new THREE.Mesh(shared.ring, shared.ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.visible = false; root.add(ring);
@@ -127,27 +155,101 @@ function makeFigure(shared) {
   const tag = document.createElement('div');
   tag.style.cssText = 'position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:9999px;border:2px solid;font:700 9px/14px ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;will-change:transform';
   shared.tags.appendChild(tag);
-  const mats = [shirt, shorts, socks, skin];
-  return { root, body, legs, arms, mats, shirt, shorts, socks, skin, ring, tag, kitKey: '', heading: 0, phase: Math.random() * 6, px: null, pz: null, speed: 0 };
+  const mats = [shirt, shorts, socks, skin, hair, boots, gloves];
+  return { root, body, hips, spine, head, legs, arms, back, hairMeshes, mats, shirt, shorts, socks, skin, hair, boots, gloves, ring, tag, kitKey: '', heading: 0, phase: Math.random() * 6, px: null, pz: null, speed: 0, opacity: 1, kickT: 0, kickHard: false, jumpT: 0 };
 }
 
-/** Places a figure and its limbs. The same numbers are recorded for replays, so a replay looks exactly like play. */
-function applyPose(f, x, z, rot, phase, run, opacity, roll = 0, lift = 0, arms = 0) {
+/** Gives a figure its looks from the player id: height, build, skin, hair, boots. */
+function styleFigure(f, pid, isGK) {
+  const r = (salt) => pidHash(pid, salt);
+  const height = 0.94 + r(1) * 0.12;
+  f.body.scale.set(FIG * (0.96 + r(2) * 0.08), FIG * height, FIG * (0.96 + r(2) * 0.08));
+  f.skin.color.set(SKIN[Math.floor(r(3) * SKIN.length)]);
+  const dark = SKIN.indexOf(`#${f.skin.color.getHexString()}`) >= 3;
+  const hc = dark ? HAIR_COLOURS[Math.floor(r(4) * 3)] : HAIR_COLOURS[Math.floor(r(4) * HAIR_COLOURS.length)];
+  f.hair.color.set(hc);
+  const style = Math.floor(r(5) * f.hairMeshes.length + (r(6) < 0.08 ? f.hairMeshes.length : 0)); // a few are bald
+  f.hairMeshes.forEach((h, i) => { h.visible = i === style; });
+  f.boots.color.set(BOOT_COLOURS[Math.floor(r(7) * BOOT_COLOURS.length)]);
+  if (!isGK) f.gloves.color.copy(f.skin.color);
+}
+
+const smooth = (t) => t * t * (3 - 2 * t);
+/** Sets every joint from a pose (see the pose numbers above). Shared by live play and replays. */
+function applyPose(f, P) {
+  const [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch] = P;
   f.root.position.set(x, 0, z);
   f.root.rotation.y = rot;
-  const busy = Math.min(1, Math.abs(roll) + arms + lift * 2); // diving or jumping: legs stop running
-  const swing = Math.sin(phase) * 0.75 * run * (1 - busy);
-  f.legs[0].rotation.x = swing; f.legs[1].rotation.x = -swing;
-  // Arms: running swing, raised for a dive, a catch or a header.
-  const up = Math.max(arms, Math.min(1, Math.abs(roll) * 1.2), lift * 1.5);
-  f.arms[0].rotation.x = -swing * 0.8 * (1 - up) - 2.9 * up; f.arms[1].rotation.x = swing * 0.8 * (1 - up) - 2.9 * up;
-  f.arms[0].rotation.z = -0.35 * up; f.arms[1].rotation.z = 0.35 * up;
-  f.body.position.y = Math.abs(Math.cos(phase)) * 0.06 * run * (1 - busy) + lift + Math.abs(roll) * 0.28;
-  f.body.rotation.x = 0.12 * run * (1 - busy);
+  const [L, R] = f.legs; const [AL, AR] = f.arms;
+  const busy = Math.min(1, Math.abs(roll) + arms + lift * 2);
+  const g = run * (1 - busy); // how much of the running gait shows
+  const s = Math.sin(phase); const c = Math.cos(phase);
+  // Running gait (forward swing is negative x rotation here).
+  L.hip.rotation.x = -0.75 * s * g; R.hip.rotation.x = 0.75 * s * g;
+  L.knee.rotation.x = (0.25 + 0.95 * Math.max(0, -c)) * g + 0.05; R.knee.rotation.x = (0.25 + 0.95 * Math.max(0, c)) * g + 0.05;
+  L.foot.rotation.x = -0.2 * g; R.foot.rotation.x = -0.2 * g;
+  AL.shoulder.rotation.set(0.7 * s * g, 0, -0.12); AR.shoulder.rotation.set(-0.7 * s * g, 0, 0.12);
+  AL.elbow.rotation.x = -0.25 - 1.15 * g; AR.elbow.rotation.x = -0.25 - 1.15 * g;
+  let lean = 0.06 + 0.2 * g;
+  let hipsY = 0.93 + Math.abs(c) * 0.05 * g;
+  f.head.rotation.x = 0;
+  // Idle breathing / keeper's ready stance.
+  if (crouch > 0) {
+    L.hip.rotation.x += -0.45 * crouch; R.hip.rotation.x += -0.45 * crouch;
+    L.knee.rotation.x += 0.85 * crouch; R.knee.rotation.x += 0.85 * crouch;
+    L.foot.rotation.x += -0.4 * crouch; R.foot.rotation.x += -0.4 * crouch;
+    L.hip.rotation.z = -0.15 * crouch; R.hip.rotation.z = 0.15 * crouch;
+    AL.shoulder.rotation.x += -0.7 * crouch; AR.shoulder.rotation.x += -0.7 * crouch;
+    AL.shoulder.rotation.z += -0.35 * crouch; AR.shoulder.rotation.z += 0.35 * crouch;
+    lean += 0.35 * crouch; hipsY -= 0.12 * crouch; f.head.rotation.x = -0.3 * crouch;
+  } else { L.hip.rotation.z = 0; R.hip.rotation.z = 0; }
+  // Kick with the right foot: wind back, strike through, follow through.
+  if (kick) {
+    const k = Math.abs(kick); const hard = kick < 0 ? 1.25 : 1;
+    let thigh; let knee;
+    if (k < 0.4) { const t = smooth(k / 0.4); thigh = 0.75 * t * hard; knee = 0.3 + 1.2 * t; }
+    else if (k < 0.65) { const t = smooth((k - 0.4) / 0.25); thigh = 0.75 * hard - (0.75 * hard + 1.25 * hard) * t; knee = 1.5 - 1.4 * t; }
+    else { const t = smooth((k - 0.65) / 0.35); thigh = -1.25 * hard * (1 - t); knee = 0.1 + 0.2 * t; }
+    R.hip.rotation.x = thigh; R.knee.rotation.x = knee; R.foot.rotation.x = 0.3;
+    L.hip.rotation.x = 0.1; L.knee.rotation.x = 0.25;
+    AL.shoulder.rotation.set(-0.3, 0, -0.9); AR.shoulder.rotation.set(0.3, 0, 0.7); AL.elbow.rotation.x = -0.4; AR.elbow.rotation.x = -0.4;
+    lean = 0.05 - 0.15 * (hard - 1) * 4 * (k > 0.4 && k < 0.8 ? 1 : 0);
+  }
+  // Raised arms: a header, a catch, a dive.
+  const up = Math.max(arms, Math.min(1, Math.abs(roll) * 1.2), lift * 1.6);
+  if (up > 0.01) {
+    [AL, AR].forEach((a) => {
+      a.shoulder.rotation.x = a.shoulder.rotation.x * (1 - up) - 2.85 * up;
+      a.shoulder.rotation.z = a.shoulder.rotation.z * (1 - up) + a.side * 0.25 * up;
+      a.elbow.rotation.x = a.elbow.rotation.x * (1 - up) - 0.15 * up;
+    });
+    if (lift > 0.05) { f.head.rotation.x = 0.35; lean += 0.15; L.knee.rotation.x = 0.9; R.knee.rotation.x = 0.4; } // heading: neck snaps forward
+  }
+  // Celebrations.
+  if (mood === 1) { // scorer: aeroplane arms while running, fist pumps when stopped
+    const air = Math.min(1, run * 1.5);
+    AL.shoulder.rotation.set(-0.2 * (1 - air) - 2.6 * (1 - air), 0, -1.45 * air - 0.2); AR.shoulder.rotation.set(-2.6 * (1 - air), 0, 1.45 * air + 0.2);
+    AL.elbow.rotation.x = -0.1 - 1.2 * (1 - air) * (0.5 + 0.5 * Math.sin(phase * 2)); AR.elbow.rotation.x = -0.1;
+    lean = 0.1 - 0.25 * (1 - air);
+    hipsY += (1 - air) * Math.max(0, Math.sin(phase * 1.4)) * 0.25;
+  } else if (mood === 2) { // teammates: both arms up
+    const w = 0.3 * Math.sin(phase * 1.5);
+    AL.shoulder.rotation.set(-2.7 + w, 0, -0.35); AR.shoulder.rotation.set(-2.7 - w, 0, 0.35);
+    AL.elbow.rotation.x = -0.3; AR.elbow.rotation.x = -0.3;
+  } else if (mood === 3) { // the other team: hands on heads
+    AL.shoulder.rotation.set(-2.5, 0, -0.75); AR.shoulder.rotation.set(-2.5, 0, 0.75);
+    AL.elbow.rotation.x = -2.2; AR.elbow.rotation.x = -2.2;
+    lean = 0.25; f.head.rotation.x = 0.35;
+  }
+  f.spine.rotation.x = lean;
+  f.hips.position.y = hipsY;
+  // Dives: the whole body tips sideways; jumps lift it.
+  f.body.position.y = lift + Math.abs(roll) * 0.32;
   f.body.rotation.z = roll;
+  if (Math.abs(roll) > 0.05) { L.hip.rotation.x = 0.1; R.hip.rotation.x = -0.1; L.knee.rotation.x = 0.2; R.knee.rotation.x = 0.35; }
   if (f.opacity !== opacity) {
     f.opacity = opacity;
-    f.mats.forEach((mat) => { mat.transparent = opacity < 1; mat.opacity = opacity; });
+    f.mats.forEach((m) => { m.transparent = opacity < 1; m.opacity = opacity; });
   }
 }
 
@@ -239,18 +341,47 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       addBoard(-LEN / 2 - 5, z, Math.PI / 2, bi += 1); addBoard(LEN / 2 + 5, z, Math.PI / 2, bi += 1);
     }
 
+    const cap = (r, len, seg = 6) => keep(new THREE.CapsuleGeometry(r, len, 3, seg));
     const shared = {
-      leg: keep(new THREE.CylinderGeometry(0.075, 0.065, 0.42, 8)),
-      boot: keep(new THREE.BoxGeometry(0.11, 0.08, 0.26)),
-      bootMat: keep(new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.5 })),
-      torso: keep(new THREE.CylinderGeometry(0.23, 0.18, 0.62, 10)),
-      arm: keep(new THREE.CylinderGeometry(0.055, 0.05, 0.5, 6)),
-      hand: keep(new THREE.SphereGeometry(0.055, 6, 6)),
-      head: keep(new THREE.SphereGeometry(0.13, 12, 10)),
+      pelvis: keep(new THREE.CylinderGeometry(0.16, 0.15, 0.2, 10)),
+      shortsLeg: keep(new THREE.CylinderGeometry(0.085, 0.08, 0.18, 8)),
+      thigh: cap(0.065, 0.3),
+      shin: cap(0.05, 0.34),
+      boot: keep(new THREE.BoxGeometry(0.095, 0.075, 0.25)),
+      chest: cap(0.165, 0.3, 10),
+      numberPlane: keep(new THREE.PlaneGeometry(0.2, 0.2)),
+      neck: keep(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8)),
+      head: keep(new THREE.SphereGeometry(0.105, 14, 12)),
+      upperArm: cap(0.052, 0.18),
+      forearm: cap(0.042, 0.18),
+      hand: keep(new THREE.SphereGeometry(0.045, 8, 6)),
+      // Hair styles: short crop, buzz cut, afro, curly top, long. (Some players are bald: no hair shown.)
+      hairs: [
+        { geo: keep(new THREE.SphereGeometry(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45)), y: 0.01, z: -0.005 },
+        { geo: keep(new THREE.SphereGeometry(0.108, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), y: 0, z: -0.002 },
+        { geo: keep(new THREE.SphereGeometry(0.15, 14, 10)), y: 0.045, z: -0.02 },
+        { geo: keep(new THREE.IcosahedronGeometry(0.105, 1)), y: 0.05, z: 0, sx: 1.05, sy: 0.75, sz: 1.05 },
+        { geo: keep(new THREE.SphereGeometry(0.118, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62)), y: -0.005, z: -0.03, sx: 1, sy: 1.25, sz: 1.05 },
+      ],
       shadow: keep(new THREE.CircleGeometry(0.55, 16)),
       shadowMat: keep(new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false })),
       ring: keep(new THREE.RingGeometry(0.75, 0.95, 28)),
       ringMat: keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false })),
+    };
+    // Shirt numbers on the back: a small canvas texture per number and kit (cached; textures on meshes are fine,
+    // it was sprites that misbehaved).
+    const numberMats = new Map();
+    const numberMat = (num, kit) => {
+      const key = `${num}|${kit.primary}|${kit.secondary}`;
+      if (numberMats.has(key)) return numberMats.get(key);
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const g2 = c.getContext('2d');
+      g2.fillStyle = kit.secondary; g2.font = 'bold 44px ui-sans-serif, system-ui, sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      g2.fillText(String(num ?? ''), 32, 35);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const m2 = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+      numberMats.set(key, m2);
+      return m2;
     };
     shared.tags = tagsRef.current;
     const figures = new Map();
@@ -318,6 +449,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     const rnd = (a, b) => a + Math.random() * (b - a); // view-only randomness: never touches the match
     const fly = { ref: null, fromX: 0, fromZ: 0, total: 1, kind: 'pass', outcome: null, startH: BALL_R, endH: BALL_R, peak: 0, bounces: 0, curve: 0, px: 0, pz: 0, lastH: BALL_R, lastX: 0, lastZ: 0, toKey: null };
     const ballSim = { h: BALL_R, vy: 0 };
+    let lastCarrier = null; // who had the ball last frame (they kick it when a flight starts)
+    const lastBall = { x: 0, z: 0 }; // where the ball was last frame (by now a fast ball has already moved on)
     const startFly = (fl, bx, bz) => {
       fly.ref = fl;
       fly.kind = fl.kind || 'pass';
@@ -380,7 +513,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     };
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    if (window.FM3D_CAPTURE) Object.assign(window.__fm3d, { rec, replay, rig, fly, ballSim }); // test-page hooks
+    if (window.FM3D_CAPTURE) Object.assign(window.__fm3d, { rec, replay, rig, fly, ballSim, figures }); // test-page hooks
     const frame = (now) => {
       const real = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -407,7 +540,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           const pose = fr.figs[key];
           if (!pose) { if (f.root.visible) { f.root.visible = false; replay.hidden.push(f); } return; }
           if (!f.root.visible) f.root.visible = true;
-          applyPose(f, pose[0], pose[1], pose[2], pose[3], pose[4], pose[5], pose[6], pose[7], pose[8]);
+          applyPose(f, pose);
           f.ring.visible = key === fr.carrier;
           if (key === fr.named) named = { f, name: fr.name };
         });
@@ -433,8 +566,9 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
             f.shirt.color.set(kit.primary);
             f.shorts.color.set(kit.secondary);
             f.socks.color.set(kit.primary);
-            let h = 0; String(p.pid).split('').forEach((ch) => { h = (h * 31 + ch.charCodeAt(0)) % 997; });
-            f.skin.color.set(SKIN[h % SKIN.length]);
+            styleFigure(f, p.pid, p.role === 'GK');
+            if (p.role === 'GK') f.gloves.color.set('#f8fafc');
+            f.back.material = numberMat(info.number, kit);
             f.tag.textContent = String(info.number ?? '');
             f.tag.style.background = kit.primary;
             f.tag.style.color = kit.secondary;
@@ -475,7 +609,17 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           f.armsUp = (f.armsUp || 0) + (armsT - (f.armsUp || 0)) * Math.min(1, real * (armsT ? 10 : 3));
           if (f.jumpT > 0) f.jumpT = Math.max(0, f.jumpT - real);
           f.lift = f.jumpT > 0 ? Math.sin(Math.PI * (1 - f.jumpT / 0.6)) * 0.55 : 0;
-          applyPose(f, x, z, rot, f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1, f.roll, f.lift, f.armsUp);
+          // Kicks (started when the ball leaves this player), celebrations, and the keeper's ready stance.
+          if (f.kickT > 0) f.kickT = Math.max(0, f.kickT - real * (speedRef.current > 1 ? 1.5 : 1));
+          const kick = f.kickT > 0 ? (0.3 + 0.7 * (1 - f.kickT / 0.45)) * (f.kickHard ? -1 : 1) : 0; // starts late in the wind-up: the ball has just left
+          const hl = visual.hl;
+          let mood = 0;
+          if (hl && hl.phase === 'celebrate') mood = p.key === hl.celebrateKey ? 1 : p.side === hl.side ? 2 : 3;
+          const ownGoalX = p.side === 'home' ? -LEN / 2 : LEN / 2;
+          const crouchT = p.role === 'GK' && f.speed < 2 && !rollT && !mood ? (Math.abs(bx0 - ownGoalX) < 35 ? 1 : 0.35) : 0;
+          f.crouch = (f.crouch || 0) + (crouchT - (f.crouch || 0)) * Math.min(1, real * 4);
+          f.pose = [x, z, rot, f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1, f.roll, f.lift, f.armsUp, kick, mood, f.crouch];
+          applyPose(f, f.pose);
           const isCarrier = p.key === visual.carrier;
           f.ring.visible = isCarrier;
           if (isCarrier) shared.ringMat.color.set(visual.hl ? '#fde047' : '#ffffff');
@@ -485,7 +629,13 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
 
         // Ball: height, curl and bounce on top of the director's path.
         const fl = visual.flight;
-        if (fl && fl !== fly.ref) startFly(fl, bx0, bz0);
+        if (fl && fl !== fly.ref) {
+          startFly(fl, bx0, bz0);
+          const kicker = lastCarrier && figures.get(lastCarrier);
+          if (kicker && fly.kind !== 'header' && Math.hypot(kicker.root.position.x - lastBall.x, kicker.root.position.z - lastBall.z) < 3) {
+            kicker.kickT = 0.45; kicker.kickHard = SHOTS.has(fly.kind);
+          }
+        }
         if (!fl && fly.ref) {
           // Flight over: a goal hits the net; a cross is met with a jump; the ball then drops and bounces.
           if (fly.outcome === 'goal' && SHOTS.has(fly.kind)) {
@@ -513,6 +663,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           if (ballSim.h <= BALL_R) { ballSim.h = BALL_R; ballSim.vy = Math.abs(ballSim.vy) > 0.8 ? -ballSim.vy * 0.45 : 0; }
         }
         by = ballSim.h;
+        lastCarrier = visual.carrier;
+        lastBall.x = bx0; lastBall.z = bz0;
         const bdx = bx - ball.position.x; const bdz = bz - ball.position.z;
         ball.rotation.x += bdz / BALL_R; ball.rotation.z -= bdx / BALL_R;
         ball.position.set(bx, by, bz);
@@ -522,7 +674,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
         if (hl && animate && real > 0) {
           rec.t += real;
           const figs = {};
-          figures.forEach((f, key) => { figs[key] = [f.root.position.x, f.root.position.z, f.root.rotation.y, f.phase, Math.min(1, f.speed / 6), f.opacity, f.roll || 0, f.lift || 0, f.armsUp || 0]; });
+          figures.forEach((f, key) => { if (f.pose) figs[key] = f.pose; });
           rec.frames.push({ t: rec.t, figs, ball: [bx, by, bz, ball.rotation.x, ball.rotation.z], carrier: visual.carrier, named: named && named.key, name: named && named.name });
           if (rec.frames.length > 2400) rec.frames.splice(0, 600); // very long highlight: keep the last ~30 s
           if (hl.phase === 'celebrate' && rec.goalT === null) {
@@ -550,13 +702,17 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       // Cameras: each mode aims at the ball; the rig glides there, so switching is smooth.
       const mode = replay.active ? replay.cam : camModeRef.current;
       const follow = Math.min(1, real * 1.6 + (m.phase === 'pre' ? 1 : 0));
-      cam.x += (clampX(bx, 22) - cam.x) * follow;
-      cam.z += (bz * 0.35 - cam.z) * follow;
+      // During a celebration the cameras follow the scorer rather than the ball in the net.
+      let cx = bx; let cy = by; let cz = bz;
+      const celebrating = !replay.active && visual.hl && visual.hl.phase === 'celebrate' ? figures.get(visual.hl.celebrateKey) : null;
+      if (celebrating) { cx = celebrating.root.position.x; cz = celebrating.root.position.z; cy = 1; }
+      cam.x += (clampX(cx, 22) - cam.x) * follow;
+      cam.z += (cz * 0.35 - cam.z) * follow;
       if (!replay.active) {
         if (visual.hl) rig.goalEnd = visual.hl.side === 'home' ? 1 : -1;
-        else if (Math.abs(bx) > 12) rig.goalEnd = Math.sign(bx);
+        else if (Math.abs(cx) > 12) rig.goalEnd = Math.sign(cx);
       }
-      aim(mode, bx, by, bz, rig.goalEnd);
+      aim(mode, cx, cy, cz, rig.goalEnd);
       const k = rig.ready ? 1 - Math.exp(-real * (mode === 'tv' ? 6 : 3.2)) : 1;
       rig.ready = true;
       rig.pos.lerp(want.pos, k);
@@ -602,6 +758,12 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
         const pens = m.shootout ? ` (${m.shootout.home}–${m.shootout.away} pens)` : m.endMinute === 120 ? ' (a.e.t.)' : '';
         ban = ['FULL-TIME', `${m.shorts.home} ${score.home} – ${score.away} ${m.shorts.away}${pens}`];
       }
+      if (bannerRef.current) {
+        // GOAL! sits just under the top bar so the celebration underneath stays visible.
+        const atTop = !!(visual.hl && visual.hl.phase === 'celebrate');
+        bannerRef.current.style.top = atTop ? '30px' : '50%';
+        bannerRef.current.style.transform = atTop ? 'translate(-50%,0) scale(0.8)' : 'translate(-50%,-50%)';
+      }
       setText(bannerRef.current, 'banner', ban ? `<div style="height:4px;background:${ban[2] || '#34d399'}"></div><div style="padding:14px 18px"><div style="font-weight:800;font-size:clamp(22px,4.5vw,38px);line-height:1.1">${esc(ban[0])}</div>${ban[1] ? `<div style="margin-top:6px;font-size:clamp(11px,2vw,15px);color:#cbd5e1">${esc(ban[1])}</div>` : ''}</div>` : '');
 
       // During a replay the match clock keeps its highlight pace (it doesn't race ahead of what you've seen).
@@ -619,6 +781,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       ro.disconnect();
       directorRef.current = { highlight: false };
       figures.forEach((f) => removeFigure(f));
+      numberMats.forEach((m2) => { m2.map.dispose(); m2.dispose(); });
       disposables.forEach((d) => d.dispose());
       scene.traverse((o) => { if (o.isMesh && o.material && !disposables.includes(o.material) && o.material.dispose) o.material.dispose(); if (o.isLineSegments) { o.geometry.dispose(); o.material.dispose(); } });
       renderer.dispose();

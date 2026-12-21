@@ -195,7 +195,17 @@ the test tools (and, later, background simulation) work.
   ~1 s. The player meeting a cross jumps (`jumpT`). Roll, lift and arms are recorded for replays.
 - **Nets (2.9):** each goal keeps its net's base vertices; `hitNet` pushes the back of the net out around the impact
   point with a decaying wobble (`updateNets`). Replays replay the bulge at the recorded impact time.
-- Next steps: better player bodies, stadiums.
+- **Players (2.10):** `makeFigure` builds a jointed body (hips → hip/knee/foot; spine → chest, head, shoulder/elbow)
+  from capsules; `styleFigure` gives each player a stable look from `pidHash(pid)` (height and build, skin tone,
+  hair style and colour, boots; keepers wear gloves). Shirt numbers on the back are canvas textures on a small plane
+  (meshes are fine; only sprites misbehaved), cached per number and kit.
+- **Poses (2.10):** `applyPose(f, P)` sets every joint from one array, `P = [x, z, rot, phase, run, opacity, roll,
+  lift, arms, kick, mood, crouch]`, so replays only store that array. Running gait, keeper ready stance (`crouch`),
+  kicks (started when a flight leaves last frame's carrier; negative = a shot), headers (`lift`), dives (`roll`),
+  catches (`arms`) and celebrations (`mood`: 1 scorer with aeroplane arms, 2 teammates arms up, 3 the other team
+  hands on heads). During a celebration the cameras follow the scorer and the GOAL! banner sits at the top.
+- About 400 draw calls and 30k triangles for a full match scene.
+- Next step: stadiums.
 
 ## Saves
 
