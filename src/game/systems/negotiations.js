@@ -14,7 +14,7 @@
 // Save data: `d.negotiations` = { deals: [...], blocks: { playerId: { season, day } } }, created on your first bid,
 // so games that never negotiate are unchanged (the determinism fingerprint depends on that).
 // Free agents and the old quick paths keep their instant behaviour.
-import { CONFIG, SQUAD_ROLES } from '../config.js';
+import { CONFIG, SQUAD_ROLES, isTransferWindow, nextWindowStart, seasonWindows } from '../config.js';
 import { defaultContract, squadStrength } from '../factories.js';
 import { askingPriceFor, getUserClub } from '../selectors.js';
 import { clamp, formatMoney, formatWage, gameDate, round1k, uid } from '../utils.js';
@@ -30,8 +30,14 @@ export const NEG = {
   FLOOR: 0.88, // the lowest share of their valuation they'll ever accept
   CONCEDE: 0.3, // each round their demand moves this far toward your bid
   TERMS_DAYS: 5, // days to agree personal terms once the fee is agreed
+  DECIDE_DAYS: 3, // days to decide after a failed medical
+  FEE_CUT: 0.2, // fee reduction you can ask for after a failed medical
 };
-const OPEN = ['awaiting', 'open', 'terms'];
+/** 2.17: the last day of the transfer window that contains `day`, or null outside a window. */
+export const windowEndFor = (day) => { const w = seasonWindows().find(([a, b]) => day >= a && day <= b); return w ? w[1] : null; };
+/** Pulls a due day in to the window's last day (deadline day: clubs move fast). */
+const byDeadline = (neg, day) => (neg.windowEnd != null ? Math.min(day, neg.windowEnd) : day);
+const OPEN = ['awaiting', 'open', 'terms', 'medical', 'medicalFail', 'agreed'];
 const round5k = (x) => Math.max(0, Math.round(x / 5000) * 5000);
 
 /* ---------- how the seller values a package (moved here from reducer.js in 2.15) ---------- */
@@ -106,6 +112,7 @@ export function canBid(s, p) {
   }
   if (p.loan) return { ok: false, reason: 'He is out on loan.' };
   const neg = negotiationFor(s, p.id);
+  if (neg && ['medical', 'medicalFail', 'agreed'].includes(neg.status)) return { ok: false, reason: neg.status === 'agreed' ? `Deal agreed: ${p.name} joins when the window opens.` : `${p.name} is having his medical.` };
   if (neg && neg.status === 'terms') return { ok: false, reason: `Fee agreed. Personal terms with ${p.name}'s agent are next (by ${gameDate(s.calendar.season, neg.respondBy)}).` };
   if (neg && neg.status === 'awaiting') return { ok: false, reason: `Waiting for ${s.clubs[neg.sellerId].name} to reply (due ${gameDate(s.calendar.season, neg.replyDay)}).` };
   const b = talksBlocked(s, p.id);
@@ -192,7 +199,7 @@ export function sendBid(d, playerId, rawDeal) {
     neg = {
       id: uid('neg'), playerId, sellerId: seller.id, status: 'awaiting', round: 0,
       patience: 100, mood: 0.93 + Math.random() * 0.17, demand: null, counter: null,
-      season: d.calendar.season, startDay: d.calendar.day, history: [],
+      season: d.calendar.season, startDay: d.calendar.day, history: [], windowEnd: windowEndFor(d.calendar.day),
     };
     slice(d).deals.unshift(neg);
     if (d.negotiations.deals.length > 40) d.negotiations.deals.length = 40;
@@ -200,9 +207,11 @@ export function sendBid(d, playerId, rawDeal) {
   neg.round += 1;
   neg.offer = deal;
   neg.status = 'awaiting';
-  neg.replyDay = d.calendar.day + 1 + (deal.fee >= 10000000 ? 1 : 0) + (Math.random() < 0.4 ? 1 : 0);
+  neg.replyDay = byDeadline(neg, d.calendar.day + 1 + (deal.fee >= 10000000 ? 1 : 0) + (Math.random() < 0.4 ? 1 : 0));
   neg.history.push({ day: d.calendar.day, who: 'us', text: `${neg.round === 1 ? 'Opening bid' : 'Improved bid'}: ${describeDeal(d, deal)}.` });
   syncMessages(d, neg, 'superseded');
+  // 2.17: on deadline day the club answers straight away.
+  if (neg.replyDay <= d.calendar.day) clubReply(d, neg);
   return neg;
 }
 
@@ -311,8 +320,25 @@ export function processNegotiations(d) {
   if (!d.negotiations || !d.negotiations.deals.length) return;
   const day = d.calendar.day;
   d.negotiations.deals.forEach((neg) => {
-    if (neg.season !== d.calendar.season && isOpenDeal(neg)) { closeDeal(d, neg, 'collapsed', 'Talks lapsed at the end of the season.'); return; }
+    if (neg.season !== d.calendar.season && isOpenDeal(neg) && neg.status !== 'agreed') { closeDeal(d, neg, 'collapsed', 'Talks lapsed at the end of the season.'); return; }
     if (!d.players[neg.playerId] && isOpenDeal(neg)) { closeDeal(d, neg, 'collapsed', 'The player is no longer available.'); return; }
+    // 2.17: pre-agreed deals complete as soon as a window is open.
+    if (neg.status === 'agreed') { if (isTransferWindow(day)) finishDeal(d, neg); return; }
+    // Talks that reach a window keep to its deadline; when it shuts, unfinished deals collapse.
+    if (neg.sellerId && neg.windowEnd == null && isTransferWindow(day)) neg.windowEnd = windowEndFor(day);
+    if (neg.sellerId && neg.windowEnd != null && day > neg.windowEnd) {
+      const p = d.players[neg.playerId];
+      closeDeal(d, neg, 'collapsed', 'The transfer window shut before the deal was done.');
+      pushInbox(d, { category: 'transfer', title: `Window shut: ${p.name}`, body: `The transfer window closed before the deal for ${p.name} was completed, so it has collapsed. You can start talks again (any deal agreed now will go through when the next window opens).`, ref: { playerId: p.id } });
+      return;
+    }
+    if (neg.status === 'medical' && day >= neg.medicalDay) { runMedical(d, neg); return; }
+    if (neg.status === 'medicalFail' && day > neg.respondBy) {
+      const p = d.players[neg.playerId];
+      closeDeal(d, neg, 'collapsed', 'No decision after the failed medical.');
+      pushInbox(d, { category: 'transfer', title: `Deal off: ${p.name}`, body: `We didn't decide in time after ${p.name}'s failed medical, so the deal is off.`, ref: { playerId: p.id } });
+      return;
+    }
     if (neg.status === 'awaiting' && day >= neg.replyDay) clubReply(d, neg);
     else if (neg.status === 'terms' && (day > neg.respondBy || (d.players[neg.playerId] && d.players[neg.playerId].clubId !== (neg.sellerId || null)))) {
       const p = d.players[neg.playerId];
@@ -385,7 +411,7 @@ function openingDemands(s, p, neg) {
 export function startTerms(d, neg) {
   const p = d.players[neg.playerId];
   neg.status = 'terms';
-  neg.respondBy = d.calendar.day + NEG.TERMS_DAYS;
+  neg.respondBy = byDeadline(neg, d.calendar.day + NEG.TERMS_DAYS);
   neg.terms = { greed: 0.95 + Math.random() * 0.15, expectedRole: expectedRole(d, p), patience: 100, round: 0, last: null };
   neg.terms.demand = openingDemands(d, p, neg);
   const t = neg.terms.demand;
@@ -405,7 +431,7 @@ export function startFreeAgentTalks(d, playerId) {
   const p = d.players[playerId];
   const check = canBid(d, p);
   if (!p || p.clubId || !check.ok) return null;
-  const neg = { id: uid('neg'), playerId, sellerId: null, status: 'terms', round: 0, patience: 100, mood: 1, demand: null, counter: null, offer: { fee: 0, addOn: null, sellOnPct: 0, swapId: null }, season: d.calendar.season, startDay: d.calendar.day, history: [] };
+  const neg = { id: uid('neg'), playerId, sellerId: null, status: 'terms', round: 0, patience: 100, mood: 1, demand: null, counter: null, offer: { fee: 0, addOn: null, sellOnPct: 0, swapId: null }, season: d.calendar.season, startDay: d.calendar.day, history: [], windowEnd: null };
   slice(d).deals.unshift(neg);
   if (d.negotiations.deals.length > 40) d.negotiations.deals.length = 40;
   startTerms(d, neg);
@@ -465,11 +491,12 @@ export function proposeTerms(d, negId, raw) {
 
   if (ev.verdict === 'accept') {
     if (club.playerIds.length >= CONFIG.MAX_SQUAD && !(neg.offer && neg.offer.swapId)) return say('He would sign, but our squad is full. Make room first.', 'blocked');
-    say(`Agreed: ${desc}.`, 'accepted');
-    completeUserSigning(d, p.id, neg.offer, offer);
-    neg.fee = neg.offer.fee;
+    say(`Agreed: ${desc}. He'll have his medical ${neg.windowEnd === d.calendar.day ? 'today' : 'tomorrow'}.`, 'accepted');
     neg.agreedTerms = offer;
-    closeDeal(d, neg, 'completed', null);
+    neg.status = 'medical';
+    neg.medicalDay = byDeadline(neg, d.calendar.day + 1);
+    // On deadline day the medical is fast-tracked and done straight away.
+    if (neg.medicalDay <= d.calendar.day) runMedical(d, neg);
     return t.last.text;
   }
   const cost = ev.verdict === 'counter' ? (ev.ratio >= 0.95 ? 8 : 12) : ev.verdict === 'reject' ? 25 : 18;
@@ -496,5 +523,114 @@ export function proposeTerms(d, negId, raw) {
   return say(`Not close. They're looking for something nearer ${formatWage(ev.required)}/wk with a ${formatMoney(t.demand.bonus)} bonus.`, 'rejected');
 }
 
-export const STATUS_LABEL = { awaiting: 'Awaiting reply', open: 'Your move', terms: 'Personal terms', completed: 'Signed', collapsed: 'Collapsed', withdrawn: 'Withdrawn' };
+/* ---------- medicals and the window (2.17, step 3) ---------- */
+// After personal terms, the player has a medical (next day; straight away on deadline day). Age over 29, an
+// injury and poor physical condition raise the risk. Results: clear, minor concerns (passes, with a note), or
+// failed: a serious current injury (over four weeks) or a chronic problem. After a failed medical you can sign him
+// anyway, ask the club for NEG.FEE_CUT off (they agree only with patience left), or pull out.
+// Deals done outside a window are pre-agreed and complete when the next window opens. Free agents sign any time.
+const ISSUES = ['a recurring knee problem', 'a persistent hamstring issue', 'an old ankle injury', 'a back complaint', 'a groin problem'];
+function physicalScore(p) {
+  const at = p.at || {};
+  const vals = [at.stamina, at.strength].filter((v) => typeof v === 'number');
+  if (!vals.length) return 0.5;
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return avg > 20 ? avg / 100 : avg / 20; // attributes on a 1-20 or 1-100 scale
+}
+export function medicalRisk(p) {
+  return clamp(0.04 + Math.max(0, p.age - 29) * 0.025 + (physicalScore(p) < 0.45 ? 0.06 : 0), 0, 0.45);
+}
+
+function runMedical(d, neg) {
+  const p = d.players[neg.playerId];
+  if (!p) { closeDeal(d, neg, 'collapsed', 'The player is no longer available.'); return; }
+  const r = Math.random();
+  const risk = medicalRisk(p);
+  let result;
+  if (p.injuryDays > 28) result = { grade: 'failed', kind: 'injury', text: `He is injured and will be out for about ${Math.round(p.injuryDays / 7)} more weeks.` };
+  else if (r < risk) result = { grade: 'failed', kind: 'chronic', text: `The doctors found ${ISSUES[Math.floor(r * 1000) % ISSUES.length]} that is likely to flare up.` };
+  else if (p.injuryDays > 0) result = { grade: 'concerns', kind: 'injury', text: `He's carrying a knock and will miss about ${p.injuryDays} days, but nothing long-term.` };
+  else if (r < risk * 2.2) result = { grade: 'concerns', kind: 'minor', text: `Minor concerns about his ${p.age >= 30 ? 'fitness at his age' : 'conditioning'}, but nothing to stop the deal.` };
+  else result = { grade: 'clear', kind: null, text: 'He passed with no concerns.' };
+  neg.medical = result;
+  neg.history.push({ day: d.calendar.day, who: 'medical', text: `Medical: ${result.grade === 'failed' ? 'failed' : result.grade === 'concerns' ? 'passed with concerns' : 'passed'}. ${result.text}` });
+  if (result.grade !== 'failed') { finishDeal(d, neg); return; }
+  neg.status = 'medicalFail';
+  neg.respondBy = byDeadline(neg, d.calendar.day + NEG.DECIDE_DAYS);
+  neg.cutAsked = false;
+  const seller = neg.sellerId ? d.clubs[neg.sellerId] : null;
+  pushInbox(d, {
+    category: 'transfer',
+    title: `Failed medical: ${p.name}`,
+    body: `${p.name} has failed his medical. ${result.text}\n\nYou can still sign him${seller ? `, ask ${seller.name} to cut the fee by ${Math.round(NEG.FEE_CUT * 100)}%,` : ''} or pull out. Decide by ${gameDate(d.calendar.season, neg.respondBy)}.`,
+    ref: { playerId: p.id },
+    action: { kind: 'negotiation', negId: neg.id, playerId: p.id, status: 'pending', stage: 'medical', expiresDay: neg.respondBy },
+  });
+}
+
+/** Completes the move now if a window is open (or he's a free agent); otherwise it waits for the next window. */
+function finishDeal(d, neg) {
+  const p = d.players[neg.playerId];
+  const club = getUserClub(d);
+  const t = neg.agreedTerms;
+  if (!p || p.clubId !== (neg.sellerId || null)) { closeDeal(d, neg, 'collapsed', `${p ? p.name : 'The player'} is no longer available.`); return; }
+  if (neg.sellerId && !isTransferWindow(d.calendar.day)) {
+    if (neg.status !== 'agreed') {
+      neg.status = 'agreed';
+      const opens = nextWindowStart(d.calendar.day);
+      neg.completeNote = opens ? gameDate(d.calendar.season, opens) : 'the start of next season';
+      neg.history.push({ day: d.calendar.day, who: 'us', text: `Deal agreed. He joins when the window opens (${neg.completeNote}).` });
+      syncMessages(d, neg, 'accepted');
+      pushInbox(d, { category: 'transfer', title: `Pre-agreed: ${p.name}`, body: `Everything is agreed with ${d.clubs[neg.sellerId].name} and ${p.name}. The transfer window is shut, so he'll join us when it opens (${neg.completeNote}).`, ref: { playerId: p.id } });
+    }
+    return;
+  }
+  const cost = neg.offer.fee + (t ? (t.bonus || 0) + (t.agentFee || 0) : 0);
+  if (club.budget < cost) {
+    closeDeal(d, neg, 'collapsed', 'We could not pay the agreed fee.');
+    pushInbox(d, { category: 'transfer', title: `Deal collapsed: ${p.name}`, body: `We no longer have the ${formatMoney(cost)} needed to complete the deal for ${p.name}.`, ref: { playerId: p.id } });
+    return;
+  }
+  if (club.playerIds.length >= CONFIG.MAX_SQUAD && !neg.offer.swapId) {
+    closeDeal(d, neg, 'collapsed', 'Our squad is full.');
+    pushInbox(d, { category: 'transfer', title: `Deal collapsed: ${p.name}`, body: `Our squad is full (${CONFIG.MAX_SQUAD}), so the deal for ${p.name} couldn't be completed.`, ref: { playerId: p.id } });
+    return;
+  }
+  completeUserSigning(d, p.id, neg.offer, t);
+  // Signed despite a chronic problem: it flares up on arrival.
+  if (neg.medical && neg.medical.grade === 'failed' && neg.medical.kind === 'chronic') d.players[p.id].injuryDays = Math.max(d.players[p.id].injuryDays || 0, 14 + Math.floor(Math.random() * 22));
+  neg.fee = neg.offer.fee;
+  closeDeal(d, neg, 'completed', null);
+}
+
+/** After a failed medical: 'sign' (go ahead), 'cut' (ask for a lower fee), or 'pull' (walk away). */
+export function medicalDecision(d, negId, choice) {
+  const neg = slice(d).deals.find((n) => n.id === negId);
+  if (!neg || neg.status !== 'medicalFail') return null;
+  const p = d.players[neg.playerId];
+  const seller = neg.sellerId ? d.clubs[neg.sellerId] : null;
+  if (choice === 'pull') {
+    closeDeal(d, neg, 'withdrawn', 'We pulled out after the failed medical.');
+    return 'pulled';
+  }
+  if (choice === 'cut') {
+    if (!seller || neg.cutAsked) return null;
+    neg.cutAsked = true;
+    if (neg.patience >= 30) {
+      const newFee = round5k(neg.offer.fee * (1 - NEG.FEE_CUT));
+      neg.history.push({ day: d.calendar.day, who: 'them', text: `${seller.name} agree to lower the fee to ${formatMoney(newFee)} after the medical.` });
+      neg.offer = { ...neg.offer, fee: newFee };
+      neg.cutAgreed = true;
+    } else {
+      neg.history.push({ day: d.calendar.day, who: 'them', text: `${seller.name} refuse to reopen the fee: it's ${formatMoney(neg.offer.fee)} or nothing.` });
+    }
+    return neg.cutAgreed ? 'cut' : 'refused';
+  }
+  neg.history.push({ day: d.calendar.day, who: 'us', text: `We go ahead despite the medical${neg.cutAgreed ? `, at the reduced fee of ${formatMoney(neg.offer.fee)}` : ''}.` });
+  syncMessages(d, neg, 'accepted');
+  finishDeal(d, neg);
+  return 'signed';
+}
+
+export const STATUS_LABEL = { awaiting: 'Awaiting reply', open: 'Your move', terms: 'Personal terms', medical: 'Medical', medicalFail: 'Failed medical', agreed: 'Agreed: next window', completed: 'Signed', collapsed: 'Collapsed', withdrawn: 'Withdrawn' };
 export { round1k };

@@ -159,7 +159,7 @@ export function marketFloor(d) {
 export function refreshMarket(d, churn) {
   const floor = marketFloor(d);
   // 2.16: players we're negotiating with are kept, like the shortlist.
-  const inTalks = d.negotiations ? d.negotiations.deals.filter((n) => ['awaiting', 'open', 'terms'].includes(n.status)).map((n) => n.playerId) : [];
+  const inTalks = d.negotiations ? d.negotiations.deals.filter((n) => ['awaiting', 'open', 'terms', 'medical', 'medicalFail', 'agreed'].includes(n.status)).map((n) => n.playerId) : [];
   const shortlist = new Set([...(d.scouting ? d.scouting.shortlist : []), ...inTalks]);
   let listings = d.market.listings.filter((l) => {
     const p = d.players[l.playerId];

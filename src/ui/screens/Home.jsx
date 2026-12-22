@@ -378,6 +378,16 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
         {a && a.kind === 'negotiation' && (() => {
           const neg = state.negotiations && state.negotiations.deals.find((n) => n.id === a.negId);
           const live = neg && neg.status === 'open' && a.status === 'pending';
+          if (neg && neg.status === 'medicalFail' && a.status === 'pending') {
+            return (
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3" data-testid="negotiation-actions">
+                <Btn variant="primary" onClick={() => { dispatch({ type: 'MEDICAL_DECISION', payload: { negId: neg.id, choice: 'sign' } }); ui.notify('Going ahead despite the medical.'); }}><Check className="h-4 w-4" /> Sign him anyway</Btn>
+                {neg.sellerId && !neg.cutAsked && <Btn onClick={() => dispatch({ type: 'MEDICAL_DECISION', payload: { negId: neg.id, choice: 'cut' } })}><HandCoins className="h-4 w-4" /> Ask for 20% off</Btn>}
+                <Btn variant="ghost" onClick={() => dispatch({ type: 'MEDICAL_DECISION', payload: { negId: neg.id, choice: 'pull' } })}><X className="h-4 w-4" /> Pull out</Btn>
+                <span className="text-xs text-slate-500">{neg.cutAsked ? (neg.cutAgreed ? `Fee reduced to ${formatMoney(neg.offer.fee)}. ` : 'They refused to cut the fee. ') : ''}Decide by {gameDate(state.calendar.season, neg.respondBy)}</span>
+              </div>
+            );
+          }
           if (neg && neg.status === 'terms' && a.status === 'pending') {
             return (
               <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3" data-testid="negotiation-actions">

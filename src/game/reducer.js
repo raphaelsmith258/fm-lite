@@ -4,7 +4,7 @@ import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
 import { playerWouldJoin } from './systems/scouting.js';
-import { acceptCounter, canBid, completeUserSigning, evaluateDeal, proposeTerms, sendBid, startFreeAgentTalks, withdrawTalks } from './systems/negotiations.js';
+import { acceptCounter, canBid, completeUserSigning, evaluateDeal, medicalDecision, proposeTerms, sendBid, startFreeAgentTalks, withdrawTalks } from './systems/negotiations.js';
 import { addToClub, removeFromClub, roleRating, ratingStars, staffCompensation, staffDemand, staffEffectFor, staffEffectText, staffInRole, staffPayoff, staffWouldJoin, starText, syncScouts } from './systems/staff.js';
 import { CORNER_ROUTINES, DEFAULT_INSTR, DPOS, INSTRUCTIONS, PERS, PI_DEFS, ROLES, ROLE_META, SP_FORWARD, SP_MARKING, SP_TAKER_KEY, expectedPoints, initFamMap, matchShots, recomputeFam, slotDpos, slotRole, spOf } from './engine/tactics.js';
 import { boardExpectation, calcMarketValue, calcWage, clubBaseRating, createNewGame, createSeasonFixtures, defaultContract, emptyStats, ensureSecondDivision, generatePlayer, newPlayerFields, squadStrength, youthWage } from './factories.js';
@@ -598,6 +598,9 @@ export const ACTIONS = {
     if (!canBid(s, p).ok) return s;
     return produce(s, (d) => { startFreeAgentTalks(d, playerId); });
   },
+
+  /** 2.17: after a failed medical: choice 'sign' | 'cut' | 'pull'. */
+  MEDICAL_DECISION: (s, { negId, choice }) => produce(s, (d) => { medicalDecision(d, negId, choice); }),
 
   /** 2.16: propose personal terms ({ wage, years, role, bonus, agentFee }); the agent replies at once. */
   PROPOSE_TERMS: (s, { negId, ...terms }) => produce(s, (d) => { proposeTerms(d, negId, terms); }),

@@ -85,8 +85,11 @@ function TermsBody({ state, p, neg, dispatch, ui, onClose }) {
 
         {!open ? (
           <div className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-4 ring-1 ring-inset ring-white/[0.06]">
-            {neg.status === 'completed' ? <CheckCircle2 className="h-6 w-6 text-emerald-300" /> : <X className="h-6 w-6 text-rose-300" />}
-            <div className="flex-1 text-[13.5px] text-slate-200">{neg.status === 'completed' ? `${p.name} has signed: ${neg.agreedTerms ? `${neg.agreedTerms.years} years at ${formatWage(neg.agreedTerms.wage)}/week as a ${neg.agreedTerms.role}` : 'deal done'}.` : 'These talks are over.'}</div>
+            {['completed', 'medical', 'agreed'].includes(neg.status) ? <CheckCircle2 className="h-6 w-6 text-emerald-300" /> : <X className="h-6 w-6 text-rose-300" />}
+            <div className="flex-1 text-[13.5px] text-slate-200">{neg.status === 'completed' ? `${p.name} has signed: ${neg.agreedTerms ? `${neg.agreedTerms.years} years at ${formatWage(neg.agreedTerms.wage)}/week as a ${neg.agreedTerms.role}` : 'deal done'}.`
+              : neg.status === 'medical' ? `Terms agreed. ${p.name} has his medical on ${gameDate(state.calendar.season, neg.medicalDay)}; the move completes if he passes.`
+                : neg.status === 'agreed' ? `All agreed. ${p.name} joins when the window opens (${neg.completeNote}).`
+                  : neg.status === 'medicalFail' ? `${p.name} failed his medical. Decide what to do from your inbox or the Transfer Centre.` : 'These talks are over.'}</div>
             <Btn variant="primary" onClick={onClose}>Done</Btn>
           </div>
         ) : (

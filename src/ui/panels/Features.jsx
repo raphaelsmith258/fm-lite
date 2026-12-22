@@ -1,12 +1,12 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { Activity, ArrowLeftRight, ArrowUp, Award, BookmarkPlus, Briefcase, Building2, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Crown, Dumbbell, FileSignature, Flag, Flame, GitCompare, Globe, GraduationCap, Handshake, Heart, HeartPulse, Landmark, Lock, Mail, Medal, MessageSquare, Mic, Newspaper, Plane, RotateCcw, Shield, ShieldCheck, Sparkles, Sprout, Star, Stethoscope, Swords, Tag, Target, Telescope, Timer, TrendingUp, Trophy, UserCog, Users, Wallet, Zap } from 'lucide-react';
 import React, { useState } from 'react';
-import { CONFIG, DIVISIONS, DIVISION_NAMES, activeDivs, NATIONS, POSITION_NAMES, STAFF_ROLES, divNation, divShort, posName, sharpOf, sharpTier } from '../../game/config.js';
+import { CONFIG, DIVISIONS, DIVISION_NAMES, activeDivs, nextWindowStart, NATIONS, POSITION_NAMES, STAFF_ROLES, divNation, divShort, posName, sharpOf, sharpTier } from '../../game/config.js';
 import { PlayerStatsTab } from './Stats.jsx';
 import { AI } from '../../game/engine/match.js';
 import { DPOS, PERSONALITY_TEXT, ROLES, ROLE_META, personalityLabel } from '../../game/engine/tactics.js';
 import { evaluateDeal } from '../../game/reducer.js';
-import { NEG, bidOutlook, canBid, describeDeal, negotiationFor, talksBlocked } from '../../game/systems/negotiations.js';
+import { NEG, bidOutlook, canBid, describeDeal, negotiationFor, talksBlocked, windowEndFor } from '../../game/systems/negotiations.js';
 import { allFixtures, askingPriceFor, estimateRange, getSquad, getUserClub, involves, isKnown, userDivision } from '../../game/selectors.js';
 import { dressingRoom, loanDestinations, loanEligibility, loanSummary } from '../../game/systems/career.js';
 import { HOF_RULES, boardMood, isHallOfFamer } from '../../game/systems/competitions.js';
@@ -205,6 +205,15 @@ export function SackedModal({ state, dispatch }) {
 
 /* ---------- structured transfer offers ---------- */
 
+/** 2.17: "Window closes in 3 days" / "Deadline day" / "Window shut: opens 26 Sept". */
+export function windowLine(state) {
+  const day = state.calendar.day;
+  const end = windowEndFor(day);
+  if (end != null) return end === day ? 'Deadline day: deals must finish today' : `Window closes in ${end - day} day${end - day === 1 ? '' : 's'}`;
+  const opens = nextWindowStart(day);
+  return `Window shut: deals agreed now complete ${opens ? `on ${gameDate(state.calendar.season, opens)}` : 'next season'}`;
+}
+
 export function DealModal({ state, playerId, dispatch, ui, onClose }) {
   const p = state.players[playerId];
   const club = getUserClub(state);
@@ -226,6 +235,7 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
   const blocked = talksBlocked(state, p.id);
   const awaiting = neg && neg.status === 'awaiting';
   const inTerms = neg && neg.status === 'terms';
+  const late = neg && ['medical', 'medicalFail', 'agreed'].includes(neg.status);
   const outlook = bidOutlook(ev, neg);
   const squadFull = club.playerIds.length >= CONFIG.MAX_SQUAD;
   const swapOptions = getSquad(state, club.id).filter((x) => x.id !== p.id).sort((a, b) => b.value - a.value);
@@ -252,9 +262,25 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
           <PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} /><span>Age {p.age}</span><span>· {seller ? seller.name : 'Free agent'}</span>
           <span>· Asking <span className="font-semibold text-slate-100">{formatMoney(ask)}</span></span>
           <span>· Budget <span className={`font-semibold ${club.budget < fee ? 'text-rose-300' : 'text-slate-100'}`}>{formatMoney(club.budget)}</span></span>
+          {seller && <span>· {windowLine(state)}</span>}
         </div>
 
-        {(inTerms || !seller) && (
+        {late && (
+          <div className={`rounded-xl p-4 ring-1 ring-inset ${neg.status === 'medicalFail' ? 'bg-rose-400/[0.07] ring-rose-400/20' : 'bg-emerald-400/[0.06] ring-emerald-400/20'}`} data-testid="late-stage">
+            <p className="text-[13.5px] text-slate-100">{neg.status === 'medical' ? `Terms agreed. ${p.name} has his medical on ${gameDate(state.calendar.season, neg.medicalDay)}.`
+              : neg.status === 'agreed' ? `Everything is agreed. The window is shut, so ${p.name} joins when it opens (${neg.completeNote}).`
+                : `${p.name} failed his medical: ${neg.medical ? neg.medical.text : ''} Decide by ${gameDate(state.calendar.season, neg.respondBy)}.`}</p>
+            {neg.status === 'medicalFail' && (
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                <Btn variant="ghost" onClick={() => { dispatch({ type: 'MEDICAL_DECISION', payload: { negId: neg.id, choice: 'pull' } }); onClose(); }}>Pull out</Btn>
+                {seller && !neg.cutAsked && <Btn onClick={() => dispatch({ type: 'MEDICAL_DECISION', payload: { negId: neg.id, choice: 'cut' } })}>Ask for 20% off</Btn>}
+                <Btn variant="primary" onClick={() => { dispatch({ type: 'MEDICAL_DECISION', payload: { negId: neg.id, choice: 'sign' } }); onClose(); ui.notify(`Going ahead with ${p.name}.`); }}>Sign him anyway{neg.cutAgreed ? ` (${formatMoney(neg.offer.fee)})` : ''}</Btn>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(inTerms || !seller) && !late && (
           <div className="rounded-xl bg-emerald-400/[0.06] p-4 ring-1 ring-inset ring-emerald-400/20" data-testid="terms-stage">
             <p className="text-[13.5px] text-emerald-100">{inTerms ? (seller ? `Fee agreed with ${seller.name}: ${describeDeal(state, neg.offer)}. Now agree personal terms with ${p.name}'s agent by ${gameDate(state.calendar.season, neg.respondBy)}.` : `Contract talks with ${p.name}'s agent are open until ${gameDate(state.calendar.season, neg.respondBy)}.`) : `${p.name} is a free agent, so there's no fee: you negotiate a contract directly with his agent (wage, length, role, signing bonus and agent fee).`}</p>
             <div className="mt-3 flex flex-wrap justify-end gap-2">
@@ -277,7 +303,7 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
             </div>
             <ol className="mt-2 space-y-1 border-l border-white/10 pl-3">
               {neg.history.slice(-6).map((h, i) => (
-                <li key={i} className={`text-[12.5px] ${h.who === 'us' ? 'text-slate-300' : 'text-amber-200/90'}`}><span className="mr-1.5 text-[11px] tabular-nums text-slate-500">{gameDate(state.calendar.season, h.day).replace(/ \d{4}$/, '')}</span>{h.who === 'us' ? 'Us · ' : `${seller ? seller.short : 'Them'} · `}{h.text}</li>
+                <li key={i} className={`text-[12.5px] ${h.who === 'us' ? 'text-slate-300' : h.who === 'medical' ? 'text-sky-200/90' : h.who === 'agent' ? 'text-violet-200/90' : 'text-amber-200/90'}`}><span className="mr-1.5 text-[11px] tabular-nums text-slate-500">{gameDate(state.calendar.season, h.day).replace(/ \d{4}$/, '')}</span>{h.who === 'us' ? 'Us · ' : h.who === 'medical' ? 'Medical · ' : h.who === 'agent' ? 'Agent · ' : `${seller ? seller.short : 'Them'} · `}{h.text}</li>
               ))}
             </ol>
             {awaiting && <p className="mt-2 text-[12.5px] text-slate-400">Waiting for their reply, due {gameDate(state.calendar.season, neg.replyDay)}.</p>}
@@ -291,9 +317,9 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
           </div>
         )}
 
-        {!inTerms && seller && !bid.ok && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200 ring-1 ring-inset ring-rose-400/20">{bid.reason}</p>}
+        {!inTerms && !late && seller && !bid.ok && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200 ring-1 ring-inset ring-rose-400/20">{bid.reason}</p>}
 
-        {!awaiting && !blocked && !inTerms && seller && (
+        {!awaiting && !blocked && !inTerms && !late && seller && (
           <>
             <label className="block">
               <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{neg ? 'New upfront fee' : 'Upfront fee'}</span>
@@ -357,7 +383,7 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
           </>
         )}
 
-        {seller && !inTerms && <div className="flex flex-wrap justify-end gap-2">
+        {seller && !inTerms && !late && <div className="flex flex-wrap justify-end gap-2">
           {squadFull && !swapId && !awaiting && <span className="mr-auto self-center text-xs text-amber-300">Squad full ({CONFIG.MAX_SQUAD}): include a swap or sell first.</span>}
           {neg && <Btn variant="ghost" onClick={() => { dispatch({ type: 'WITHDRAW_TALKS', payload: { negId: neg.id } }); onClose(); ui.notify(`You walked away from talks for ${p.name}.`); }}>Walk away</Btn>}
           <Btn variant="ghost" onClick={onClose}>{awaiting || blocked ? 'Close' : 'Cancel'}</Btn>

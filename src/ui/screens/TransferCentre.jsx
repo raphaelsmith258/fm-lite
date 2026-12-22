@@ -3,7 +3,8 @@
 import { Check, Clock, Handshake, Search, X } from 'lucide-react';
 import { CONFIG } from '../../game/config.js';
 import { getUserClub } from '../../game/selectors.js';
-import { NEG, STATUS_LABEL, describeDeal, isOpenDeal } from '../../game/systems/negotiations.js';
+import { NEG, STATUS_LABEL, describeDeal, isOpenDeal, windowEndFor } from '../../game/systems/negotiations.js';
+import { windowLine } from '../panels/Features.jsx';
 import { formatMoney, formatWage, gameDate } from '../../game/utils.js';
 import { Btn, Panel, PosBadge, RatingBadge } from '../primitives.jsx';
 
@@ -11,6 +12,9 @@ const STATUS_TONE = {
   awaiting: 'bg-sky-400/10 text-sky-300 ring-sky-400/20',
   open: 'bg-amber-400/10 text-amber-300 ring-amber-400/25',
   terms: 'bg-violet-400/10 text-violet-300 ring-violet-400/25',
+  medical: 'bg-sky-400/10 text-sky-300 ring-sky-400/20',
+  medicalFail: 'bg-rose-400/10 text-rose-300 ring-rose-400/25',
+  agreed: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/20',
   completed: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/20',
   collapsed: 'bg-rose-400/10 text-rose-300 ring-rose-400/20',
   withdrawn: 'bg-white/[0.05] text-slate-400 ring-white/10',
@@ -46,7 +50,7 @@ export function TransferCentreTab({ state, dispatch, ui }) {
   const season = state.calendar.season;
   const signed = past.filter((n) => n.status === 'completed' && n.season === season);
   const spent = signed.reduce((t, n) => t + (n.fee || 0), 0);
-  const yourMove = live.filter((n) => n.status === 'open' || n.status === 'terms').length;
+  const yourMove = live.filter((n) => ['open', 'terms', 'medicalFail'].includes(n.status)).length;
   const failed = past.filter((n) => n.status !== 'completed' && n.season === season);
   const club = getUserClub(state);
   const tile = (label, value, sub, tone = 'text-slate-100') => (
@@ -59,7 +63,7 @@ export function TransferCentreTab({ state, dispatch, ui }) {
   return (
     <div className="space-y-4" data-testid="transfer-centre">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tile('Live talks', `${live.length} / ${NEG.MAX_ACTIVE}`, live.length >= NEG.MAX_ACTIVE ? 'At the limit' : 'Negotiations open')}
+        {tile('Live talks', `${live.length} / ${NEG.MAX_ACTIVE}`, windowLine(state), windowEndFor(state.calendar.day) === state.calendar.day ? 'text-rose-300' : 'text-slate-100')}
         {tile('Your move', yourMove, yourMove ? 'Clubs waiting on you' : 'Nothing waiting', yourMove ? 'text-amber-300' : 'text-slate-100')}
         {tile('Signed this season', signed.length, `${formatMoney(spent)} in fees`, signed.length ? 'text-emerald-300' : 'text-slate-100')}
         {tile('Fell through', failed.length, failed.length ? 'Collapsed or withdrawn this season' : 'None this season', failed.length ? 'text-rose-300' : 'text-slate-100')}
@@ -83,21 +87,26 @@ export function TransferCentreTab({ state, dispatch, ui }) {
                   const seller = state.clubs[n.sellerId];
                   const counter = n.status === 'open' ? n.counter : null;
                   const terms = n.status === 'terms' ? n.terms : null;
+                  const late = ['medical', 'medicalFail', 'agreed'].includes(n.status);
                   return (
                     <tr key={n.id} className="border-b border-white/[0.04] hover:bg-white/[0.02]">
                       <td className="px-4 py-2.5"><PlayerCell state={state} p={p} ui={ui} /></td>
                       <td className="px-2 py-2.5 text-slate-300">{seller ? seller.name : 'Free agent'}</td>
                       <td className="px-2 py-2.5">
                         <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${STATUS_TONE[n.status]}`}>{counter && counter.final ? 'Final offer' : STATUS_LABEL[n.status]}</span>
-                        <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500"><Clock className="h-3 w-3" />{n.status === 'awaiting' ? `Reply ${gameDate(season, n.replyDay)}` : `Respond by ${gameDate(season, n.respondBy)}`}</div>
+                        <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500"><Clock className="h-3 w-3" />{n.status === 'awaiting' ? `Reply ${gameDate(season, n.replyDay)}` : n.status === 'medical' ? `Medical ${gameDate(season, n.medicalDay)}` : n.status === 'agreed' ? `Joins ${n.completeNote}` : `Respond by ${gameDate(season, n.respondBy)}`}</div>
                       </td>
                       <td className="px-2 py-2.5 text-[13px] text-slate-300">{n.offer ? describeDeal(state, n.offer) : '-'}<div className="text-[11px] text-slate-500">Round {n.round}</div></td>
-                      <td className="px-2 py-2.5 text-[13px]">{terms ? <span className="text-violet-200">Agent wants {formatWage(terms.demand.wage)}/wk · {terms.demand.years} yrs · {terms.demand.role}</span> : counter ? <span className="text-amber-200">{describeDeal(state, counter)}</span> : n.status === 'open' ? <span className="text-rose-300">Rejected</span> : <span className="text-slate-500">-</span>}</td>
-                      <td className="px-2 py-2.5"><Patience value={terms ? terms.patience : n.patience} /></td>
+                      <td className="px-2 py-2.5 text-[13px]">{late ? <span className={n.status === 'medicalFail' ? 'text-rose-200' : 'text-emerald-200'}>{n.status === 'medicalFail' ? (n.medical ? n.medical.text : 'Failed medical') : n.agreedTerms ? `${formatWage(n.agreedTerms.wage)}/wk · ${n.agreedTerms.years} yrs · ${n.agreedTerms.role}` : 'Agreed'}</span> : terms ? <span className="text-violet-200">Agent wants {formatWage(terms.demand.wage)}/wk · {terms.demand.years} yrs · {terms.demand.role}</span> : counter ? <span className="text-amber-200">{describeDeal(state, counter)}</span> : n.status === 'open' ? <span className="text-rose-300">Rejected</span> : <span className="text-slate-500">-</span>}</td>
+                      <td className="px-2 py-2.5">{late ? <span className="text-[11px] text-slate-500">-</span> : <Patience value={terms ? terms.patience : n.patience} />}</td>
                       <td className="px-4 py-2.5">
                         <div className="flex justify-end gap-1.5">
                           {counter && <Btn size="sm" variant="primary" disabled={counter.fee > club.budget} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: n.id } }); ui.notify('Fee agreed. Now agree personal terms.', 'success'); ui.openTerms(n.playerId); }}><Check className="h-3.5 w-3.5" /> Accept</Btn>}
-                          {terms ? <Btn size="sm" variant="primary" onClick={() => ui.openTerms(n.playerId)}>Personal terms</Btn>
+                          {n.status === 'medicalFail' ? <>
+                            <Btn size="sm" variant="primary" onClick={() => dispatch({ type: 'MEDICAL_DECISION', payload: { negId: n.id, choice: 'sign' } })}>Sign anyway</Btn>
+                            {n.sellerId && !n.cutAsked && <Btn size="sm" onClick={() => dispatch({ type: 'MEDICAL_DECISION', payload: { negId: n.id, choice: 'cut' } })}>Ask 20% off</Btn>}
+                          </> : late ? <Btn size="sm" onClick={() => ui.openDeal(n.playerId)}>View</Btn>
+                          : terms ? <Btn size="sm" variant="primary" onClick={() => ui.openTerms(n.playerId)}>Personal terms</Btn>
                             : <Btn size="sm" onClick={() => ui.openDeal(n.playerId)}>{n.status === 'awaiting' ? 'View' : 'Negotiate'}</Btn>}
                           <Btn size="sm" variant="ghost" title="Walk away" onClick={() => dispatch({ type: 'WITHDRAW_TALKS', payload: { negId: n.id } })}><X className="h-3.5 w-3.5" /></Btn>
                         </div>

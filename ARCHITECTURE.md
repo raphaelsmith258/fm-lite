@@ -288,7 +288,7 @@ the test tools (and, later, background simulation) work.
   TransferCentre.jsx`, Recruitment → Transfers) lists live and recent talks.
 - Save data `d.negotiations = { deals, blocks }` is created on the first bid, so other games (and the
   determinism fingerprint) are unchanged.
-- Next step: medicals and deadline collapses (3).
+- Step 3 (2.17) adds medicals and the transfer window; see below.
 
 ## Personal terms (2.16, step 2 of 3)
 
@@ -312,6 +312,24 @@ the test tools (and, later, background simulation) work.
   link to it.
 - Players in talks are protected from the weekly free-agent cleanup (`refreshMarket`), like shortlisted players.
   `formatWage` shows one decimal under 10K (used only in talks, so other games' inbox text is unchanged).
+
+## Medicals and the transfer window (2.17, step 3 of 3)
+
+- Agreed personal terms set the deal to `medical`, with `medicalDay` the next day (immediately on deadline day).
+  `runMedical` checks: injured more than 28 days = failed (injury); otherwise a roll against `medicalRisk(p)`
+  (0.04 + 0.025 per year over 29 + 0.06 for poor stamina/strength, capped at 0.45) = failed (chronic); a smaller
+  knock or a roll under 2.2x the risk = passed with concerns; otherwise clear.
+- Failed → status `medicalFail` (inbox, offer window and Transfer Centre buttons), with `NEG.DECIDE_DAYS` to choose
+  via `MEDICAL_DECISION`: `sign` (go ahead; a chronic issue flares up on arrival for 14-35 days), `cut` (once; the
+  club takes `NEG.FEE_CUT` off if their patience is still 30 or more), or `pull`.
+- `finishDeal`: if the window is open (or he's a free agent) the signing completes, after checking budget for
+  fee + bonus + agent fee and squad room. Outside a window it becomes `agreed` (pre-agreed) and completes on the
+  first window day, surviving the season change.
+- Window rules: club talks record `windowEnd` (the window they started in, or the first one they reach). When
+  that window shuts, unfinished talks collapse. While a window is open, reply and response days are pulled in to
+  its last day (`byDeadline`), and a bid on deadline day is answered at once, so a whole deal can be done on
+  deadline day. Free agents ignore windows. `windowLine` shows the countdown in the offer window and Transfer
+  Centre.
 
 ## Saves
 
