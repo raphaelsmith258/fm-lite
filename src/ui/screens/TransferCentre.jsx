@@ -4,12 +4,13 @@ import { Check, Clock, Handshake, Search, X } from 'lucide-react';
 import { CONFIG } from '../../game/config.js';
 import { getUserClub } from '../../game/selectors.js';
 import { NEG, STATUS_LABEL, describeDeal, isOpenDeal } from '../../game/systems/negotiations.js';
-import { formatMoney, gameDate } from '../../game/utils.js';
+import { formatMoney, formatWage, gameDate } from '../../game/utils.js';
 import { Btn, Panel, PosBadge, RatingBadge } from '../primitives.jsx';
 
 const STATUS_TONE = {
   awaiting: 'bg-sky-400/10 text-sky-300 ring-sky-400/20',
   open: 'bg-amber-400/10 text-amber-300 ring-amber-400/25',
+  terms: 'bg-violet-400/10 text-violet-300 ring-violet-400/25',
   completed: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/20',
   collapsed: 'bg-rose-400/10 text-rose-300 ring-rose-400/20',
   withdrawn: 'bg-white/[0.05] text-slate-400 ring-white/10',
@@ -45,7 +46,7 @@ export function TransferCentreTab({ state, dispatch, ui }) {
   const season = state.calendar.season;
   const signed = past.filter((n) => n.status === 'completed' && n.season === season);
   const spent = signed.reduce((t, n) => t + (n.fee || 0), 0);
-  const yourMove = live.filter((n) => n.status === 'open').length;
+  const yourMove = live.filter((n) => n.status === 'open' || n.status === 'terms').length;
   const failed = past.filter((n) => n.status !== 'completed' && n.season === season);
   const club = getUserClub(state);
   const tile = (label, value, sub, tone = 'text-slate-100') => (
@@ -81,21 +82,23 @@ export function TransferCentreTab({ state, dispatch, ui }) {
                   const p = state.players[n.playerId];
                   const seller = state.clubs[n.sellerId];
                   const counter = n.status === 'open' ? n.counter : null;
+                  const terms = n.status === 'terms' ? n.terms : null;
                   return (
                     <tr key={n.id} className="border-b border-white/[0.04] hover:bg-white/[0.02]">
                       <td className="px-4 py-2.5"><PlayerCell state={state} p={p} ui={ui} /></td>
-                      <td className="px-2 py-2.5 text-slate-300">{seller ? seller.name : '?'}</td>
+                      <td className="px-2 py-2.5 text-slate-300">{seller ? seller.name : 'Free agent'}</td>
                       <td className="px-2 py-2.5">
                         <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${STATUS_TONE[n.status]}`}>{counter && counter.final ? 'Final offer' : STATUS_LABEL[n.status]}</span>
                         <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500"><Clock className="h-3 w-3" />{n.status === 'awaiting' ? `Reply ${gameDate(season, n.replyDay)}` : `Respond by ${gameDate(season, n.respondBy)}`}</div>
                       </td>
                       <td className="px-2 py-2.5 text-[13px] text-slate-300">{n.offer ? describeDeal(state, n.offer) : '-'}<div className="text-[11px] text-slate-500">Round {n.round}</div></td>
-                      <td className="px-2 py-2.5 text-[13px]">{counter ? <span className="text-amber-200">{describeDeal(state, counter)}</span> : n.status === 'open' ? <span className="text-rose-300">Rejected</span> : <span className="text-slate-500">-</span>}</td>
-                      <td className="px-2 py-2.5"><Patience value={n.patience} /></td>
+                      <td className="px-2 py-2.5 text-[13px]">{terms ? <span className="text-violet-200">Agent wants {formatWage(terms.demand.wage)}/wk · {terms.demand.years} yrs · {terms.demand.role}</span> : counter ? <span className="text-amber-200">{describeDeal(state, counter)}</span> : n.status === 'open' ? <span className="text-rose-300">Rejected</span> : <span className="text-slate-500">-</span>}</td>
+                      <td className="px-2 py-2.5"><Patience value={terms ? terms.patience : n.patience} /></td>
                       <td className="px-4 py-2.5">
                         <div className="flex justify-end gap-1.5">
-                          {counter && <Btn size="sm" variant="primary" disabled={counter.fee > club.budget} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: n.id } }); ui.notify(`Deal agreed: ${p ? p.name : 'player'} is joining.`, 'success'); }}><Check className="h-3.5 w-3.5" /> Accept</Btn>}
-                          <Btn size="sm" onClick={() => ui.openDeal(n.playerId)}>{n.status === 'awaiting' ? 'View' : 'Negotiate'}</Btn>
+                          {counter && <Btn size="sm" variant="primary" disabled={counter.fee > club.budget} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: n.id } }); ui.notify('Fee agreed. Now agree personal terms.', 'success'); ui.openTerms(n.playerId); }}><Check className="h-3.5 w-3.5" /> Accept</Btn>}
+                          {terms ? <Btn size="sm" variant="primary" onClick={() => ui.openTerms(n.playerId)}>Personal terms</Btn>
+                            : <Btn size="sm" onClick={() => ui.openDeal(n.playerId)}>{n.status === 'awaiting' ? 'View' : 'Negotiate'}</Btn>}
                           <Btn size="sm" variant="ghost" title="Walk away" onClick={() => dispatch({ type: 'WITHDRAW_TALKS', payload: { negId: n.id } })}><X className="h-3.5 w-3.5" /></Btn>
                         </div>
                       </td>
@@ -118,9 +121,9 @@ export function TransferCentreTab({ state, dispatch, ui }) {
               return (
                 <li key={n.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                   <span className="min-w-[200px] flex-1"><PlayerCell state={state} p={p} ui={ui} /></span>
-                  <span className="w-40 truncate text-[13px] text-slate-400">{seller ? seller.name : ''}</span>
+                  <span className="w-40 truncate text-[13px] text-slate-400">{seller ? seller.name : 'Free agent'}</span>
                   <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${STATUS_TONE[n.status]}`}>{STATUS_LABEL[n.status]}</span>
-                  <span className="min-w-[220px] flex-[2] text-[12.5px] text-slate-400">{n.status === 'completed' ? `Signed for ${n.offer ? describeDeal(state, n.offer) : formatMoney(n.fee || 0)}` : last ? last.text : ''}</span>
+                  <span className="min-w-[220px] flex-[2] text-[12.5px] text-slate-400">{n.status === 'completed' ? `Signed: ${n.sellerId && n.offer ? describeDeal(state, n.offer) : 'free transfer'}${n.agreedTerms ? ` · ${formatWage(n.agreedTerms.wage)}/wk for ${n.agreedTerms.years} yrs` : ''}` : last ? last.text : ''}</span>
                   <span className="text-[11px] tabular-nums text-slate-500">{n.round} round{n.round === 1 ? '' : 's'} · S{n.season}</span>
                 </li>
               );

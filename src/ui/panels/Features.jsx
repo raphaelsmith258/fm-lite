@@ -225,6 +225,7 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
   const bid = canBid(state, p);
   const blocked = talksBlocked(state, p.id);
   const awaiting = neg && neg.status === 'awaiting';
+  const inTerms = neg && neg.status === 'terms';
   const outlook = bidOutlook(ev, neg);
   const squadFull = club.playerIds.length >= CONFIG.MAX_SQUAD;
   const swapOptions = getSquad(state, club.id).filter((x) => x.id !== p.id).sort((a, b) => b.value - a.value);
@@ -253,7 +254,19 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
           <span>· Budget <span className={`font-semibold ${club.budget < fee ? 'text-rose-300' : 'text-slate-100'}`}>{formatMoney(club.budget)}</span></span>
         </div>
 
-        {neg && (
+        {(inTerms || !seller) && (
+          <div className="rounded-xl bg-emerald-400/[0.06] p-4 ring-1 ring-inset ring-emerald-400/20" data-testid="terms-stage">
+            <p className="text-[13.5px] text-emerald-100">{inTerms ? (seller ? `Fee agreed with ${seller.name}: ${describeDeal(state, neg.offer)}. Now agree personal terms with ${p.name}'s agent by ${gameDate(state.calendar.season, neg.respondBy)}.` : `Contract talks with ${p.name}'s agent are open until ${gameDate(state.calendar.season, neg.respondBy)}.`) : `${p.name} is a free agent, so there's no fee: you negotiate a contract directly with his agent (wage, length, role, signing bonus and agent fee).`}</p>
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              <Btn variant="ghost" onClick={onClose}>Close</Btn>
+              {inTerms ? <Btn variant="primary" onClick={() => ui.openTerms(p.id)}><FileSignature className="h-4 w-4" /> Personal terms</Btn>
+                : <Btn variant="primary" disabled={!bid.ok} onClick={() => { dispatch({ type: 'MAKE_DEAL', payload: { playerId: p.id, fee: 0 } }); ui.openTerms(p.id); }}><FileSignature className="h-4 w-4" /> Open contract talks</Btn>}
+            </div>
+            {!inTerms && !bid.ok && <p className="mt-2 text-xs text-rose-300">{bid.reason}</p>}
+          </div>
+        )}
+
+        {neg && seller && (
           <div className={box} data-testid="negotiation-status">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Talks with {seller ? seller.short : 'the club'} · round {neg.round}</span>
@@ -272,15 +285,15 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
               <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-amber-400/[0.07] px-3 py-2 ring-1 ring-inset ring-amber-400/20">
                 <span className="mr-auto text-[13px] text-amber-100">{counter.final ? 'Final offer' : 'Their terms'}: <span className="font-semibold">{describeDeal(state, counter)}</span><span className="ml-1 text-[11px] text-amber-200/60">(reply by {gameDate(state.calendar.season, neg.respondBy)})</span></span>
                 <Btn size="sm" onClick={matchCounter}>Match their terms</Btn>
-                <Btn size="sm" variant="primary" disabled={!canAccept} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: neg.id } }); onClose(); ui.notify(`Deal agreed: ${p.name} is joining.`, 'success'); }}><Check className="h-4 w-4" /> Accept {formatMoney(counter.fee)}</Btn>
+                <Btn size="sm" variant="primary" disabled={!canAccept} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: neg.id } }); ui.notify(`Fee agreed. Now agree personal terms with ${p.name}'s agent.`, 'success'); ui.openTerms(p.id); }}><Check className="h-4 w-4" /> Accept {formatMoney(counter.fee)}</Btn>
               </div>
             )}
           </div>
         )}
 
-        {!bid.ok && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200 ring-1 ring-inset ring-rose-400/20">{bid.reason}</p>}
+        {!inTerms && seller && !bid.ok && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200 ring-1 ring-inset ring-rose-400/20">{bid.reason}</p>}
 
-        {!awaiting && !blocked && (
+        {!awaiting && !blocked && !inTerms && seller && (
           <>
             <label className="block">
               <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{neg ? 'New upfront fee' : 'Upfront fee'}</span>
@@ -344,16 +357,16 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
           </>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2">
+        {seller && !inTerms && <div className="flex flex-wrap justify-end gap-2">
           {squadFull && !swapId && !awaiting && <span className="mr-auto self-center text-xs text-amber-300">Squad full ({CONFIG.MAX_SQUAD}): include a swap or sell first.</span>}
           {neg && <Btn variant="ghost" onClick={() => { dispatch({ type: 'WITHDRAW_TALKS', payload: { negId: neg.id } }); onClose(); ui.notify(`You walked away from talks for ${p.name}.`); }}>Walk away</Btn>}
           <Btn variant="ghost" onClick={onClose}>{awaiting || blocked ? 'Close' : 'Cancel'}</Btn>
           {!awaiting && !blocked && (
             <Btn variant="primary" disabled={!canSubmit} onClick={send}>
-              <Handshake className="h-4 w-4" /> {neg ? 'Send improved offer' : seller ? 'Send offer' : 'Submit offer'}
+              <Handshake className="h-4 w-4" /> {neg ? 'Send improved offer' : 'Send offer'}
             </Btn>
           )}
-        </div>
+        </div>}
         {seller && !neg && <p className="text-right text-[11px] text-slate-500">Up to {NEG.MAX_ACTIVE} negotiations at once. Track them in Recruitment → Transfer Centre.</p>}
       </div>
     </Modal>
@@ -852,7 +865,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
           {own ? (
             <Btn size="sm" variant={p.contract.status !== 'content' ? 'warn' : 'primary'} onClick={() => { onClose(); ui.openNegotiation(p.id); }}><FileSignature className="h-4 w-4" /> Offer contract</Btn>
           ) : canBid ? (
-            <Btn size="sm" variant="primary" onClick={() => { onClose(); ui.openDeal(p.id); }}><Handshake className="h-4 w-4" /> {p.clubId ? (negotiationFor(state, p.id) ? 'Continue talks' : 'Make transfer offer') : 'Offer contract'}</Btn>
+            <Btn size="sm" variant="primary" onClick={() => { onClose(); ui.openDeal(p.id); }}><Handshake className="h-4 w-4" /> {negotiationFor(state, p.id) ? 'Continue talks' : p.clubId ? 'Make transfer offer' : 'Offer contract'}</Btn>
           ) : null}
           {own ? (
             <div className="flex items-center gap-1.5">

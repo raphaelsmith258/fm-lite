@@ -68,6 +68,13 @@ export function formatMoney(v) {
   return `${s}${CONFIG.CURRENCY}${Math.round(a)}`;
 }
 
+/** 2.16: weekly wages keep one decimal under 10K (€2.3K), where formatMoney would round to €2K. */
+export function formatWage(v) {
+  const a = Math.abs(v);
+  if (a >= 1e3 && a < 1e4) return `${v < 0 ? '-' : ''}${CONFIG.CURRENCY}${(a / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+  return formatMoney(v);
+}
+
 export function gameDate(season, day) {
   const d = new Date(Date.UTC(CONFIG.START_YEAR + season - 1, 7, 1));
   d.setUTCDate(d.getUTCDate() + day - 1);

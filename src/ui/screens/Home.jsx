@@ -378,11 +378,20 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
         {a && a.kind === 'negotiation' && (() => {
           const neg = state.negotiations && state.negotiations.deals.find((n) => n.id === a.negId);
           const live = neg && neg.status === 'open' && a.status === 'pending';
+          if (neg && neg.status === 'terms' && a.status === 'pending') {
+            return (
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3" data-testid="negotiation-actions">
+                <Btn variant="primary" onClick={() => ui.openTerms(neg.playerId)}><FileSignature className="h-4 w-4" /> Agree personal terms</Btn>
+                <Btn variant="ghost" onClick={() => dispatch({ type: 'WITHDRAW_TALKS', payload: { negId: neg.id } })}><X className="h-4 w-4" /> Walk away</Btn>
+                <span className="text-xs text-slate-500">Agree by {gameDate(state.calendar.season, neg.respondBy)} · agent's patience {neg.terms.patience}%</span>
+              </div>
+            );
+          }
           return (
             <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3" data-testid="negotiation-actions">
               {live ? (
                 <>
-                  {neg.counter && <Btn variant="primary" disabled={neg.counter.fee > getUserClub(state).budget} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: neg.id } }); ui.notify('Deal agreed.', 'success'); }}><Check className="h-4 w-4" /> Accept {formatMoney(neg.counter.fee)}{neg.counter.sellOnPct ? ` + ${neg.counter.sellOnPct}% sell-on` : ''}</Btn>}
+                  {neg.counter && <Btn variant="primary" disabled={neg.counter.fee > getUserClub(state).budget} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: neg.id } }); ui.notify('Fee agreed. Now agree personal terms.', 'success'); ui.openTerms(neg.playerId); }}><Check className="h-4 w-4" /> Accept {formatMoney(neg.counter.fee)}{neg.counter.sellOnPct ? ` + ${neg.counter.sellOnPct}% sell-on` : ''}</Btn>}
                   <Btn onClick={() => ui.openDeal(neg.playerId)}><Handshake className="h-4 w-4" /> {neg.counter ? 'Improve offer' : 'Make a new offer'}</Btn>
                   <Btn variant="ghost" onClick={() => dispatch({ type: 'WITHDRAW_TALKS', payload: { negId: neg.id } })}><X className="h-4 w-4" /> Walk away</Btn>
                   <span className="text-xs text-slate-500">Reply by {gameDate(state.calendar.season, neg.respondBy)} · their patience {neg.patience}%</span>

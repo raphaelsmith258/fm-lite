@@ -4,7 +4,7 @@ import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
 import { playerWouldJoin } from './systems/scouting.js';
-import { acceptCounter, canBid, completeUserSigning, evaluateDeal, sendBid, withdrawTalks } from './systems/negotiations.js';
+import { acceptCounter, canBid, completeUserSigning, evaluateDeal, proposeTerms, sendBid, startFreeAgentTalks, withdrawTalks } from './systems/negotiations.js';
 import { addToClub, removeFromClub, roleRating, ratingStars, staffCompensation, staffDemand, staffEffectFor, staffEffectText, staffInRole, staffPayoff, staffWouldJoin, starText, syncScouts } from './systems/staff.js';
 import { CORNER_ROUTINES, DEFAULT_INSTR, DPOS, INSTRUCTIONS, PERS, PI_DEFS, ROLES, ROLE_META, SP_FORWARD, SP_MARKING, SP_TAKER_KEY, expectedPoints, initFamMap, matchShots, recomputeFam, slotDpos, slotRole, spOf } from './engine/tactics.js';
 import { boardExpectation, calcMarketValue, calcWage, clubBaseRating, createNewGame, createSeasonFixtures, defaultContract, emptyStats, ensureSecondDivision, generatePlayer, newPlayerFields, squadStrength, youthWage } from './factories.js';
@@ -594,16 +594,13 @@ export const ACTIONS = {
         if (neg) d.scouting.lastOffer = { id: uid('offer'), playerId, name: p.name, clubName: d.clubs[p.clubId].name, pending: true, replyDay: neg.replyDay, bid: fee };
       });
     }
-    if (club.playerIds.length >= CONFIG.MAX_SQUAD) return s;
-    const deal = { fee, addOn: addOn && addOn.amount > 0 ? addOn : null, sellOnPct: 0, swapId: null };
-    const ev = evaluateDeal(s, p, deal);
-    return produce(s, (d) => {
-      const accepted = Math.random() < ev.chance;
-      if (accepted) completeUserSigning(d, playerId, deal);
-      else pushInbox(d, { category: 'transfer', title: `Offer rejected: ${p.name}`, body: `His agent turned down our offer (${formatMoney(fee)}) for ${p.name}: they want around ${formatMoney(ev.ask)}.` });
-      d.scouting.lastOffer = { id: uid('offer'), playerId, name: p.name, clubName: 'His agent', accepted, bid: fee };
-    });
+    // 2.16: free agents go straight to personal terms with their agent.
+    if (!canBid(s, p).ok) return s;
+    return produce(s, (d) => { startFreeAgentTalks(d, playerId); });
   },
+
+  /** 2.16: propose personal terms ({ wage, years, role, bonus, agentFee }); the agent replies at once. */
+  PROPOSE_TERMS: (s, { negId, ...terms }) => produce(s, (d) => { proposeTerms(d, negId, terms); }),
 
   /** 2.15: accept the selling club's counter-offer (the deal completes now). */
   ACCEPT_COUNTER: (s, { negId }) => produce(s, (d) => { acceptCounter(d, negId); }),

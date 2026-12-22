@@ -288,7 +288,30 @@ the test tools (and, later, background simulation) work.
   TransferCentre.jsx`, Recruitment → Transfers) lists live and recent talks.
 - Save data `d.negotiations = { deals, blocks }` is created on the first bid, so other games (and the
   determinism fingerprint) are unchanged.
-- Next steps: personal terms with the player's agent (2), then medicals and deadline collapses (3).
+- Next step: medicals and deadline collapses (3).
+
+## Personal terms (2.16, step 2 of 3)
+
+- When a club agrees (meets their demand, or `ACCEPT_COUNTER`), the deal moves to status `terms`
+  (`startTerms`) instead of completing. You have `NEG.TERMS_DAYS` (5) to agree terms with the agent, or the deal
+  is off. Free agents skip the club stage: `MAKE_DEAL` for a free agent calls `startFreeAgentTalks`.
+- `expectedRole` comes from where he'd rank in our squad. The agent's opening demands (`openingDemands`) are: wage
+  `termsWage` (the own-player `contractDemand` for that length and role, times a raise to move of 1.08, adjusted by
+  the reputation gap and a hidden greed of 0.95-1.10), his preferred length, the expected role, a signing bonus
+  (8 weeks' wages; 26 for a free agent) and an agent fee (5% of the fee, at least 4 weeks' wages; 12 for a free
+  agent).
+- `PROPOSE_TERMS` → `proposeTerms`: the agent answers at once, worked out from the numbers (no dice).
+  `evaluateTerms`: a role 2+ steps below expected is refused; an agent fee under 60% of his is refused; otherwise
+  the annual value (wage x 52 + (bonus + agent fee) / years) is compared with his need on the offered length and
+  role. 100%+ accept; 85%+ a revised demand that moves 30% toward the offer; below that, rejected. Each round costs
+  the agent patience (8-25). At 0 he walks away and the deal collapses. Below 35% the demand is final.
+- On agreement `completeUserSigning(d, id, deal, terms)` sets wage, length and role, and charges bonus + agent fee
+  on top of the fee.
+- UI: `ui/panels/PersonalTerms.jsx` (`ui.openTerms(playerId)`) shows the demands, your proposal, a fuzzy read
+  (`termsOutlook`), the agent's last reply and the cost to the club. The inbox, offer window and Transfer Centre
+  link to it.
+- Players in talks are protected from the weekly free-agent cleanup (`refreshMarket`), like shortlisted players.
+  `formatWage` shows one decimal under 10K (used only in talks, so other games' inbox text is unchanged).
 
 ## Saves
 

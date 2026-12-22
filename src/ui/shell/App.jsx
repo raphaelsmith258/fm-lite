@@ -3,6 +3,7 @@ import { Activity, ArrowLeftRight, Handshake, ArrowUpRight, BookmarkPlus, Buildi
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { runAutosaves } from '../../game/autosaves.js';
 import { TransferCentreTab } from '../screens/TransferCentre.jsx';
+import { PersonalTermsModal } from '../panels/PersonalTerms.jsx';
 import { BACKGROUND_ACTIONS, runInBackground } from './simClient.js';
 import { LeagueDetailModal } from '../panels/LeagueDetail.jsx';
 import { StaffProfileModal, StaffStars } from '../panels/Staff.jsx';
@@ -1472,6 +1473,7 @@ export default function FootballManagerGame() {
   const [negotiatingId, setNegotiatingId] = useState(null);
   const [profileId, setProfileId] = useState(null);
   const [dealId, setDealId] = useState(null);
+  const [termsId, setTermsId] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [staffId, setStaffId] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -1538,7 +1540,7 @@ export default function FootballManagerGame() {
   const ui = useMemo(() => ({
     openDeadline: () => setDeadlineOpen(true),
     openAutosaves: () => setAutosavesOpen(true),
-    notify, goTo: setTab, openPreMatch: () => setPreMatchOpen(true), openNegotiation: (id) => setNegotiatingId(id), openPlayer: (id) => setProfileId(id), openDeal: (id) => setDealId(id), openEditor: () => setEditorOpen(true), openLeagueDetail: () => setDetailOpen(true), openStaff: (id) => setStaffId(id), squadView, setSquadView, transferView, setTransferView, cloud,
+    notify, goTo: setTab, openPreMatch: () => setPreMatchOpen(true), openNegotiation: (id) => setNegotiatingId(id), openPlayer: (id) => setProfileId(id), openDeal: (id) => setDealId(id), openTerms: (playerId) => { setDealId(null); setTermsId(playerId); }, openEditor: () => setEditorOpen(true), openLeagueDetail: () => setDetailOpen(true), openStaff: (id) => setStaffId(id), squadView, setSquadView, transferView, setTransferView, cloud,
     academyView, setAcademyView, openClub: (id) => setClubViewId(id), jump, prefs, setPrefs, navigate, openMessage, focusMessageId, openCupDraw: () => setCupDrawOpen(true),
   }), [notify, setTab, openMessage, focusMessageId, squadView, transferView, academyView, setSquadView, setTransferView, setAcademyView, cloud, jump, prefs, setPrefs, navigate]);
 
@@ -1583,6 +1585,7 @@ export default function FootballManagerGame() {
       {editorOpen && !liveMatch && <EditorModal state={state} dispatch={dispatch} ui={ui} onClose={() => setEditorOpen(false)} />}
       {cupDrawOpen && !liveMatch && <CupDrawModal state={state} ui={ui} onClose={() => setCupDrawOpen(false)} />}
       {clubViewId && !liveMatch && <ClubQuickView key={clubViewId} state={state} clubId={clubViewId} ui={ui} onClose={() => setClubViewId(null)} />}
+      {termsId && !liveMatch && <PersonalTermsModal key={termsId} state={state} playerId={termsId} dispatch={dispatch} ui={ui} onClose={() => setTermsId(null)} />}
       {dealId && !liveMatch && <DealModal key={dealId} state={state} playerId={dealId} dispatch={dispatch} ui={ui} onClose={() => setDealId(null)} />}
       {state.awards && state.awards.ceremony && !liveMatch && !state.press.pending && <AwardsCeremonyModal state={state} dispatch={dispatch} ui={ui} />}
       {cloud.conflict && !liveMatch && <CloudConflictModal state={state} cloud={cloud} dispatch={dispatch} notify={notify} />}

@@ -14,13 +14,14 @@
 // Save data: `d.negotiations` = { deals: [...], blocks: { playerId: { season, day } } }, created on your first bid,
 // so games that never negotiate are unchanged (the determinism fingerprint depends on that).
 // Free agents and the old quick paths keep their instant behaviour.
-import { CONFIG } from '../config.js';
+import { CONFIG, SQUAD_ROLES } from '../config.js';
 import { defaultContract, squadStrength } from '../factories.js';
 import { askingPriceFor, getUserClub } from '../selectors.js';
-import { clamp, formatMoney, gameDate, round1k, uid } from '../utils.js';
+import { clamp, formatMoney, formatWage, gameDate, round1k, uid } from '../utils.js';
 import { logNews } from './aiSquads.js';
 import { changeGrudge } from './fun.js';
-import { playerWouldJoin, positionCounts, pushInbox, transferPlayer } from './scouting.js';
+import { contractDemand, playerWouldJoin, positionCounts, preferredYears, pushInbox, round50, transferPlayer } from './scouting.js';
+import { getSquad } from '../selectors.js';
 
 export const NEG = {
   MAX_ACTIVE: 5, // live talks at once
@@ -28,8 +29,9 @@ export const NEG = {
   RESPOND_DAYS: 5, // how long a counter-offer stays open
   FLOOR: 0.88, // the lowest share of their valuation they'll ever accept
   CONCEDE: 0.3, // each round their demand moves this far toward your bid
+  TERMS_DAYS: 5, // days to agree personal terms once the fee is agreed
 };
-const OPEN = ['awaiting', 'open'];
+const OPEN = ['awaiting', 'open', 'terms'];
 const round5k = (x) => Math.max(0, Math.round(x / 5000) * 5000);
 
 /* ---------- how the seller values a package (moved here from reducer.js in 2.15) ---------- */
@@ -95,9 +97,16 @@ export function talksBlocked(s, playerId) {
 export function canBid(s, p) {
   const club = getUserClub(s);
   if (!p || p.clubId === s.userClubId) return { ok: false, reason: 'He is already your player.' };
-  if (!p.clubId) return { ok: true }; // free agent: instant, as before
+  if (!p.clubId) {
+    const fa = negotiationFor(s, p.id);
+    if (fa) return { ok: false, reason: `Contract talks with ${p.name}'s agent are open.` };
+    if (activeNegotiations(s).length >= NEG.MAX_ACTIVE) return { ok: false, reason: `You already have ${NEG.MAX_ACTIVE} live negotiations. Finish or withdraw one first.` };
+    if (club.playerIds.length >= CONFIG.MAX_SQUAD) return { ok: false, reason: `Squad is full (${CONFIG.MAX_SQUAD}).` };
+    return { ok: true, freeAgent: true };
+  }
   if (p.loan) return { ok: false, reason: 'He is out on loan.' };
   const neg = negotiationFor(s, p.id);
+  if (neg && neg.status === 'terms') return { ok: false, reason: `Fee agreed. Personal terms with ${p.name}'s agent are next (by ${gameDate(s.calendar.season, neg.respondBy)}).` };
   if (neg && neg.status === 'awaiting') return { ok: false, reason: `Waiting for ${s.clubs[neg.sellerId].name} to reply (due ${gameDate(s.calendar.season, neg.replyDay)}).` };
   const b = talksBlocked(s, p.id);
   if (b) return { ok: false, reason: `${s.clubs[p.clubId].name} walked away. They'll talk again from ${gameDate(b.season, b.day)}.` };
@@ -121,7 +130,7 @@ const cleanDeal = (p, { fee, addOn, sellOnPct, swapId }) => ({
 });
 
 /* ---------- completing a signing (shared by agreed talks and free agents) ---------- */
-export function completeUserSigning(d, playerId, deal) {
+export function completeUserSigning(d, playerId, deal, terms = null) {
   const target = d.players[playerId];
   const sellerId = target.clubId;
   const sellerName = sellerId ? d.clubs[sellerId].name : 'His agent';
@@ -129,6 +138,15 @@ export function completeUserSigning(d, playerId, deal) {
   const desc = describeDeal(d, deal);
   transferPlayer(d, playerId, d.userClubId, deal.fee);
   target.contractYears = 3;
+  if (terms) {
+    // 2.16: the personal terms agreed with his agent.
+    target.wage = round50(terms.wage);
+    target.contractYears = terms.years;
+    target.squadRole = terms.role;
+    target.contract = { ...defaultContract(), lastOfferSeason: d.calendar.season, lastOfferDay: d.calendar.day };
+    const club = getUserClub(d);
+    club.budget -= (terms.bonus || 0) + (terms.agentFee || 0);
+  }
   d.scouting.knownPlayers[playerId] = true;
   if (deal.addOn && sellerId) target.addOns = [{ clubId: sellerId, apps: deal.addOn.apps, amount: deal.addOn.amount }];
   if (deal.sellOnPct && sellerId) target.sellOn = { clubId: sellerId, pct: deal.sellOnPct };
@@ -138,7 +156,8 @@ export function completeUserSigning(d, playerId, deal) {
     d.players[swap.id].squadRole = 'Auto';
   }
   logNews(d, { type: 'signing', clubId: d.userClubId, text: `${getUserClub(d).name} sign ${target.name} from ${sellerName} (${desc}).`, ovr: target.ovr, fee: deal.fee });
-  pushInbox(d, { category: 'transfer', title: `Signed: ${target.name}`, body: `${sellerName} accepted our offer: ${desc}. ${target.name} (${target.dpos || target.position}, ${target.ovr} OVR) joins on a 3-year deal worth ${formatMoney(target.wage)}/week.${swap ? `\n\n${swap.name} moves the other way.` : ''}`, ref: { playerId } });
+  const termsText = terms ? `${target.name} (${target.dpos || target.position}, ${target.ovr} OVR) signs a ${terms.years}-year deal worth ${formatWage(target.wage)}/week as a ${terms.role}.${terms.bonus ? ` Signing bonus ${formatMoney(terms.bonus)}.` : ''}${terms.agentFee ? ` Agent fee ${formatMoney(terms.agentFee)}.` : ''}` : `${target.name} (${target.dpos || target.position}, ${target.ovr} OVR) joins on a 3-year deal worth ${formatMoney(target.wage)}/week.`;
+  pushInbox(d, { category: 'transfer', title: `Signed: ${target.name}`, body: `${sellerId ? `${sellerName} accepted our offer: ${desc}. ` : 'Free transfer. '}${termsText}${swap ? `\n\n${swap.name} moves the other way.` : ''}`, ref: { playerId } });
   return desc;
 }
 
@@ -216,10 +235,7 @@ function clubReply(d, neg) {
     if (getUserClub(d).budget < neg.offer.fee) { closeDeal(d, neg, 'collapsed', 'We no longer have the budget for the agreed fee.'); msg(`Deal collapsed: ${p.name}`, `${sellerName} accepted our offer, but we no longer have ${formatMoney(neg.offer.fee)} to pay it.`); return; }
     if (getUserClub(d).playerIds.length >= CONFIG.MAX_SQUAD && !neg.offer.swapId) { closeDeal(d, neg, 'collapsed', 'Our squad is full.'); msg(`Deal collapsed: ${p.name}`, `${sellerName} accepted our offer, but our squad is full (${CONFIG.MAX_SQUAD}). Sell or release a player first.`); return; }
     neg.history.push({ day: d.calendar.day, who: 'them', text: `${sellerName} accept: ${describeDeal(d, neg.offer)}.` });
-    const desc = completeUserSigning(d, p.id, neg.offer);
-    closeDeal(d, neg, 'completed', null);
-    neg.fee = neg.offer.fee;
-    void desc;
+    startTerms(d, neg);
     return;
   }
 
@@ -278,9 +294,8 @@ export function acceptCounter(d, negId) {
   if (deal.swapId && (!d.players[deal.swapId] || d.players[deal.swapId].clubId !== d.userClubId)) return false;
   neg.offer = deal;
   neg.history.push({ day: d.calendar.day, who: 'us', text: `We accept their terms: ${describeDeal(d, deal)}.` });
-  completeUserSigning(d, p.id, deal);
-  neg.fee = deal.fee;
-  closeDeal(d, neg, 'completed', null);
+  syncMessages(d, neg, 'accepted');
+  startTerms(d, neg);
   return true;
 }
 
@@ -297,8 +312,14 @@ export function processNegotiations(d) {
   const day = d.calendar.day;
   d.negotiations.deals.forEach((neg) => {
     if (neg.season !== d.calendar.season && isOpenDeal(neg)) { closeDeal(d, neg, 'collapsed', 'Talks lapsed at the end of the season.'); return; }
+    if (!d.players[neg.playerId] && isOpenDeal(neg)) { closeDeal(d, neg, 'collapsed', 'The player is no longer available.'); return; }
     if (neg.status === 'awaiting' && day >= neg.replyDay) clubReply(d, neg);
-    else if (neg.status === 'open' && day > neg.respondBy) {
+    else if (neg.status === 'terms' && (day > neg.respondBy || (d.players[neg.playerId] && d.players[neg.playerId].clubId !== (neg.sellerId || null)))) {
+      const p = d.players[neg.playerId];
+      const moved = p && p.clubId !== (neg.sellerId || null);
+      closeDeal(d, neg, 'collapsed', moved ? `${p.name} has signed elsewhere.` : 'No agreement on personal terms in time.');
+      pushInbox(d, { category: 'transfer', title: `Deal off: ${p ? p.name : 'player'}`, body: moved ? `${p.name} has signed elsewhere before we agreed personal terms.` : `We didn't agree personal terms with ${p ? p.name : 'the player'}'s agent within ${NEG.TERMS_DAYS} days, so the deal is off.`, ref: p ? { playerId: p.id } : null });
+    } else if (neg.status === 'open' && day > neg.respondBy) {
       const p = d.players[neg.playerId];
       closeDeal(d, neg, 'collapsed', 'We took too long to respond.');
       pushInbox(d, { category: 'transfer', title: `Talks lapsed: ${p ? p.name : 'player'}`, body: `${d.clubs[neg.sellerId] ? d.clubs[neg.sellerId].name : 'The club'} have lost interest after waiting ${NEG.RESPOND_DAYS} days for our response.`, ref: p ? { playerId: p.id } : null });
@@ -308,5 +329,172 @@ export function processNegotiations(d) {
   Object.keys(d.negotiations.blocks).forEach((id) => { const b = d.negotiations.blocks[id]; if (progress(b.season, b.day) <= progress(d.calendar.season, day)) delete d.negotiations.blocks[id]; });
 }
 
-export const STATUS_LABEL = { awaiting: 'Awaiting reply', open: 'Your move', completed: 'Signed', collapsed: 'Collapsed', withdrawn: 'Withdrawn' };
+/* ---------- personal terms (2.16, step 2) ---------- */
+// Once the fee is agreed (or straight away for a free agent) the player's agent names his demands: weekly wage,
+// contract length, squad role, signing bonus and his own fee. You propose terms and he answers on the spot.
+// Promising a bigger role makes the player cheaper; a role two steps below what he expects is refused outright.
+// Short-changing the agent's own fee annoys him whatever the wage. Each round costs the agent patience; when it
+// runs out he walks away and the whole deal collapses. Replies are worked out from the numbers (no dice), using
+// a hidden greed factor fixed when talks open.
+const ROLE_ORDER = ['Key Player', 'First Team', 'Rotation', 'Backup', 'Youth'];
+const roleRank = (r) => (r === 'Youth' ? 3 : ROLE_ORDER.indexOf(r)); // a youth deal counts like a backup role
+export { SQUAD_ROLES };
+
+/** The role the player expects at our club, from where he'd rank in our squad. */
+export function expectedRole(s, p) {
+  const ours = getSquad(s, s.userClubId).filter((x) => x.id !== p.id);
+  const better = ours.filter((x) => x.ovr > p.ovr).length;
+  if (better < 3) return 'Key Player';
+  if (better < 11) return 'First Team';
+  if (p.age <= 20) return 'Youth';
+  return better < 17 ? 'Rotation' : 'Backup';
+}
+
+function termsBase(s, p, neg) {
+  const from = p.clubId ? s.clubs[p.clubId] : null;
+  const to = getUserClub(s);
+  // Moving to a bigger club he'll take a little less; dropping down he wants paying for it.
+  const repGap = from ? (from.reputation - to.reputation) / 10 : 0;
+  const moveF = 1.08 + clamp(repGap * 0.05, -0.08, 0.15) + (from ? 0 : 0.04);
+  return { moveF, greed: neg.terms ? neg.terms.greed : 1 };
+}
+
+/** The wage he wants for a given length and role (fair wage, raise to move, role, personality, greed). */
+export function termsWage(s, p, neg, years, role) {
+  const { moveF, greed } = termsBase(s, p, neg);
+  const expect = neg.terms ? neg.terms.expectedRole : expectedRole(s, p);
+  const gap = roleRank(role) - roleRank(expect); // >0: a smaller role than he expects
+  const gapF = gap <= -1 ? 0.95 : gap === 1 ? 1.1 : 1;
+  const base = contractDemand(p, years, role); // fair wage, length, role and personality (as for our own players)
+  return round50(base * moveF * greed * gapF);
+}
+
+function openingDemands(s, p, neg) {
+  const years = preferredYears(p);
+  const role = neg.terms.expectedRole;
+  const wage = termsWage(s, p, neg, years, role);
+  const free = !neg.sellerId;
+  const fee = neg.offer ? neg.offer.fee : 0;
+  return {
+    wage, years, role,
+    bonus: round1k(wage * (free ? 26 : 8) * neg.terms.greed),
+    agentFee: round1k(Math.max(wage * (free ? 12 : 4), fee * 0.05)),
+  };
+}
+
+export function startTerms(d, neg) {
+  const p = d.players[neg.playerId];
+  neg.status = 'terms';
+  neg.respondBy = d.calendar.day + NEG.TERMS_DAYS;
+  neg.terms = { greed: 0.95 + Math.random() * 0.15, expectedRole: expectedRole(d, p), patience: 100, round: 0, last: null };
+  neg.terms.demand = openingDemands(d, p, neg);
+  const t = neg.terms.demand;
+  neg.history.push({ day: d.calendar.day, who: 'agent', text: `Agent's demands: ${formatWage(t.wage)}/wk, ${t.years} yrs, ${t.role}, ${formatMoney(t.bonus)} bonus, ${formatMoney(t.agentFee)} agent fee.` });
+  const seller = neg.sellerId ? d.clubs[neg.sellerId] : null;
+  pushInbox(d, {
+    category: 'transfer',
+    title: seller ? `Fee agreed: ${p.name}` : `Contract talks: ${p.name}`,
+    body: `${seller ? `${seller.name} have accepted ${describeDeal(d, neg.offer)} for ${p.name}. ` : ''}Now agree personal terms with his agent by ${gameDate(d.calendar.season, neg.respondBy)}.\n\nOpening demands: ${formatWage(t.wage)}/week over ${t.years} years as a ${t.role}, a ${formatMoney(t.bonus)} signing bonus and a ${formatMoney(t.agentFee)} agent fee.`,
+    ref: { playerId: p.id },
+    action: { kind: 'negotiation', negId: neg.id, playerId: p.id, status: 'pending', stage: 'terms', expiresDay: neg.respondBy },
+  });
+}
+
+/** Opens contract talks with a free agent (no club involved). */
+export function startFreeAgentTalks(d, playerId) {
+  const p = d.players[playerId];
+  const check = canBid(d, p);
+  if (!p || p.clubId || !check.ok) return null;
+  const neg = { id: uid('neg'), playerId, sellerId: null, status: 'terms', round: 0, patience: 100, mood: 1, demand: null, counter: null, offer: { fee: 0, addOn: null, sellOnPct: 0, swapId: null }, season: d.calendar.season, startDay: d.calendar.day, history: [] };
+  slice(d).deals.unshift(neg);
+  if (d.negotiations.deals.length > 40) d.negotiations.deals.length = 40;
+  startTerms(d, neg);
+  return neg;
+}
+
+/** How the agent sees an offer: { verdict: 'accept'|'counter'|'reject'|'role'|'agent', ratio, required }. Pure. */
+export function evaluateTerms(s, neg, offer) {
+  const p = s.players[neg.playerId];
+  const t = neg.terms;
+  const dem = t.demand;
+  const years = clamp(Math.round(offer.years || dem.years), 1, 5);
+  const gap = roleRank(offer.role) - roleRank(t.expectedRole);
+  if (gap >= 2) return { verdict: 'role', ratio: 0, required: dem.wage };
+  // The wage he'd need on these years and this role, relative to his current demand.
+  const required = Math.max(round50(dem.wage * termsWage(s, p, neg, years, offer.role) / Math.max(1, termsWage(s, p, neg, dem.years, dem.role))), 0);
+  if ((offer.agentFee || 0) < dem.agentFee * 0.6) return { verdict: 'agent', ratio: 0, required };
+  // Annual value of the package against what he wants: wage + bonus and agent fee spread over the contract.
+  const want = required * 52 + (dem.bonus + dem.agentFee) / Math.max(1, dem.years);
+  const got = (offer.wage || 0) * 52 + ((offer.bonus || 0) + (offer.agentFee || 0)) / Math.max(1, years);
+  const ratio = got / Math.max(1, want);
+  const verdict = ratio >= 0.999 ? 'accept' : ratio >= 0.85 ? 'counter' : 'reject';
+  return { verdict, ratio, required };
+}
+
+export function termsOutlook(ev) {
+  if (ev.verdict === 'role') return { label: 'He won\'t accept such a small role', tone: 'text-rose-300' };
+  if (ev.verdict === 'agent') return { label: 'The agent wants a proper fee', tone: 'text-rose-300' };
+  if (ev.verdict === 'accept') return { label: 'He should sign', tone: 'text-emerald-300' };
+  if (ev.ratio >= 0.95) return { label: 'Very close', tone: 'text-lime-300' };
+  if (ev.verdict === 'counter') return { label: 'Expect a revised demand', tone: 'text-amber-300' };
+  return { label: 'Likely rejected', tone: 'text-orange-300' };
+}
+
+/** Propose terms. The agent answers now; on agreement the transfer completes. Returns the reply text. */
+export function proposeTerms(d, negId, raw) {
+  const neg = slice(d).deals.find((n) => n.id === negId);
+  if (!neg || neg.status !== 'terms') return null;
+  const p = d.players[neg.playerId];
+  if (!p || p.clubId !== (neg.sellerId || null)) return null;
+  const club = getUserClub(d);
+  const offer = {
+    wage: round50(Math.max(0, raw.wage || 0)),
+    years: clamp(Math.round(raw.years || 3), 1, 5),
+    role: SQUAD_ROLES.includes(raw.role) ? raw.role : neg.terms.expectedRole,
+    bonus: round1k(Math.max(0, raw.bonus || 0)),
+    agentFee: round1k(Math.max(0, raw.agentFee || 0)),
+  };
+  const upfront = (neg.offer ? neg.offer.fee : 0) + offer.bonus + offer.agentFee;
+  if (upfront > club.budget) return null;
+  const t = neg.terms;
+  t.round += 1;
+  const ev = evaluateTerms(d, neg, offer);
+  const desc = `${formatWage(offer.wage)}/wk, ${offer.years} yrs, ${offer.role}, ${formatMoney(offer.bonus)} bonus, ${formatMoney(offer.agentFee)} agent fee`;
+  neg.history.push({ day: d.calendar.day, who: 'us', text: `Terms offered: ${desc}.` });
+  const say = (text, outcome) => { t.last = { id: uid('terms'), text, outcome }; neg.history.push({ day: d.calendar.day, who: 'agent', text }); return text; };
+
+  if (ev.verdict === 'accept') {
+    if (club.playerIds.length >= CONFIG.MAX_SQUAD && !(neg.offer && neg.offer.swapId)) return say('He would sign, but our squad is full. Make room first.', 'blocked');
+    say(`Agreed: ${desc}.`, 'accepted');
+    completeUserSigning(d, p.id, neg.offer, offer);
+    neg.fee = neg.offer.fee;
+    neg.agreedTerms = offer;
+    closeDeal(d, neg, 'completed', null);
+    return t.last.text;
+  }
+  const cost = ev.verdict === 'counter' ? (ev.ratio >= 0.95 ? 8 : 12) : ev.verdict === 'reject' ? 25 : 18;
+  t.patience = clamp(t.patience - cost - (t.round - 1) * 2, 0, 100);
+  if (t.patience <= 0) {
+    closeDeal(d, neg, 'collapsed', `${p.name}'s agent has walked away. The deal is off.`);
+    pushInbox(d, { category: 'transfer', title: `Deal off: ${p.name}`, body: `${p.name}'s agent has run out of patience with our offers and ended talks. The deal is off.`, ref: { playerId: p.id } });
+    t.last = { id: uid('terms'), text: `${p.name}'s agent has walked away. The deal is off.`, outcome: 'collapsed' };
+    return t.last.text;
+  }
+  if (ev.verdict === 'role') return say(`${p.name} expects to be a ${t.expectedRole}. He won't come here as a ${offer.role}.`, 'rejected');
+  if (ev.verdict === 'agent') return say(`The agent says his fee of around ${formatMoney(t.demand.agentFee)} isn't up for discussion.`, 'rejected');
+  // Revised demand: a step toward our offer on wage and bonus (only on a serious offer).
+  if (ev.verdict === 'counter') {
+    // He moves part of the way toward a serious offer, on the length and role we offered.
+    const dem = t.demand;
+    dem.wage = round50(Math.max(ev.required * 0.9, ev.required - Math.max(0, ev.required - offer.wage) * 0.3));
+    dem.bonus = round1k(Math.max(dem.bonus * 0.8, dem.bonus - Math.max(0, dem.bonus - offer.bonus) * 0.3));
+    dem.years = offer.years;
+    dem.role = offer.role;
+    const final = t.patience < 35;
+    return say(`${final ? 'Final demand' : 'Revised demand'}: ${formatWage(dem.wage)}/wk over ${dem.years} yrs as a ${dem.role}, ${formatMoney(dem.bonus)} bonus, ${formatMoney(dem.agentFee)} agent fee.`, final ? 'final' : 'countered');
+  }
+  return say(`Not close. They're looking for something nearer ${formatWage(ev.required)}/wk with a ${formatMoney(t.demand.bonus)} bonus.`, 'rejected');
+}
+
+export const STATUS_LABEL = { awaiting: 'Awaiting reply', open: 'Your move', terms: 'Personal terms', completed: 'Signed', collapsed: 'Collapsed', withdrawn: 'Withdrawn' };
 export { round1k };
