@@ -373,7 +373,7 @@ export function ScoutingPanel({ state, dispatch, ui }) {
   useEffect(() => {
     if (!sc.lastOffer || seenOffer.current === sc.lastOffer.id) return;
     seenOffer.current = sc.lastOffer.id;
-    ui.notify(sc.lastOffer.accepted ? `Bid accepted — ${sc.lastOffer.name} has signed!` : `${sc.lastOffer.clubName} rejected your bid for ${sc.lastOffer.name}.`, sc.lastOffer.accepted ? 'success' : 'error');
+    ui.notify(sc.lastOffer.pending ? `Bid sent to ${sc.lastOffer.clubName} for ${sc.lastOffer.name}. They'll reply within a few days.` : sc.lastOffer.accepted ? `Bid accepted — ${sc.lastOffer.name} has signed!` : `${sc.lastOffer.clubName} rejected your bid for ${sc.lastOffer.name}.`, sc.lastOffer.pending ? 'info' : sc.lastOffer.accepted ? 'success' : 'error');
   }, [lastOfferId, sc.lastOffer, ui]);
 
   const shortlist = sc.shortlist.map((id) => state.players[id]).filter((p) => p && p.clubId !== state.userClubId);

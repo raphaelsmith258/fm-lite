@@ -375,6 +375,24 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
             )}
           </div>
         )}
+        {a && a.kind === 'negotiation' && (() => {
+          const neg = state.negotiations && state.negotiations.deals.find((n) => n.id === a.negId);
+          const live = neg && neg.status === 'open' && a.status === 'pending';
+          return (
+            <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3" data-testid="negotiation-actions">
+              {live ? (
+                <>
+                  {neg.counter && <Btn variant="primary" disabled={neg.counter.fee > getUserClub(state).budget} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: neg.id } }); ui.notify('Deal agreed.', 'success'); }}><Check className="h-4 w-4" /> Accept {formatMoney(neg.counter.fee)}{neg.counter.sellOnPct ? ` + ${neg.counter.sellOnPct}% sell-on` : ''}</Btn>}
+                  <Btn onClick={() => ui.openDeal(neg.playerId)}><Handshake className="h-4 w-4" /> {neg.counter ? 'Improve offer' : 'Make a new offer'}</Btn>
+                  <Btn variant="ghost" onClick={() => dispatch({ type: 'WITHDRAW_TALKS', payload: { negId: neg.id } })}><X className="h-4 w-4" /> Walk away</Btn>
+                  <span className="text-xs text-slate-500">Reply by {gameDate(state.calendar.season, neg.respondBy)} · their patience {neg.patience}%</span>
+                </>
+              ) : (
+                <span className={`rounded-md px-2 py-1 text-xs font-semibold uppercase ${a.status === 'accepted' ? 'bg-emerald-400/15 text-emerald-300' : 'bg-white/[0.06] text-slate-300'}`}>{a.status === 'superseded' ? 'New offer sent' : a.status === 'pending' ? (neg ? neg.status : 'closed') : a.status}</span>
+              )}
+            </div>
+          );
+        })()}
         {a && a.kind === 'contractDemand' && (() => {
           const pl = state.players[a.playerId];
           const open = pl && pl.clubId === state.userClubId && pl.contract.status !== 'content';

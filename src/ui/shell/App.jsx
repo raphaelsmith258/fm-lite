@@ -1,7 +1,8 @@
 // FM-Lite · ui/shell/App.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { Activity, ArrowLeftRight, ArrowUpRight, BookmarkPlus, Building2, Calendar, Check, ChevronLeft, ChevronRight, ChevronsDown, ClipboardList, Dumbbell, FileSignature, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home, Landmark, Mail, MailOpen, Medal, MessageSquare, Play, PlusCircle, Repeat, Search, Shield, Stethoscope, Telescope, Timer, Trophy, UserCog, Users, Wallet, X } from 'lucide-react';
+import { Activity, ArrowLeftRight, Handshake, ArrowUpRight, BookmarkPlus, Building2, Calendar, Check, ChevronLeft, ChevronRight, ChevronsDown, ClipboardList, Dumbbell, FileSignature, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home, Landmark, Mail, MailOpen, Medal, MessageSquare, Play, PlusCircle, Repeat, Search, Shield, Stethoscope, Telescope, Timer, Trophy, UserCog, Users, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { runAutosaves } from '../../game/autosaves.js';
+import { TransferCentreTab } from '../screens/TransferCentre.jsx';
 import { BACKGROUND_ACTIONS, runInBackground } from './simClient.js';
 import { LeagueDetailModal } from '../panels/LeagueDetail.jsx';
 import { StaffProfileModal, StaffStars } from '../panels/Staff.jsx';
@@ -918,6 +919,7 @@ export const NAV_SECTIONS = [
     { id: 'rec.scouting', label: 'Scouting', tab: 'academy', academyView: 'Scouting Network' },
     { id: 'rec.shortlist', label: 'Shortlist', tab: 'academy', academyView: 'Scouting Network', anchor: 'shortlist' },
     { id: 'rec.transfers', label: 'Transfers', children: [
+      { id: 'rec.centre', label: 'Transfer Centre', tab: 'centre' },
       { id: 'rec.buy', label: 'Transfer Market', tab: 'transfers', transferView: 'Buy' },
       { id: 'rec.sell', label: 'Sell List', tab: 'transfers', transferView: 'Sell' },
     ] },
@@ -1271,6 +1273,7 @@ export function messageTags(msg) {
   const tags = [inboxCat(msg).label];
   const a = msg.action;
   if (a && a.kind === 'transferOffer') tags.push('Offer');
+  if (a && a.kind === 'negotiation') tags.push('Talks');
   if (a && a.kind === 'contractDemand') tags.push('Contract');
   if (msg.category === 'match' && /prepar|opposition|preview|matchday/i.test(msg.title)) tags.push('Tactics');
   if (msg.ref && msg.ref.playerId && !tags.includes('Player')) tags.push('Player');
@@ -1404,6 +1407,7 @@ export const TABS = [
   { id: 'league', label: 'League', icon: Trophy, Component: LeagueTab },
   { id: 'cup', label: 'Cup', icon: Medal, Component: CupTab },
   { id: 'transfers', label: 'Transfers', icon: ArrowLeftRight, Component: TransfersTab },
+  { id: 'centre', label: 'Transfer Centre', icon: Handshake, Component: TransferCentreTab },
   { id: 'academy', label: 'Academy', icon: GraduationCap, Component: AcademyTab },
   { id: 'facilities', label: 'Facilities', icon: Building2, Component: FacilitiesTab },
   { id: 'internationals', label: 'International', icon: Globe, Component: InternationalsTab },

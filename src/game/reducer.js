@@ -4,6 +4,7 @@ import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
 import { playerWouldJoin } from './systems/scouting.js';
+import { acceptCounter, canBid, completeUserSigning, evaluateDeal, sendBid, withdrawTalks } from './systems/negotiations.js';
 import { addToClub, removeFromClub, roleRating, ratingStars, staffCompensation, staffDemand, staffEffectFor, staffEffectText, staffInRole, staffPayoff, staffWouldJoin, starText, syncScouts } from './systems/staff.js';
 import { CORNER_ROUTINES, DEFAULT_INSTR, DPOS, INSTRUCTIONS, PERS, PI_DEFS, ROLES, ROLE_META, SP_FORWARD, SP_MARKING, SP_TAKER_KEY, expectedPoints, initFamMap, matchShots, recomputeFam, slotDpos, slotRole, spOf } from './engine/tactics.js';
 import { boardExpectation, calcMarketValue, calcWage, clubBaseRating, createNewGame, createSeasonFixtures, defaultContract, emptyStats, ensureSecondDivision, generatePlayer, newPlayerFields, squadStrength, youthWage } from './factories.js';
@@ -179,36 +180,8 @@ export function simulateFixturesOnDay(d, day) {
  * How a selling club values a structured offer. Add-ons count for part of their value (they may never be paid),
  * sell-on clauses matter most for young players, and a swap player counts for more if they need his position.
  */
-export function evaluateDeal(s, p, deal) {
-  const ask = askingPriceFor(s, p);
-  const seller = p.clubId ? s.clubs[p.clubId] : null;
-  const fee = Math.max(0, deal.fee || 0);
-  const addOn = deal.addOn && deal.addOn.amount > 0 ? deal.addOn : null;
-  const addOnLikely = addOn ? { 10: 0.75, 25: 0.55, 50: 0.35 }[addOn.apps] || 0.5 : 0;
-  const addOnValue = addOn ? addOn.amount * addOnLikely : 0;
-  const sellOnPct = seller ? deal.sellOnPct || 0 : 0;
-  const sellOnValue = sellOnPct / 100 * ask * (p.age <= 21 ? 1.3 : p.age <= 24 ? 0.9 : p.age <= 28 ? 0.45 : 0.15);
-  let swapValue = 0;
-  let swapNote = '';
-  const sp = deal.swapId && seller ? s.players[deal.swapId] : null;
-  if (sp) {
-    const counts = positionCounts(s, seller);
-    const needs = counts[sp.position] < CONFIG.SQUAD_TEMPLATE[sp.position] || sp.position === p.position;
-    const fits = sp.ovr >= squadStrength(s, seller) - 6 && sp.age <= 32;
-    swapValue = sp.value * (fits ? (needs ? 0.9 : 0.7) : 0.3);
-    swapNote = !fits ? `${seller.name} don't rate ${sp.name} highly.` : needs ? `${seller.name} like ${sp.name}: he fills a gap for them.` : `${seller.name} are interested in ${sp.name}.`;
-  }
-  const value = fee + addOnValue + sellOnValue + swapValue;
-  const thinSquad = seller && !sp && seller.playerIds.length <= CONFIG.AI_MIN_SQUAD;
-  // A manager who holds a grudge makes you pay over the odds.
-  const grudge = seller && seller.manager ? seller.manager.grudge || 0 : 0;
-  const premium = grudge >= 60 ? 0.35 : grudge >= 35 ? 0.15 : 0;
-  if (premium && !swapNote) swapNote = `${seller.manager.name} doesn't like you, and wants ${Math.round(premium * 100)}% over the asking price.`;
-  const ratio = value / Math.max(1, ask * (1 + premium));
-  const willing = playerWouldJoin(s, p, s.clubs[s.userClubId]);
-  const chance = thinSquad || !willing.ok ? 0 : ratio >= 1 ? 1 : ratio >= 0.9 ? 0.55 : ratio >= 0.8 ? 0.2 : 0;
-  return { ask, value: Math.round(value), ratio, chance, thinSquad, unwilling: willing.ok ? null : willing.reason, addOnValue: Math.round(addOnValue), sellOnValue: Math.round(sellOnValue), swapValue: Math.round(swapValue), swapNote };
-}
+// 2.15: the seller's valuation lives with the negotiation system.
+export { evaluateDeal };
 
 export function canBuy(s, playerId) {
   const listing = s.market.listings.find((l) => l.playerId === playerId);
@@ -608,46 +581,34 @@ export const ACTIONS = {
     });
   },
 
+  /** 2.15: a bid for a player at another club opens (or continues) talks; the club replies in 1-3 days.
+   * Free agents still sign on the spot if the package is good enough. */
   MAKE_DEAL: (s, { playerId, fee, addOn, sellOnPct, swapId }) => {
     const p = s.players[playerId];
     const club = getUserClub(s);
     if (!p || p.clubId === s.userClubId || p.loan || !(fee >= 0) || club.budget < fee) return s;
-    const swap = swapId ? s.players[swapId] : null;
-    if (swapId && (!swap || swap.clubId !== s.userClubId || swap.loan || !p.clubId)) return s;
-    if (!swap && club.playerIds.length >= CONFIG.MAX_SQUAD) return s;
-    const deal = { fee, addOn: addOn && addOn.amount > 0 ? addOn : null, sellOnPct: p.clubId ? sellOnPct || 0 : 0, swapId: swap ? swap.id : null };
+    if (p.clubId) {
+      if (!canBid(s, p).ok) return s;
+      return produce(s, (d) => {
+        const neg = sendBid(d, playerId, { fee, addOn, sellOnPct, swapId });
+        if (neg) d.scouting.lastOffer = { id: uid('offer'), playerId, name: p.name, clubName: d.clubs[p.clubId].name, pending: true, replyDay: neg.replyDay, bid: fee };
+      });
+    }
+    if (club.playerIds.length >= CONFIG.MAX_SQUAD) return s;
+    const deal = { fee, addOn: addOn && addOn.amount > 0 ? addOn : null, sellOnPct: 0, swapId: null };
     const ev = evaluateDeal(s, p, deal);
     return produce(s, (d) => {
-      const target = d.players[playerId];
-      const seller = target.clubId ? d.clubs[target.clubId] : null;
-      const sellerName = seller ? seller.name : 'His agent';
-      const parts = [formatMoney(fee)];
-      if (deal.addOn) parts.push(`${formatMoney(deal.addOn.amount)} after ${deal.addOn.apps} apps`);
-      if (deal.sellOnPct) parts.push(`${deal.sellOnPct}% sell-on`);
-      if (swap) parts.push(`${swap.name} in exchange`);
       const accepted = Math.random() < ev.chance;
-      if (accepted) {
-        const sellerId = target.clubId;
-        transferPlayer(d, playerId, d.userClubId, fee);
-        target.contractYears = 3;
-        d.scouting.knownPlayers[playerId] = true;
-        if (deal.addOn && sellerId) target.addOns = [{ clubId: sellerId, apps: deal.addOn.apps, amount: deal.addOn.amount }];
-        if (deal.sellOnPct && sellerId) target.sellOn = { clubId: sellerId, pct: deal.sellOnPct };
-        if (swap && sellerId) {
-          transferPlayer(d, swap.id, sellerId, 0, { swap: true });
-          d.players[swap.id].contract = defaultContract();
-          d.players[swap.id].squadRole = 'Auto';
-        }
-        logNews(d, { type: 'signing', clubId: d.userClubId, text: `${getUserClub(d).name} sign ${target.name} from ${sellerName} (${parts.join(' + ')}).`, ovr: target.ovr, fee });
-        pushInbox(d, { category: 'transfer', title: `Signed: ${target.name}`, body: `${sellerName} accepted our offer: ${parts.join(' + ')}. ${target.name} (${target.dpos || target.position}, ${target.ovr} OVR) joins on a 3-year deal worth ${formatMoney(target.wage)}/week.${swap ? `\n\n${swap.name} moves the other way.` : ''}` });
-      } else {
-        const reason = ev.thinSquad ? 'they cannot afford to lose another player from a thin squad' : `they valued our package at about ${formatMoney(ev.value)} and want around ${formatMoney(ev.ask)}`;
-        if (ev.unwilling) pushInbox(d, { category: 'transfer', title: `${target.name} won't join`, body: `${ev.unwilling} Bigger clubs, or waiting until he's out of the side or transfer-listed, may change his mind.` });
-        else pushInbox(d, { category: 'transfer', title: `Offer rejected: ${target.name}`, body: `${sellerName} turned down our offer (${parts.join(' + ')}) for ${target.name}: ${reason}.` });
-      }
-      d.scouting.lastOffer = { id: uid('offer'), playerId, name: target.name, clubName: sellerName, accepted, bid: fee };
+      if (accepted) completeUserSigning(d, playerId, deal);
+      else pushInbox(d, { category: 'transfer', title: `Offer rejected: ${p.name}`, body: `His agent turned down our offer (${formatMoney(fee)}) for ${p.name}: they want around ${formatMoney(ev.ask)}.` });
+      d.scouting.lastOffer = { id: uid('offer'), playerId, name: p.name, clubName: 'His agent', accepted, bid: fee };
     });
   },
+
+  /** 2.15: accept the selling club's counter-offer (the deal completes now). */
+  ACCEPT_COUNTER: (s, { negId }) => produce(s, (d) => { acceptCounter(d, negId); }),
+  /** 2.15: walk away from talks. */
+  WITHDRAW_TALKS: (s, { negId }) => produce(s, (d) => { withdrawTalks(d, negId); }),
 
   START_NEW_SEASON: (s) => {
     if (!isSeasonOver(s)) return s;
@@ -1033,31 +994,8 @@ export const ACTIONS = {
     d.scouting.shortlist = d.scouting.shortlist.filter((id) => id !== playerId);
   }),
 
-  MAKE_OFFER: (s, { playerId, bid }) => {
-    const p = s.players[playerId];
-    const club = getUserClub(s);
-    if (!p || p.clubId === s.userClubId || !(bid > 0) || club.budget < bid || club.playerIds.length >= CONFIG.MAX_SQUAD) return s;
-    const ask = askingPriceFor(s, p);
-    return produce(s, (d) => {
-      const target = d.players[playerId];
-      const seller = target.clubId ? d.clubs[target.clubId] : null;
-      const sellerName = seller ? seller.name : 'His agent';
-      const thinSquad = seller && seller.playerIds.length <= CONFIG.AI_MIN_SQUAD;
-      const ratio = bid / ask;
-      const chance = thinSquad ? 0 : ratio >= 1 ? 1 : ratio >= 0.9 ? 0.55 : ratio >= 0.8 ? 0.2 : 0;
-      const accepted = Math.random() < chance;
-      if (accepted) {
-        transferPlayer(d, playerId, d.userClubId, bid);
-        target.contractYears = 3;
-        d.scouting.knownPlayers[playerId] = true;
-        pushInbox(d, { category: 'transfer', title: `Signed: ${target.name}`, body: `${sellerName} accepted our ${formatMoney(bid)} bid. ${target.name} (${target.dpos || target.position}, ${target.ovr} OVR) joins on a 3-year deal worth ${formatMoney(target.wage)}/week.` });
-      } else {
-        const reason = thinSquad ? 'they cannot afford to lose another player from a thin squad' : `they are holding out for around ${formatMoney(ask)}`;
-        pushInbox(d, { category: 'transfer', title: `Bid rejected: ${target.name}`, body: `${sellerName} turned down our ${formatMoney(bid)} offer for ${target.name} — ${reason}.` });
-      }
-      d.scouting.lastOffer = { id: uid('offer'), playerId, name: target.name, clubName: sellerName, accepted, bid };
-    });
-  },
+  /** Quick bid (fee only). 2.15: for players at a club this opens talks, exactly like MAKE_DEAL. */
+  MAKE_OFFER: (s, { playerId, bid }) => ACTIONS.MAKE_DEAL(s, { playerId, fee: bid }),
 
   START_FACILITY_UPGRADE: (s, { facility }) => {
     const def = FACILITIES[facility];

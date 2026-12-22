@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { processNegotiations } from './negotiations.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
 import { ensureAttrs, generateAttrs, syncAttrs, tidyUserLineup } from '../engine/match.js';
@@ -976,6 +977,11 @@ export const MODULES = [
     onDay(d, ctx) {
       d.inbox.forEach((x) => { if (x.action && x.action.kind === 'jobOffer' && x.action.status === 'pending' && (ctx.day > x.action.expiresDay || x.action.season !== d.calendar.season)) x.action.status = 'expired'; });
     },
+  },
+  {
+    // 2.15: transfer negotiations (no save data until the first bid, so other games are untouched).
+    id: 'negotiations',
+    onDay(d) { processNegotiations(d); },
   },
   {
     id: 'transferOfferCleanup',

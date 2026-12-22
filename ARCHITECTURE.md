@@ -268,6 +268,28 @@ the test tools (and, later, background simulation) work.
   run of play, fair draw), and each side's top 3 ratings and average. Ratings and MOTM come from the engine's
   existing live ratings.
 
+## Transfer negotiations (2.15, step 1 of 3: club talks)
+
+- `game/systems/negotiations.js` owns buying from other clubs. `MAKE_DEAL` (and the quick `MAKE_OFFER`) for a
+  player at a club calls `sendBid`, and the club replies 1-3 days later (`processNegotiations`, run daily by the
+  `negotiations` module in `fun.js`). Free agents still sign on the spot.
+- The seller's valuation is `evaluateDeal` (moved here from reducer.js and re-exported there) times a hidden
+  per-talk `mood` (0.93-1.10). Their first demand is that valuation. A package that meets the current demand is
+  agreed and completes (`completeUserSigning`). Otherwise they counter: same structure, higher fee, sometimes a
+  15% sell-on for players aged 23 or under. Bids under 60% of the demand are rejected flat; under 50% is an insult
+  that also raises their manager's grudge. Each round costs patience (8-42, more for low bids and later rounds).
+  At 0 they walk away and block talks for `NEG.BLOCK_DAYS`. Their demand comes down `NEG.CONCEDE` toward
+  serious bids, never below `NEG.FLOOR` of the valuation. Below 35% patience the counter is a final offer.
+  Counters stay open `NEG.RESPOND_DAYS`, and talks lapse at the end of the season.
+- Actions: `ACCEPT_COUNTER` (completes now if we can pay), `WITHDRAW_TALKS`. Replies are inbox messages with
+  `action.kind = 'negotiation'` (Accept / Improve / Walk away), and they stop Continue-until.
+- UI: `DealModal` shows the talk history, their terms (Match / Accept), their patience, and a fuzzy "chief scout's
+  read" (`bidOutlook`) instead of an exact acceptance chance. The Transfer Centre page (`ui/screens/
+  TransferCentre.jsx`, Recruitment → Transfers) lists live and recent talks.
+- Save data `d.negotiations = { deals, blocks }` is created on the first bid, so other games (and the
+  determinism fingerprint) are unchanged.
+- Next steps: personal terms with the player's agent (2), then medicals and deadline collapses (3).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

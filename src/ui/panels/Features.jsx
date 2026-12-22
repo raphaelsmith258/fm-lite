@@ -6,6 +6,7 @@ import { PlayerStatsTab } from './Stats.jsx';
 import { AI } from '../../game/engine/match.js';
 import { DPOS, PERSONALITY_TEXT, ROLES, ROLE_META, personalityLabel } from '../../game/engine/tactics.js';
 import { evaluateDeal } from '../../game/reducer.js';
+import { NEG, bidOutlook, canBid, describeDeal, negotiationFor, talksBlocked } from '../../game/systems/negotiations.js';
 import { allFixtures, askingPriceFor, estimateRange, getSquad, getUserClub, involves, isKnown, userDivision } from '../../game/selectors.js';
 import { dressingRoom, loanDestinations, loanEligibility, loanSummary } from '../../game/systems/career.js';
 import { HOF_RULES, boardMood, isHallOfFamer } from '../../game/systems/competitions.js';
@@ -208,24 +209,43 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
   const p = state.players[playerId];
   const club = getUserClub(state);
   const ask = p ? askingPriceFor(state, p) : 0;
-  const [fee, setFee] = useState(() => round1k(ask * 0.85));
-  const [addOnOn, setAddOnOn] = useState(false);
-  const [addOnAmount, setAddOnAmount] = useState(() => round1k(ask * 0.2));
-  const [addOnApps, setAddOnApps] = useState(25);
-  const [sellOn, setSellOn] = useState(0);
-  const [swapId, setSwapId] = useState('');
+  const neg = p ? negotiationFor(state, p.id) : null;
+  const counter = neg && neg.status === 'open' ? neg.counter : null;
+  const start = counter || (neg && neg.offer) || null;
+  const [fee, setFee] = useState(() => (start ? start.fee : round1k(ask * 0.85)));
+  const [addOnOn, setAddOnOn] = useState(() => !!(start && start.addOn));
+  const [addOnAmount, setAddOnAmount] = useState(() => (start && start.addOn ? start.addOn.amount : round1k(ask * 0.2)));
+  const [addOnApps, setAddOnApps] = useState(() => (start && start.addOn ? start.addOn.apps : 25));
+  const [sellOn, setSellOn] = useState(() => (start ? start.sellOnPct || 0 : 0));
+  const [swapId, setSwapId] = useState(() => (start && start.swapId) || '');
   if (!p) return null;
   const seller = p.clubId ? state.clubs[p.clubId] : null;
   const deal = { fee, addOn: addOnOn ? { amount: addOnAmount, apps: addOnApps } : null, sellOnPct: sellOn, swapId: swapId || null };
   const ev = evaluateDeal(state, p, deal);
+  const bid = canBid(state, p);
+  const blocked = talksBlocked(state, p.id);
+  const awaiting = neg && neg.status === 'awaiting';
+  const outlook = bidOutlook(ev, neg);
   const squadFull = club.playerIds.length >= CONFIG.MAX_SQUAD;
   const swapOptions = getSquad(state, club.id).filter((x) => x.id !== p.id).sort((a, b) => b.value - a.value);
-  const verdict = ev.thinSquad ? ['No chance: their squad is too thin', 'text-rose-300'] : ev.chance >= 1 ? ['They will accept', 'text-emerald-300'] : ev.chance >= 0.5 ? ['Could go either way', 'text-amber-300'] : ev.chance > 0 ? ['Unlikely', 'text-orange-300'] : ['They will reject this', 'text-rose-300'];
-  const canSubmit = fee >= 0 && fee <= club.budget && (!squadFull || swapId);
-  const pct = Math.min(130, Math.round(ev.ratio * 100));
-  const input = 'w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm tabular-nums';
+  const lowerThanFinal = counter && counter.final && ev.value < (neg.demand || 0) - 1;
+  const canSubmit = bid.ok && fee >= 0 && fee <= club.budget && (!squadFull || swapId);
+  const canAccept = counter && counter.fee <= club.budget && (!squadFull || counter.swapId);
+  const target = neg && neg.demand ? neg.demand : ev.ask * (1 + (ev.premium || 0));
+  const pct = Math.min(130, Math.round((ev.value / Math.max(1, target)) * 100));
+  const matchCounter = () => {
+    setFee(counter.fee); setSellOn(counter.sellOnPct || 0); setSwapId(counter.swapId || '');
+    setAddOnOn(!!counter.addOn); if (counter.addOn) { setAddOnAmount(counter.addOn.amount); setAddOnApps(counter.addOn.apps); }
+  };
+  const input = 'w-full rounded-lg bg-black/30 px-2.5 py-1.5 text-sm tabular-nums ring-1 ring-inset ring-white/10 focus:outline-none focus:ring-emerald-400/50';
+  const box = 'rounded-xl bg-white/[0.03] p-3 ring-1 ring-inset ring-white/[0.06]';
+  const send = () => {
+    dispatch({ type: 'MAKE_DEAL', payload: { playerId: p.id, ...deal } });
+    onClose();
+    if (seller) ui.notify(`Offer sent to ${seller.name}. Expect a reply in 1-3 days; it'll arrive in your inbox.`);
+  };
   return (
-    <Modal title={`Make an offer: ${p.name}`} onClose={onClose}>
+    <Modal title={neg ? `Negotiation: ${p.name}` : `Make an offer: ${p.name}`} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           <PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} /><span>Age {p.age}</span><span>· {seller ? seller.name : 'Free agent'}</span>
@@ -233,70 +253,108 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
           <span>· Budget <span className={`font-semibold ${club.budget < fee ? 'text-rose-300' : 'text-slate-100'}`}>{formatMoney(club.budget)}</span></span>
         </div>
 
-        <label className="block">
-          <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400">Upfront fee</span>
-          <input type="number" inputMode="numeric" min={0} step={10000} value={fee} onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} className={`${input} ${fee > club.budget ? 'border-rose-500 text-rose-300' : ''}`} />
-        </label>
-
-        <div className="rounded-lg border border-slate-800 p-3">
-          <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={addOnOn} onChange={(e) => setAddOnOn(e.target.checked)} /> Appearance add-on</label>
-          <p className="mt-0.5 text-xs text-slate-500">Paid later, only if he plays enough games for us. The seller counts it for part of its value.</p>
-          {addOnOn && (
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <input type="number" inputMode="numeric" min={0} step={10000} value={addOnAmount} onChange={(e) => setAddOnAmount(Math.max(0, Number(e.target.value) || 0))} className={input} />
-              <select value={addOnApps} onChange={(e) => setAddOnApps(Number(e.target.value))} className={input}>
-                {[10, 25, 50].map((n) => <option key={n} value={n}>after {n} apps</option>)}
-              </select>
+        {neg && (
+          <div className={box} data-testid="negotiation-status">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Talks with {seller ? seller.short : 'the club'} · round {neg.round}</span>
+              <span className="flex items-center gap-2 text-[11px] text-slate-400">Their patience
+                <span className="h-1.5 w-20 overflow-hidden rounded-full bg-white/[0.07]"><span className={`block h-full rounded-full ${neg.patience >= 60 ? 'bg-emerald-400' : neg.patience >= 35 ? 'bg-amber-400' : 'bg-rose-500'}`} style={{ width: `${neg.patience}%` }} /></span>
+                <span className="tabular-nums text-slate-200">{neg.patience}%</span>
+              </span>
             </div>
-          )}
-        </div>
-
-        {seller && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block rounded-lg border border-slate-800 p-3">
-              <span className="block font-medium">Sell-on clause for {seller.short}</span>
-              <span className="mb-2 block text-xs text-slate-500">They get a share if we sell him later. Worth most to them for young players.</span>
-              <select value={sellOn} onChange={(e) => setSellOn(Number(e.target.value))} className={input}>
-                {[0, 10, 20, 30].map((n) => <option key={n} value={n}>{n ? `${n}% of future fee` : 'None'}</option>)}
-              </select>
-            </label>
-            <label className="block rounded-lg border border-slate-800 p-3">
-              <span className="block font-medium">Player swap</span>
-              <span className="mb-2 block text-xs text-slate-500">Include one of your players in the deal.</span>
-              <select value={swapId} onChange={(e) => setSwapId(e.target.value)} className={input}>
-                <option value="">No swap</option>
-                {swapOptions.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.position} {x.ovr} · {formatMoney(x.value)}</option>)}
-              </select>
-            </label>
+            <ol className="mt-2 space-y-1 border-l border-white/10 pl-3">
+              {neg.history.slice(-6).map((h, i) => (
+                <li key={i} className={`text-[12.5px] ${h.who === 'us' ? 'text-slate-300' : 'text-amber-200/90'}`}><span className="mr-1.5 text-[11px] tabular-nums text-slate-500">{gameDate(state.calendar.season, h.day).replace(/ \d{4}$/, '')}</span>{h.who === 'us' ? 'Us · ' : `${seller ? seller.short : 'Them'} · `}{h.text}</li>
+              ))}
+            </ol>
+            {awaiting && <p className="mt-2 text-[12.5px] text-slate-400">Waiting for their reply, due {gameDate(state.calendar.season, neg.replyDay)}.</p>}
+            {counter && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-amber-400/[0.07] px-3 py-2 ring-1 ring-inset ring-amber-400/20">
+                <span className="mr-auto text-[13px] text-amber-100">{counter.final ? 'Final offer' : 'Their terms'}: <span className="font-semibold">{describeDeal(state, counter)}</span><span className="ml-1 text-[11px] text-amber-200/60">(reply by {gameDate(state.calendar.season, neg.respondBy)})</span></span>
+                <Btn size="sm" onClick={matchCounter}>Match their terms</Btn>
+                <Btn size="sm" variant="primary" disabled={!canAccept} onClick={() => { dispatch({ type: 'ACCEPT_COUNTER', payload: { negId: neg.id } }); onClose(); ui.notify(`Deal agreed: ${p.name} is joining.`, 'success'); }}><Check className="h-4 w-4" /> Accept {formatMoney(counter.fee)}</Btn>
+              </div>
+            )}
           </div>
         )}
 
-        <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{seller ? `How ${seller.short} see it` : 'How his agent sees it'}</span>
-            <span className={`font-semibold ${verdict[1]}`}>{verdict[0]}</span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800">
-            <div className={`h-full ${ev.ratio >= 1 ? 'bg-emerald-400' : ev.ratio >= 0.9 ? 'bg-amber-400' : 'bg-rose-500'}`} style={{ width: `${Math.round(pct / 1.3)}%` }} />
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-slate-400">
-            <span>Fee</span><span className="text-right tabular-nums text-slate-200">{formatMoney(fee)}</span>
-            {addOnOn && <><span>Add-on (as they value it)</span><span className="text-right tabular-nums text-slate-200">{formatMoney(ev.addOnValue)}</span></>}
-            {sellOn > 0 && <><span>Sell-on (as they value it)</span><span className="text-right tabular-nums text-slate-200">{formatMoney(ev.sellOnValue)}</span></>}
-            {swapId && <><span>Swap player</span><span className="text-right tabular-nums text-slate-200">{formatMoney(ev.swapValue)}</span></>}
-            <span className="font-semibold text-slate-300">Package value</span><span className="text-right font-semibold tabular-nums text-slate-100">{formatMoney(ev.value)} / {formatMoney(ev.ask)}</span>
-          </div>
-          {ev.swapNote && <p className="mt-2 text-xs text-slate-400">{ev.swapNote}</p>}
-          {ev.unwilling && <p className="mt-2 text-xs font-semibold text-amber-300">{ev.unwilling}</p>}
-        </div>
+        {!bid.ok && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200 ring-1 ring-inset ring-rose-400/20">{bid.reason}</p>}
+
+        {!awaiting && !blocked && (
+          <>
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{neg ? 'New upfront fee' : 'Upfront fee'}</span>
+              <input type="number" inputMode="numeric" min={0} step={10000} value={fee} onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} className={`${input} ${fee > club.budget ? 'text-rose-300 ring-rose-500/60' : ''}`} />
+            </label>
+
+            <div className={box}>
+              <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={addOnOn} onChange={(e) => setAddOnOn(e.target.checked)} /> Appearance add-on</label>
+              <p className="mt-0.5 text-xs text-slate-500">Paid later, only if he plays enough games for us. The seller counts it for part of its value.</p>
+              {addOnOn && (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <input type="number" inputMode="numeric" min={0} step={10000} value={addOnAmount} onChange={(e) => setAddOnAmount(Math.max(0, Number(e.target.value) || 0))} className={input} />
+                  <select value={addOnApps} onChange={(e) => setAddOnApps(Number(e.target.value))} className={input}>
+                    {[10, 25, 50].map((n) => <option key={n} value={n}>after {n} apps</option>)}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {seller && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className={`block ${box}`}>
+                  <span className="block font-medium">Sell-on clause for {seller.short}</span>
+                  <span className="mb-2 block text-xs text-slate-500">They get a share if we sell him later. Worth most to them for young players.</span>
+                  <select value={sellOn} onChange={(e) => setSellOn(Number(e.target.value))} className={input}>
+                    {[0, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n ? `${n}% of future fee` : 'None'}</option>)}
+                  </select>
+                </label>
+                <label className={`block ${box}`}>
+                  <span className="block font-medium">Player swap</span>
+                  <span className="mb-2 block text-xs text-slate-500">Include one of your players in the deal.</span>
+                  <select value={swapId} onChange={(e) => setSwapId(e.target.value)} className={input}>
+                    <option value="">No swap</option>
+                    {swapOptions.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.position} {x.ovr} · {formatMoney(x.value)}</option>)}
+                  </select>
+                </label>
+              </div>
+            )}
+
+            <div className={box}>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{seller ? 'Chief scout\'s read' : 'How his agent sees it'}</span>
+                <span className={`font-semibold ${outlook.tone}`}>{outlook.label}</span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+                <div className={`h-full rounded-full ${pct >= 100 ? 'bg-emerald-400' : pct >= 90 ? 'bg-lime-400' : pct >= 72 ? 'bg-amber-400' : 'bg-rose-500'}`} style={{ width: `${Math.round(pct / 1.3)}%` }} />
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-slate-400">
+                <span>Fee</span><span className="text-right tabular-nums text-slate-200">{formatMoney(fee)}</span>
+                {addOnOn && <><span>Add-on (as they value it)</span><span className="text-right tabular-nums text-slate-200">{formatMoney(ev.addOnValue)}</span></>}
+                {sellOn > 0 && <><span>Sell-on (as they value it)</span><span className="text-right tabular-nums text-slate-200">{formatMoney(ev.sellOnValue)}</span></>}
+                {swapId && <><span>Swap player</span><span className="text-right tabular-nums text-slate-200">{formatMoney(ev.swapValue)}</span></>}
+                <span className="font-semibold text-slate-300">Package value</span><span className="text-right font-semibold tabular-nums text-slate-100">{formatMoney(ev.value)}</span>
+                {neg && neg.demand ? <><span>Their demand (as package)</span><span className="text-right tabular-nums text-amber-200">{formatMoney(neg.demand)}</span></> : null}
+              </div>
+              {seller && !neg && <p className="mt-2 text-xs text-slate-500">Clubs value players privately, so the asking price is a guide. Low bids cost their patience; very low ones annoy their manager.</p>}
+              {ev.swapNote && <p className="mt-2 text-xs text-slate-400">{ev.swapNote}</p>}
+              {ev.unwilling && <p className="mt-2 text-xs font-semibold text-amber-300">{ev.unwilling}</p>}
+              {lowerThanFinal && <p className="mt-2 text-xs font-semibold text-rose-300">This is below their final offer: sending it will probably end talks.</p>}
+            </div>
+          </>
+        )}
 
         <div className="flex flex-wrap justify-end gap-2">
-          {squadFull && !swapId && <span className="mr-auto self-center text-xs text-amber-300">Squad full ({CONFIG.MAX_SQUAD}): include a swap or sell first.</span>}
-          <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
-          <Btn variant="primary" disabled={!canSubmit} onClick={() => { dispatch({ type: 'MAKE_DEAL', payload: { playerId: p.id, ...deal } }); onClose(); ui.notify('Offer submitted. The reply is in your inbox.'); }}>
-            <Handshake className="h-4 w-4" /> Submit offer
-          </Btn>
+          {squadFull && !swapId && !awaiting && <span className="mr-auto self-center text-xs text-amber-300">Squad full ({CONFIG.MAX_SQUAD}): include a swap or sell first.</span>}
+          {neg && <Btn variant="ghost" onClick={() => { dispatch({ type: 'WITHDRAW_TALKS', payload: { negId: neg.id } }); onClose(); ui.notify(`You walked away from talks for ${p.name}.`); }}>Walk away</Btn>}
+          <Btn variant="ghost" onClick={onClose}>{awaiting || blocked ? 'Close' : 'Cancel'}</Btn>
+          {!awaiting && !blocked && (
+            <Btn variant="primary" disabled={!canSubmit} onClick={send}>
+              <Handshake className="h-4 w-4" /> {neg ? 'Send improved offer' : seller ? 'Send offer' : 'Submit offer'}
+            </Btn>
+          )}
         </div>
+        {seller && !neg && <p className="text-right text-[11px] text-slate-500">Up to {NEG.MAX_ACTIVE} negotiations at once. Track them in Recruitment → Transfer Centre.</p>}
       </div>
     </Modal>
   );
@@ -794,7 +852,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
           {own ? (
             <Btn size="sm" variant={p.contract.status !== 'content' ? 'warn' : 'primary'} onClick={() => { onClose(); ui.openNegotiation(p.id); }}><FileSignature className="h-4 w-4" /> Offer contract</Btn>
           ) : canBid ? (
-            <Btn size="sm" variant="primary" onClick={() => { onClose(); ui.openDeal(p.id); }}><Handshake className="h-4 w-4" /> {p.clubId ? 'Make transfer offer' : 'Offer contract'}</Btn>
+            <Btn size="sm" variant="primary" onClick={() => { onClose(); ui.openDeal(p.id); }}><Handshake className="h-4 w-4" /> {p.clubId ? (negotiationFor(state, p.id) ? 'Continue talks' : 'Make transfer offer') : 'Offer contract'}</Btn>
           ) : null}
           {own ? (
             <div className="flex items-center gap-1.5">
