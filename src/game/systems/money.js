@@ -30,7 +30,7 @@ export const MONEY = {
 export const CATS = {
   tv: 'TV money', sponsor: 'Sponsorship', merch: 'Merchandise', gate: 'Gate receipts', prize: 'Prize money',
   transfersIn: 'Transfer fees received', wages: 'Player wages', staff: 'Staff wages', matchday: 'Matchday costs',
-  facilities: 'Facilities & academy', transfersOut: 'Transfer fees paid', owner: 'Owner investment', bank: 'Bank loans', other: 'Other',
+  facilities: 'Facilities & academy', transfersOut: 'Transfer fees paid', owner: 'Owner investment', building: 'Building projects', bank: 'Bank loans', other: 'Other',
 };
 export const INCOME_CATS = ['tv', 'sponsor', 'merch', 'gate', 'prize', 'transfersIn', 'owner'];
 

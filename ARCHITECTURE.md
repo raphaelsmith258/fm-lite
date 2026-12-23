@@ -461,7 +461,7 @@ the test tools (and, later, background simulation) work.
   existing league review, and `boardSeasonStart` after the league target is set. Moving club resets the slice.
 - **Own random stream**: `state.board.rng`, seeded once from the game's stream (like the academy). Used for owners
   and takeovers only. Requests are decided by rules, never by dice, so the UI can show the likely answer.
-  Reference hashes after this change: FINGERPRINT `bad6292bb250a8de`, RESULTS `27caf55cec85bdca`.
+  Reference hashes: see 2.23.1.
 - **Owner** `board.owner {type, name, wealth, patience, since}` from `OWNERS` (picked by club reputation).
   `ultimatumAt(d)` = 33 − patience (14–30) replaces the fixed 25 in the manager module.
   Takeovers: 6% each new season, new owner of another type, new philosophy, active vision goals dropped,
@@ -484,6 +484,26 @@ the test tools (and, later, background simulation) work.
 - **History** `board.reviews[]` (season, finish, target, confidence before/after, graded objectives), `board.trophies`.
 - **Money**: new category `owner` (Owner investment), counted as income.
 - **UI**: `ui/screens/Board.jsx`, tab `board`, nav Club → Board; the Board cards on the Portal and Club pages go there.
+
+
+## 2.23.1 Balance pass (from a scripted playtest)
+
+Six clubs × three seasons, a scripted "active" manager using every system against a "passive" one (playtest scripts
+are not part of the repo). Changes:
+- **Morale death spiral** (pre-existing): defeats hurt less when morale is already low (`× morale/55`, floor 0.4),
+  weekly drift back to 60 is 3 (not 2) below 35, and every club's players move halfway back to 60 at the start of
+  each season (`contractsMorale.onSeasonStart`). Squads no longer end bad seasons at morale 3–15.
+- **No pre-season sackings**: the confidence sack needs 4+ league games played this season, the ultimatum 3+
+  (`board.leaguePlayed`). A new season starts at confidence 15 or more, with a "last chance" message.
+- **Objectives**: non-league grading capped at −12/+10; cup target is one round (two for top-three clubs with the
+  "win" philosophy); goals target is relative (top N scorers, N = league target); finance targets scale with the
+  annual wage bill (profit of 25% of it, break even, or a loss limit for rich owners; exceeding needs 60% of it more);
+  youth target = what young players would get anyway (XI 0.65, bench 0.2) + half a season of one more starter.
+- **Money**: owner funds = wealth × €16K × (1 + rep/100); takeovers 4% a season.
+- **Bookkeeping**: building work (facility and academy upgrades) is booked as `building` ("Building projects") and
+  doesn't count against finance objectives. Staff compensation and payoffs, youth trials, loan fees and wage shares,
+  signing bonuses and agent fees, and add-ons are now booked (they used to fall into "Other").
+- Reference hashes: FINGERPRINT `43a74aad308524bd`, RESULTS `c9c13b1f4d02f28d`.
 
 ## Saves
 

@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { book } from './systems/money.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf, INTENSITY, PREP_FOCI, TRAINING_SESSIONS } from './config.js';
 import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch, tidyUserLineup } from './engine/match.js';
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
@@ -583,7 +584,7 @@ export const ACTIONS = {
       else if (user.budget < fee) body = `${d.clubs[p.clubId].name} want ${formatMoney(fee)} compensation and we can't afford it.`;
       if (body) { pushInbox(d, { category: 'board', title: `${p.name} won't join`, body, ref: { staffId: p.id } }); return; }
       const from = p.clubId ? d.clubs[p.clubId] : null;
-      if (from) { user.budget -= fee; from.budget += fee; removeFromClub(d, p); }
+      if (from) { user.budget -= fee; book(d, 'staff', -fee); from.budget += fee; removeFromClub(d, p); }
       p.wage = wage;
       addToClub(d, p, user.id, role, clamp(years, 1, 4));
       syncScouts(d);
@@ -600,6 +601,7 @@ export const ACTIONS = {
     return produce(s, (d) => {
       const p = d.people[personId];
       getUserClub(d).budget -= payoff;
+      book(d, 'staff', -payoff);
       removeFromClub(d, p);
       syncScouts(d);
       pushInbox(d, { category: 'board', title: `${p.name} released`, body: `${STAFF_ROLES[p.role].label} ${p.name} has left the club${payoff ? ` with ${formatMoney(payoff)} compensation` : ''}.`, ref: { staffId: p.id } });
@@ -897,6 +899,7 @@ export const ACTIONS = {
     if (!cost || getUserClub(s).budget < cost) return s;
     return produce(s, (d) => {
       getUserClub(d).budget -= cost;
+      book(d, 'building', -cost);
       d.academy.level += 1;
       const next = ACADEMY_LEVELS[d.academy.level];
       pushInbox(d, { category: 'academy', title: `Academy upgraded to level ${d.academy.level}`, body: `Our academy is now rated "${next.label}". Expect better prospects and faster development. Weekly running costs are now ${formatMoney(next.upkeep)}.` });
@@ -908,6 +911,7 @@ export const ACTIONS = {
     if (s.calendar.day < a.trialReadyDay || a.prospects.length >= academyCapacity(a) || getUserClub(s).budget < CONFIG.YOUTH_TRIAL_COST) return s;
     return produce(s, (d) => {
       getUserClub(d).budget -= CONFIG.YOUTH_TRIAL_COST;
+      book(d, 'facilities', -CONFIG.YOUTH_TRIAL_COST);
       youthIntake(d, 'trial');
       d.academy.trialReadyDay = d.calendar.day + CONFIG.YOUTH_TRIAL_COOLDOWN;
     });
@@ -1047,6 +1051,7 @@ export const ACTIONS = {
     if (!cost || s.facilities.projects.some((pr) => pr.facility === facility) || getUserClub(s).budget < cost) return s;
     return produce(s, (d) => {
       getUserClub(d).budget -= cost;
+      book(d, 'building', -cost);
       const completeDay = d.calendar.day + def.buildDays;
       d.facilities.projects.push({ facility, toLevel: level + 1, startDay: d.calendar.day, completeDay });
       pushInbox(d, { category: 'facilities', title: `${def.label} upgrade started`, body: `Building work on "${def.levels[level + 1].name}" has begun at a cost of ${formatMoney(cost)}. Expected completion: ${gameDate(d.calendar.season, completeDay)} (${def.buildDays} days).` });

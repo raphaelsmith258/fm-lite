@@ -14,6 +14,7 @@
 //
 // Wage splits are settled weekly. Everything new lives on the player (`p.loanIn`, `p.loan.terms`) and in
 // `d.loans.in`, created on first use, so games without these loans are unchanged.
+import { book } from './money.js';
 import { CONFIG, isTransferWindow, seasonWindows } from '../config.js';
 import { getSquad, getUserClub } from '../selectors.js';
 import { clamp, formatMoney, gameDate, round1k, uid } from '../utils.js';
@@ -138,6 +139,7 @@ export function requestLoanIn(d, playerId, raw) {
   parent.tactics.bench = parent.tactics.bench.filter((id) => id !== p.id);
   user.playerIds.push(p.id);
   user.budget -= t.fee;
+  book(d, 'transfersOut', -t.fee);
   parent.budget += t.fee;
   p.loanIn = { fromClubId: parent.id, terms: t, season: d.calendar.season, day: d.calendar.day, until: endDay(d, t), startStarts: p.stats.starts || 0, startApps: p.stats.apps, startOvr: p.ovr, games0: userGamesPlayed(d), warnings: 0 };
   p.squadRole = 'Auto';
@@ -235,6 +237,7 @@ export function lendWithTerms(d, playerId, clubId, raw, { role }) {
   if (Array.isArray(p.transfers)) p.transfers.push({ season: d.calendar.season, day: d.calendar.day, from: user.name, to: host.name, fee: t.fee, loan: true });
   d.loans.out.push(playerId);
   user.budget += t.fee;
+  book(d, 'transfersIn', t.fee);
   host.budget -= t.fee;
   if (d.assistant && d.assistant.keep) d.assistant.keep = d.assistant.keep.filter((id) => id !== playerId);
   logNews(d, { type: 'loan', clubId, text: `${p.name} joins ${host.name} on loan from ${user.name}.` });
@@ -277,12 +280,14 @@ export function processLoans(d) {
     const parent = d.clubs[p.loanIn.fromClubId];
     const theirs = Math.round(p.wage * (1 - p.loanIn.terms.wagePct / 100));
     user.budget += theirs;
+    book(d, 'wages', theirs);
     if (parent) parent.budget -= theirs;
   });
   outs.filter((p) => p.loan).forEach((p) => {
     const host = d.clubs[p.loan.toClubId];
     const ours = Math.round(p.wage * (1 - p.loan.terms.wagePct / 100));
     user.budget -= ours;
+    book(d, 'wages', -ours);
     if (host) host.budget -= p.wage - ours;
   });
   // Promises we made: starts since the loan began against our games.

@@ -3,7 +3,7 @@ import { processNegotiations } from './negotiations.js';
 import { processSales } from './sales.js';
 import { processLoans, seasonEndLoans } from './loans.js';
 import { youthDay, youthSeasonStart } from './youth.js';
-import { boardMeeting, boardSeasonEnd, boardSeasonStart, ensureBoard, ultimatumAt } from './board.js';
+import { boardMeeting, boardSeasonEnd, boardSeasonStart, ensureBoard, leaguePlayed, ultimatumAt } from './board.js';
 import { book, moneyDay, moneyDefaults, moneyMatch, moneySeasonEnd, moneySeasonStart } from './money.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf, planSchedule } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
@@ -593,6 +593,7 @@ export const MODULES = [
           const user = getUserClub(d);
           const to = d.clubs[a.clubId];
           user.budget -= a.amount;
+          book(d, 'transfersOut', -a.amount);
           if (to) to.budget += a.amount;
           pushInbox(d, { category: 'finance', title: `Add-on paid: ${p.name}`, body: `${p.name} has made ${a.apps} appearances for us, triggering the ${formatMoney(a.amount)} add-on owed to ${to ? to.name : 'his former club'}.` });
           return false;
@@ -630,8 +631,9 @@ export const MODULES = [
       currentStint(d);
       if (d.manager.sacked || ctx.day % 7 !== 5) return;
       const conf = d.board.confidence;
-      if (conf <= 5 && ctx.day > 14) { sackManager(d, 'The board has lost all confidence.'); return; }
-      if (!d.manager.ultimatum && conf < ultimatumAt(d) && ctx.day > 20) { // 2.23: patience depends on the owner
+      const played = leaguePlayed(d); // 2.23.1: judged on games, not on pre-season
+      if (conf <= 5 && played >= 4) { sackManager(d, 'The board has lost all confidence.'); return; }
+      if (!d.manager.ultimatum && conf < ultimatumAt(d) && played >= 3) { // 2.23: patience depends on the owner
         d.manager.ultimatum = { games: 5, needWins: 2, played: 0, wins: 0, day: ctx.day };
         pushInbox(d, { category: 'board', title: '⚠️ Board ultimatum', body: 'The board has lost patience. We must win at least 2 of our next 5 matches, or you will be relieved of your duties.' });
       }
@@ -900,6 +902,7 @@ export const MODULES = [
             }
           }
           if (dm < 0) dm *= 1.45 - persVal(p, 'temp') * 0.045; // temperament: how hard setbacks hit
+          if (dm < 0) dm *= clamp(p.morale / 55, 0.4, 1); // 2.23.1: players already low sink more slowly (no death spirals)
           p.morale = clamp(Math.round(p.morale + dm), 1, 100);
         });
       });
@@ -1252,10 +1255,14 @@ export const MODULES = [
       if (ctx.day % 7 !== 0) return;
       Object.values(d.players).forEach((p) => {
         if (!p.clubId) return;
-        const diff = 60 - p.morale; // morale drifts back toward neutral over time
-        p.morale = clamp(p.morale + Math.sign(diff) * Math.min(2, Math.abs(diff)), 1, 100);
+        const diff = 60 - p.morale; // morale drifts back toward neutral over time (faster from rock bottom)
+        p.morale = clamp(p.morale + Math.sign(diff) * Math.min(p.morale < 35 ? 3 : 2, Math.abs(diff)), 1, 100);
       });
       weeklyContractReview(d);
+    },
+    // 2.23.1: pre-season is a fresh start: everyone's morale moves halfway back to neutral.
+    onSeasonStart(d) {
+      Object.values(d.players).forEach((p) => { if (p.clubId) p.morale = clamp(Math.round(60 + (p.morale - 60) * 0.5), 1, 100); });
     },
     onSeasonEnd(d) {
       getSquad(d, d.userClubId).forEach((p) => {

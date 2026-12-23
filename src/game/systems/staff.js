@@ -3,6 +3,7 @@
 // role is a weighted mix of them. A club's staff drive its player development (coaches, goalkeeping coach), injuries
 // and recovery (physio, fitness coach), academy intakes (head of youth), how fast tactics sink in (assistant) and
 // scouting (scouts). Staff have contracts, move between clubs, improve, age and retire.
+import { book } from './money.js';
 import { STAFF_EFFECTS, STAFF_ROLES, STAFF_WAGES, divNation, nameFor, randomNation } from '../config.js';
 import { clamp, formatMoney, pick, rand, randInt, uid } from '../utils.js';
 
@@ -304,6 +305,7 @@ export function seasonStaffChanges(d, { pushInbox, logNews }) {
       if (old) removeFromClub(d, old);
       const fee = staffCompensation(p);
       user.budget += fee;
+      book(d, 'staff', fee);
       removeFromClub(d, p);
       p.wage = staffDemand(p, p.role, club);
       addToClub(d, p, club.id, p.role, 3);

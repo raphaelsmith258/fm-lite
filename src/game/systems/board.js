@@ -88,9 +88,10 @@ export function seasonTrading(d) {
   const m = d.money;
   if (!m) return 0;
   const done = (m.history || []).filter((h) => h.season === d.calendar.season).reduce((t, h) => t + h.income - h.spend, 0);
-  const cur = m.month && m.month.season === d.calendar.season ? Object.entries(m.month.cats).filter(([k]) => k !== 'bank' && k !== 'owner').reduce((t, [, v]) => t + v, 0) : 0;
-  const owner = (m.history || []).filter((h) => h.season === d.calendar.season).reduce((t, h) => t + (h.cats.owner || 0), 0);
-  return done - owner + cur;
+  const skip = ['bank', 'owner', 'building']; // borrowing, owner money and building projects aren't trading
+  const cur = m.month && m.month.season === d.calendar.season ? Object.entries(m.month.cats).filter(([k]) => !skip.includes(k)).reduce((t, [, v]) => t + v, 0) : 0;
+  const extra = (m.history || []).filter((h) => h.season === d.calendar.season).reduce((t, h) => t + (h.cats.owner || 0) + (h.cats.building || 0), 0);
+  return done - extra + cur;
 }
 const squadOf = (d) => getUserClub(d).playerIds.map((id) => d.players[id]).filter(Boolean);
 const youthApps = (d) => squadOf(d).filter((p) => p.homegrown || p.age <= 21).reduce((t, p) => t + ((p.stats && p.stats.lapps) || 0), 0);
@@ -115,28 +116,35 @@ export function buildObjectives(d) {
   // Cup ambition grows with the club's standing in its division.
   const peers = clubsInDivision(d, userDivision(d)).sort((x, y) => y.reputation - x.reputation);
   const rank = peers.findIndex((c) => c.id === club.id);
-  let cupTarget = rank < 3 ? 3 : rank < peers.length / 2 ? 2 : 1;
-  if (phil.includes('win')) cupTarget += 1;
-  if (divTier(club.division || 1) >= 2) cupTarget = Math.max(1, cupTarget - 1);
+  // Cups are lotteries: win a round, or two for top clubs that want trophies (2.23.1, from playtests).
+  const cupTarget = phil.includes('win') && rank < 3 && divTier(club.division || 1) === 1 ? 2 : 1;
   list.push({ id: 'cup', kind: 'cup', weight: phil.includes('win') ? 2 : 1, wins: cupTarget, label: `Cup: ${['', 'win a round', 'win two rounds', 'reach the semi-finals', 'reach the final'][Math.min(cupTarget, 4)]}` });
+  // 2.23.1: targets scale with the wage bill (clubs usually trade at a profit, so "don't lose money" was too easy).
+  const annualWages = squadOf(d).reduce((t, p) => t + (p.wage || 0), 0) * 52;
+  const slack = round1k(annualWages * 0.6);
   if (phil.includes('stable') || (owner && owner.wealth <= 8)) {
-    list.push({ id: 'money', kind: 'money', weight: phil.includes('stable') ? 2 : 1, limit: 0, label: 'Finances: make a profit this season' });
+    const profit = round1k(annualWages * 0.25);
+    list.push({ id: 'money', kind: 'money', weight: phil.includes('stable') ? 2 : 1, limit: profit, slack, label: `Finances: make a profit of at least ${formatMoney(profit)}` });
+  } else if (owner && owner.wealth >= 14) {
+    const limit = round1k(owner.wealth * 20000);
+    list.push({ id: 'money', kind: 'money', weight: 1, limit: -limit, slack, label: `Finances: lose no more than ${formatMoney(limit)} this season` });
   } else {
-    const limit = round1k((owner ? owner.wealth : 10) * 40000);
-    list.push({ id: 'money', kind: 'money', weight: 1, limit: -limit, label: `Finances: lose no more than ${formatMoney(limit)} this season` });
+    list.push({ id: 'money', kind: 'money', weight: 1, limit: 0, slack, label: 'Finances: don\'t make a loss this season' });
   }
   if (phil.includes('youth')) {
     // Relative to the squad: what its young players would play anyway, plus roughly one more young starter.
     const games = leagueGames(d);
     const t = club.tactics || {};
     const xi = new Set(t.lineup || []); const bench = new Set(t.bench || []);
-    const natural = squadOf(d).reduce((sum, p) => sum + (p.homegrown || p.age <= 21 ? games * (xi.has(p.id) ? 0.85 : bench.has(p.id) ? 0.25 : 0.03) : 0), 0);
-    const apps = Math.max(12, Math.round((natural + games * 0.8) / 5) * 5);
+    const natural = squadOf(d).reduce((sum, p) => sum + (p.homegrown || p.age <= 21 ? games * (xi.has(p.id) ? 0.65 : bench.has(p.id) ? 0.2 : 0.03) : 0), 0);
+    const apps = Math.max(12, Math.round((natural + games * 0.5) / 5) * 5);
     list.push({ id: 'youth', kind: 'youth', weight: 2, apps, label: `Youth: ${apps} league appearances for academy graduates or players aged 21 and under` });
   }
   if (phil.includes('attack')) {
-    const goals = Math.round(leagueGames(d) * (1.15 + 0.4 * (1 - rank / Math.max(1, peers.length - 1)))); // 1.15–1.55 a game by standing
-    list.push({ id: 'goals', kind: 'goals', weight: 2, goals, label: `Style: score at least ${goals} league goals` });
+    // Relative to the league (scoring varies a lot between leagues and seasons): be among its top scorers,
+    // in line with the league target (2.23.1, from playtests).
+    const top = clamp(tg.targetPos, 2, Math.max(2, peers.length - 2));
+    list.push({ id: 'goals', kind: 'goals', weight: 2, top, label: `Style: be in the league's top ${top} for goals scored` });
   }
   if (phil.includes('young')) list.push({ id: 'age', kind: 'age', weight: 1, age: 26, label: 'Squad: average age under 26 at the end of the season' });
   return { season: d.calendar.season, list };
@@ -169,7 +177,7 @@ export function objectiveStatus(d, o, { atEnd = false, finalPos = 0 } = {}) {
     case 'money': {
       const net = seasonTrading(d);
       const now = `${net >= 0 ? 'Profit' : 'Loss'} so far: ${formatMoney(Math.abs(net))}`;
-      if (atEnd) return { status: net >= o.limit + 500000 ? 'exceeded' : net >= o.limit ? 'met' : 'missed', now };
+      if (atEnd) return { status: net >= o.limit + (o.slack || 500000) ? 'exceeded' : net >= o.limit ? 'met' : 'missed', now };
       // Judge the pace: a loss early in the season is normal (wages before prize money), so allow some slack.
       const slack = 300000 * (1 - share);
       return { status: net >= o.limit ? 'on' : net >= o.limit - slack ? 'risk' : 'behind', now };
@@ -183,12 +191,14 @@ export function objectiveStatus(d, o, { atEnd = false, finalPos = 0 } = {}) {
       return { status: share < 0.15 || pace >= o.apps ? 'on' : pace >= o.apps * 0.7 ? 'risk' : 'behind', now };
     }
     case 'goals': {
-      const gf = userRow(d).gf;
-      const now = `${gf} of ${o.goals} goals`;
-      if (atEnd) return { status: gf >= o.goals * 1.25 ? 'exceeded' : gf >= o.goals ? 'met' : 'missed', now };
-      if (gf >= o.goals) return { status: 'met', now };
-      const pace = gf / Math.max(0.05, share);
-      return { status: share < 0.15 || pace >= o.goals ? 'on' : pace >= o.goals * 0.85 ? 'risk' : 'behind', now };
+      const rows = computeTable(d);
+      const me = rows.find((r) => r.clubId === d.userClubId) || { gf: 0 };
+      const rank = rows.filter((r) => r.gf > me.gf).length + 1; // ties share the better place
+      const target = o.top || 3;
+      const now = `${me.gf} goals, ${ordinal(rank)} in the league`;
+      if (atEnd) return { status: rank === 1 && target > 1 ? 'exceeded' : rank <= target ? 'met' : 'missed', now };
+      if (share < 0.15) return { status: 'on', now };
+      return { status: rank <= target ? 'on' : rank <= target + 2 ? 'risk' : 'behind', now };
     }
     case 'age': {
       const a = avgAge(d);
@@ -276,6 +286,9 @@ export function ensureBoard(d) {
   if (!b.vision || !b.vision.some((v) => v.status === 'active')) addVision(d);
 }
 
+/** League games played so far this season (the board judges nobody on pre-season). */
+export const leaguePlayed = (d) => userRow(d).p;
+
 /** Confidence at which the board issues an ultimatum: impatient owners act sooner. */
 export const ultimatumAt = (d) => (d.board && d.board.owner ? clamp(33 - d.board.owner.patience, 14, 30) : 25);
 
@@ -316,7 +329,7 @@ export function boardSeasonEnd(d, ctx) {
     if (pr.done) { v.status = 'achieved'; v.closed = d.calendar.season; delta += 6; visionNotes.push(`Vision achieved: ${v.label}.`); }
     else if (d.calendar.season >= v.deadline) { v.status = 'failed'; v.closed = d.calendar.season; delta -= Math.round(8 * missMult); visionNotes.push(`Vision failed: ${v.label}.`); }
   });
-  delta = clamp(delta, -18, 12); // the league review already moved confidence: this is the rest of the picture
+  delta = clamp(delta, -12, 10); // the league review already moved confidence: this is the rest of the picture
   const before = b.confidence;
   b.confidence = clamp(Math.round(b.confidence + delta), 0, 100);
   (b.reviews = b.reviews || []).push({ season: d.calendar.season, pos: finalPos, target: (b.objectives.list.find((o) => o.kind === 'league') || {}).targetPos, before, after: b.confidence, graded });
@@ -330,7 +343,12 @@ export function boardSeasonEnd(d, ctx) {
 
 export function boardSeasonStart(d) {
   const b = d.board;
-  if (b.owner && b.owner.since < d.calendar.season && br(d) < 0.06) takeover(d);
+  if (b.owner && b.owner.since < d.calendar.season && br(d) < 0.04) takeover(d);
+  // 1. A new season is a fresh start: the board gives a manager who survived the summer one last chance.
+  if (b.confidence < 15) {
+    b.confidence = 15;
+    pushInbox(d, { category: 'board', title: 'The board gives you one last chance', body: `After last season the board came close to replacing you. They have decided to keep you, but confidence is at ${b.confidence}/100: a poor start will bring an ultimatum.` });
+  }
   b.objectives = buildObjectives(d);
   b.requests = { season: d.calendar.season, used: {} };
   addVision(d);
@@ -371,7 +389,7 @@ export const REQUESTS = {
   time: { label: 'Ask for more time', desc: 'During an ultimatum: three more games to turn it around.', once: false },
   vision: { label: 'Ask to change a long-term goal', desc: 'Swap one vision goal for another. Costs confidence.', once: true },
 };
-export const fundsAmount = (d) => round1k((d.board.owner ? d.board.owner.wealth : 8) * 25000 * (1 + getUserClub(d).reputation / 100));
+export const fundsAmount = (d) => round1k((d.board.owner ? d.board.owner.wealth : 8) * 16000 * (1 + getUserClub(d).reputation / 100));
 const used = (d, k) => d.board.requests && d.board.requests.season === d.calendar.season && d.board.requests.used[k];
 
 /** Whether a request can be made now, and the likely answer (shown to the player: the board is predictable). */
@@ -488,7 +506,7 @@ function fundUpgrade(d, facility) {
   const half = round1k(opt.cost / 2);
   if (club.budget < opt.cost - half) return { ok: false, text: `We need ${formatMoney(opt.cost - half)} for our half.` };
   club.budget -= opt.cost - half;
-  book(d, 'facilities', -(opt.cost - half));
+  book(d, 'building', -(opt.cost - half));
   if (facility === 'academy') d.academy.level += 1;
   else {
     const def = FACILITIES[facility];

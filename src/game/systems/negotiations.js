@@ -14,6 +14,7 @@
 // Save data: `d.negotiations` = { deals: [...], blocks: { playerId: { season, day } } }, created on your first bid,
 // so games that never negotiate are unchanged (the determinism fingerprint depends on that).
 // Free agents and the old quick paths keep their instant behaviour.
+import { book } from './money.js';
 import { CONFIG, SQUAD_ROLES, isTransferWindow, nextWindowStart, seasonWindows } from '../config.js';
 import { defaultContract, squadStrength } from '../factories.js';
 import { askingPriceFor, getUserClub } from '../selectors.js';
@@ -154,6 +155,7 @@ export function completeUserSigning(d, playerId, deal, terms = null) {
     target.contract = { ...defaultContract(), lastOfferSeason: d.calendar.season, lastOfferDay: d.calendar.day };
     const club = getUserClub(d);
     club.budget -= (terms.bonus || 0) + (terms.agentFee || 0);
+    book(d, 'transfersOut', -((terms.bonus || 0) + (terms.agentFee || 0)));
   }
   d.scouting.knownPlayers[playerId] = true;
   if (deal.addOn && sellerId) target.addOns = [{ clubId: sellerId, apps: deal.addOn.apps, amount: deal.addOn.amount }];

@@ -13,6 +13,7 @@
 //     be stepping down can refuse), and the buyer can pull out after a medical. Then he moves.
 //   - Player reaction: turning down a good bid from a bigger club upsets him.
 // Everything is stored on the bid messages (`action.kind = 'transferOffer'`), so there's no new save data.
+import { book } from './money.js';
 import { CONFIG } from '../config.js';
 import { defaultContract } from '../factories.js';
 import { getSquad, getUserClub } from '../selectors.js';
@@ -299,6 +300,7 @@ export function processSales(d) {
       const buyer = d.clubs[ao.buyerId];
       if (buyer) buyer.budget -= ao.amount;
       getUserClub(d).budget += ao.amount;
+      book(d, 'transfersIn', ao.amount);
       pushInbox(d, { category: 'finance', title: `Add-on received: ${p.name}`, body: `${p.name} has played ${ao.apps} games for ${buyer ? buyer.name : 'his new club'}, so we receive the ${formatMoney(ao.amount)} add-on.`, ref: { playerId: p.id } });
       delete p.saleAddOn;
     });
