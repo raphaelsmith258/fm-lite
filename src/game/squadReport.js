@@ -1,5 +1,5 @@
 // FM-Lite · game/squadReport.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { CONFIG, FACILITIES, FORMATIONS, POSITIONS, POSITION_NAMES, moraleTier, sharpOf } from './config.js';
+import { CONFIG, FACILITIES, FORMATIONS, POSITIONS, POSITION_NAMES, moraleTier, planSchedule, sharpOf } from './config.js';
 import { autoSelectLineup } from './engine/match.js';
 import { positionFactor } from './engine/tactics.js';
 import { clubsInDivision, prospectRange } from './factories.js';
@@ -151,9 +151,9 @@ export function buildSquadReport(s) {
       actions: [{ label: 'Open tactics', kind: 'goto', payload: 'tactics' }] });
   }
   const fringe = squad.filter((p) => !xiSet.has(p.id) && p.injuryDays <= 0 && sharpOf(p) < 64);
-  if (fringe.length >= 6 && (!s.training || s.training.trainingSchedule !== 'Match Practice')) {
+  if (fringe.length >= 6 && (!s.training || !planSchedule(s.training).practice)) {
     add({ severity: 'low', category: 'Fitness', title: `${fringe.length} squad players are losing sharpness`,
-      detail: 'Players who aren\'t getting games drift down to about 62% sharpness. Rotate in cup games, or switch training to Match Practice to keep them at up to 80% (at some cost to skill growth).',
+      detail: 'Players who aren\'t getting games drift down to about 62% sharpness. Rotate in cup games, or add two Match Practice sessions to the training week to keep them at up to 80% (at some cost to skill growth).',
       actions: [{ label: 'Training', kind: 'goto', payload: 'training' }] });
   }
 

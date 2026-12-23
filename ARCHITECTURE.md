@@ -404,6 +404,25 @@ the test tools (and, later, background simulation) work.
   money changes move both hashes. With the three new flows switched off, RESULTS matched the pre-finance build
   exactly.
 
+
+## 2.21 Training
+
+- **Weekly plan** (`config.js`): `TRAINING_SESSIONS` (8 session types, each with growth per GK/DEF/MID/FWD, recovery, injury),
+  `PRESET_PLANS` (the 5 old schedules as 5 sessions each), `INTENSITY` (Low / Normal / High) and `PREP_FOCI`.
+  `planSchedule(training)` returns the old preset object exactly when the plan is an unchanged preset at Normal, so
+  untouched games are bit-identical. Otherwise it averages the sessions and adds `practice` (2+ Match Practice keeps
+  sharpness), `famMult` (tactics learning), `declineMult` (veterans), `prep`, `setPieces`, `morale`.
+- **Used by**: daily recovery and sharpness (fun.js), tactic familiarity, weekly development and the High-intensity
+  morale cost (aiSquads.js, floor 45), squad report advice, the training calendar.
+- **Match preparation**: `matchPrepFor(training)` gives `{att, def, sp}` for the user's next match (needs Match Prep
+  sessions). Applied in `createMatch` as `m.prep`; teamStrength multiplies att/def; set-piece headers and direct free
+  kicks in `engine/tactics.js` add `sp` to the on-target chance. AI sides have no `m.prep`.
+- **Unit coaches**: `training.coachUnits {personId: DEF|MID|FWD}` and `coachUnitEffect` in staff.js. The coach's unit
+  gets his own level +6%, units without a coach -4%. Departed coaches are ignored.
+- **Actions**: SET_TRAINING_PLAN {plan, intensity}, SET_PREP_FOCUS {focus}, ASSIGN_COACH {personId, unit}.
+  SET_TRAINING_SCHEDULE resets to a preset. All new fields are created only when used.
+- **UI**: `ui/panels/TrainingPlan.jsx` (presets, 5 day slots, intensity, live effects, match prep, coaches).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

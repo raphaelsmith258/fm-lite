@@ -59,6 +59,20 @@ export function staffEffectFor(s, clubId, key) {
 }
 export const userStaffEffect = (s, key) => staffEffectFor(s, s.userClubId, key);
 
+/** 2.21: coaches assigned to units (training.coachUnits = { personId: 'DEF' | 'MID' | 'FWD' }). A unit with its own
+ * coach develops at that coach's level plus 6%; the other units drop 4% below the usual shared level. Returns null
+ * when nothing is assigned (the usual shared effect applies). */
+export function coachUnitEffect(s, clubId, group) {
+  const units = s.training && s.training.coachUnits;
+  if (!units || clubId !== s.userClubId || !Object.keys(units).length) return null;
+  const coaches = staffInRole(s, clubId, 'coach').slice(0, STAFF_ROLES.coach.slots);
+  if (!coaches.some((c) => units[c.id] && units[c.id] !== 'All')) return null; // a departed coach's old unit counts for nothing
+  const mine = coaches.filter((c) => units[c.id] === group);
+  if (!mine.length) return staffEffectFor(s, clubId, 'coach') * 0.96;
+  const best = Math.max(...mine.map((c) => roleRating(c, 'coach')));
+  return interpEffect(STAFF_EFFECTS.coach, effectLevel(best)) * 1.06;
+}
+
 /** What a role does at a given rating, in words. */
 export function staffEffectText(role, rating) {
   const lv = effectLevel(rating);

@@ -1,13 +1,14 @@
 // FM-Lite · ui/screens/Training.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { Check, ClipboardList, Dumbbell, Minus, Target, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useState } from 'react';
-import { INDIVIDUAL_FOCI, POSITIONS, TRAINING_SCHEDULES, sharpOf } from '../../game/config.js';
+import { INDIVIDUAL_FOCI, POSITIONS, TRAINING_SCHEDULES, planSchedule, sharpOf } from '../../game/config.js';
 import { getSquad, getUserClub } from '../../game/selectors.js';
 import { weeklyDevelopmentGain } from '../../game/systems/aiSquads.js';
 import { gameDate, sortByPosition } from '../../game/utils.js';
 import { MatchRating, PlayerName, matchRatingTone } from '../panels/Features.jsx';
 import { Panel, PosBadge, RatingBadge, Segmented, SharpnessBadge } from '../primitives.jsx';
 import { TrainingCalendar } from '../shell/App.jsx';
+import { TrainingPlanPanel } from '../panels/TrainingPlan.jsx';
 
 
 
@@ -23,7 +24,8 @@ export function TrendIcon({ gain }) {
 
 export function TrainingTab({ state, dispatch, ui }) {
   const club = getUserClub(state);
-  const schedule = state.training.trainingSchedule;
+  const plan = planSchedule(state.training); // 2.21
+  const schedule = plan.name === 'Custom' || plan.intensity !== 'Normal' ? plan : state.training.trainingSchedule;
   const report = state.training.lastReport;
   const [posFilter, setPosFilter] = useState('ALL');
   const squad = getSquad(state, club.id).filter((p) => posFilter === 'ALL' || p.position === posFilter).sort(sortByPosition);
@@ -32,31 +34,8 @@ export function TrainingTab({ state, dispatch, ui }) {
   return (
     <div className="space-y-4">
       <TrainingCalendar state={state} ui={ui} />
-      <Panel title="Weekly Team Focus" icon={Dumbbell}
-        right={<span className="text-xs text-slate-400">Next training report in <span className="font-semibold text-slate-100">{daysToSession} day{daysToSession === 1 ? '' : 's'}</span></span>}>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {Object.entries(TRAINING_SCHEDULES).map(([name, sched]) => {
-            const active = schedule === name;
-            return (
-              <button key={name} type="button"
-                onClick={() => { dispatch({ type: 'SET_TRAINING_SCHEDULE', payload: { schedule: name } }); ui.notify(`Training schedule set to ${name}.`); }}
-                className={`rounded-lg border p-3 text-left transition ${active ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-800 bg-slate-950/50 hover:border-slate-600'}`}>
-                <div className="flex items-center justify-between">
-                  <span className={`font-semibold ${active ? 'text-emerald-300' : 'text-slate-100'}`}>{name}</span>
-                  {active && <Check className="h-4 w-4 text-emerald-400" />}
-                </div>
-                <p className="mt-1 text-xs text-slate-400">{sched.desc}</p>
-                <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-semibold">
-                  {POSITIONS.map((pos) => (
-                    <span key={pos} className={`rounded px-1.5 py-0.5 ${sched.growth[pos] > 1 ? 'bg-emerald-500/20 text-emerald-300' : sched.growth[pos] < 1 ? 'bg-slate-700 text-slate-400' : 'bg-slate-800 text-slate-300'}`}>{pos} ×{sched.growth[pos]}</span>
-                  ))}
-                  <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">Recovery {sched.recovery >= 0 ? '+' : ''}{sched.recovery}/day</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </Panel>
+      <TrainingPlanPanel state={state} dispatch={dispatch} ui={ui} />
+      <p className="-mt-2 text-right text-xs text-slate-400">Next training report in <span className="font-semibold text-slate-100">{daysToSession} day{daysToSession === 1 ? '' : 's'}</span></p>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <span id="anchor-individual" className="block scroll-mt-40" />

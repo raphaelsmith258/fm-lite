@@ -11,7 +11,7 @@ import { BACKGROUND_ACTIONS, runInBackground } from './simClient.js';
 import { LeagueDetailModal } from '../panels/LeagueDetail.jsx';
 import { StaffProfileModal, StaffStars } from '../panels/Staff.jsx';
 import { roleRating, staffInRole } from '../../game/systems/staff.js';
-import { CONFIG, DIVISION_NAMES, FORMATIONS, applySeasonCalendar, isTransferWindow, nextWindowStart, posName } from '../../game/config.js';
+import { CONFIG, DIVISION_NAMES, FORMATIONS, applySeasonCalendar, isTransferWindow, nextWindowStart, planSchedule, posName } from '../../game/config.js';
 import { AI, createMatch, setMatchTactics, tidyUserLineup } from '../../game/engine/match.js';
 import { DEFAULT_INSTR, DPOS, ROLES, dposFamiliarity, instrOf, likelyXI, predictAiPlan, slotDpos, slotRatingFor, slotRole } from '../../game/engine/tactics.js';
 import { boardExpectation } from '../../game/factories.js';
@@ -335,6 +335,7 @@ export const SESSION_POOLS = {
   'Match Practice': [['Match Practice', 'tactical'], ['In Possession Shape', 'tactical'], ['Out of Possession Shape', 'tactical'], ['Team Shape', 'tactical']],
   'Fitness & Recovery': [['Recovery', 'recovery'], ['Light Conditioning', 'physical'], ['Endurance', 'physical'], ['Pool Recovery', 'recovery']],
 };
+export const PLAN_TONE = { Attacking: 'attack', Defending: 'defend', Tactical: 'tactical', Physical: 'physical', 'Match Practice': 'tactical', 'Set Pieces': 'prep', 'Match Prep': 'prep', Recovery: 'recovery' };
 export const MATCH_PREP = [['Opposition Analysis', 'prep'], ['Set Pieces', 'prep'], ['Team Shape', 'tactical']];
 
 export const dayDate = (season, day) => { const d = new Date(Date.UTC(CONFIG.START_YEAR + season - 1, 7, 1)); d.setUTCDate(d.getUTCDate() + day - 1); return d; };
@@ -344,6 +345,13 @@ export function trainingDay(state, day, fixturesByDay) {
   if (fx) return { match: fx };
   if (fixturesByDay[day - 1]) return { sessions: [['Recovery', 'recovery'], ['Rest', 'rest'], ['Rest', 'rest']] };
   if (fixturesByDay[day + 1]) return { sessions: MATCH_PREP };
+  const plan = planSchedule(state.training);
+  if (plan.name === 'Custom') { // 2.21: a custom week shows its own sessions, Mon-Fri
+    const dow = (dayDate(state.calendar.season, day).getUTCDay() + 6) % 7;
+    if (dow > 4) return { sessions: [['Rest', 'rest'], ['Light Conditioning', 'physical'], ['Rest', 'rest']] };
+    const sess = plan.plan[dow];
+    return { sessions: [[sess, PLAN_TONE[sess] || 'tactical'], ['Team Shape', 'tactical'], [plan.intensity === 'Low' ? 'Rest' : 'Light Conditioning', plan.intensity === 'Low' ? 'rest' : 'physical']] };
+  }
   const pool = SESSION_POOLS[state.training.trainingSchedule] || SESSION_POOLS.Balanced;
   const k = (day * 3 + Math.floor(day / 7)) % pool.length;
   return { sessions: [pool[k], pool[(k + 2) % pool.length], (day % 3 === 0 ? ['Rest', 'rest'] : pool[(k + 4) % pool.length])] };
@@ -378,7 +386,7 @@ export function TrainingCalendar({ state, ui }) {
           <button type="button" className="rounded-md bg-white/5 p-1.5 text-slate-300 hover:bg-white/10" onClick={() => setOffset((o) => o - 1)}><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" className="rounded-md bg-white/5 p-1.5 text-slate-300 hover:bg-white/10" onClick={() => setOffset((o) => o + 1)}><ChevronRight className="h-4 w-4" /></button>
           <span className="text-sm font-bold text-white">{monthLabel}</span>
-          <span className="ml-2 rounded bg-white/5 px-2 py-0.5 text-[11px] text-slate-300">Schedule: <span className="font-semibold text-white">{state.training.trainingSchedule}</span></span>
+          <span className="ml-2 rounded bg-white/5 px-2 py-0.5 text-[11px] text-slate-300">Schedule: <span className="font-semibold text-white">{planSchedule(state.training).name}{planSchedule(state.training).intensity !== 'Normal' ? ` · ${planSchedule(state.training).intensity}` : ''}</span></span>
           {offset !== 0 && <button type="button" className="ml-auto rounded-md bg-white/5 px-2.5 py-1 text-[12px] text-slate-200 hover:bg-white/10" onClick={() => setOffset(0)}>Today</button>}
         </div>
         <div className="grid grid-cols-7 gap-1.5 text-[11px] text-slate-500">
@@ -1073,7 +1081,7 @@ export function ControlStrip({ section, state, ui }) {
     { icon: ArrowLeftRight, title: 'Transfer Window', line: windowOpen ? 'Open' : nws ? `Opens ${gameDate(state.calendar.season, nws)}` : 'Closed', tone: windowOpen ? 'text-emerald-300' : undefined, go: 'rec.buy' },
   ];
   if (section === 'training') tiles = [
-    { icon: Dumbbell, title: 'Schedule', line: `${state.training.trainingSchedule} week`, go: 'training.overview' },
+    { icon: Dumbbell, title: 'Schedule', line: `${planSchedule(state.training).name} week${planSchedule(state.training).intensity !== 'Normal' ? ` · ${planSchedule(state.training).intensity}` : ''}`, go: 'training.overview' },
     { icon: Activity, title: 'Training Performances', line: report ? `${report.improved ? report.improved.length : 0} improving` : 'No report yet', go: 'training.overview' },
     { icon: Telescope, title: 'Next Opposition', line: nextLine, go: 'tactics.opposition' },
     { icon: Users, title: 'Individual Training', line: 'Focus and development', go: 'training.individual' },

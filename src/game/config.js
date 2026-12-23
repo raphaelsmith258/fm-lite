@@ -723,6 +723,85 @@ export const TRAINING_SCHEDULES = {
     growth: { GK: 0.4, DEF: 0.4, MID: 0.4, FWD: 0.4 }, recovery: 3, injury: 0.002,
   },
 };
+/* ---------- weekly training plan (2.21) ---------- */
+// A week is five sessions. Each session type has growth multipliers per position group, a recovery and an injury
+// contribution. They are calibrated so the old presets come out the same: the Balanced week averages growth 1,
+// recovery 0, injury 0.006. While the user is on an unchanged preset at normal intensity, the old preset numbers
+// are used directly, so a game that never touches the plan trains exactly as before.
+export const TRAINING_SESSIONS = {
+  Attacking: { desc: 'Finishing and attacking movement. Forwards and midfielders improve fastest.', growth: { GK: 0.5, DEF: 0.6, MID: 1.4, FWD: 1.8 }, recovery: -0.2, injury: 0.0014 },
+  Defending: { desc: 'Shape, marking and goalkeeping. Defenders and keepers improve fastest.', growth: { GK: 1.9, DEF: 1.8, MID: 0.8, FWD: 0.6 }, recovery: -0.2, injury: 0.0014 },
+  Tactical: { desc: 'Walk-throughs of your tactic. The squad learns it faster.', growth: { GK: 1, DEF: 1, MID: 1, FWD: 1 }, recovery: 0.3, injury: 0.0008 },
+  Physical: { desc: 'Conditioning work. Slows veterans\' decline but tires players.', growth: { GK: 0.8, DEF: 0.8, MID: 0.8, FWD: 0.8 }, recovery: -0.4, injury: 0.0016 },
+  'Match Practice': { desc: 'Practice games. Two or more keep squad players sharp.', growth: { GK: 0.8, DEF: 0.8, MID: 1, FWD: 0.8 }, recovery: 0.5, injury: 0.0008 },
+  'Set Pieces': { desc: 'Corners and free kicks: better chances from set pieces in matches.', growth: { GK: 0.7, DEF: 0.7, MID: 0.7, FWD: 0.7 }, recovery: 0.2, injury: 0.0008 },
+  'Match Prep': { desc: 'Prepares the next match using your preparation focus.', growth: { GK: 0.6, DEF: 0.6, MID: 0.6, FWD: 0.6 }, recovery: 0.3, injury: 0.0006 },
+  Recovery: { desc: 'Rest and recovery. Fitness returns faster, almost no injuries, little growth.', growth: { GK: 0.3, DEF: 0.3, MID: 0.3, FWD: 0.3 }, recovery: 1.2, injury: 0.0001 },
+};
+export const PRESET_PLANS = {
+  Balanced: ['Attacking', 'Defending', 'Tactical', 'Physical', 'Match Practice'],
+  'Attacking & Finishing': ['Attacking', 'Attacking', 'Tactical', 'Physical', 'Match Practice'],
+  'Defensive Shape': ['Defending', 'Defending', 'Tactical', 'Physical', 'Match Practice'],
+  'Match Practice': ['Match Practice', 'Match Practice', 'Match Practice', 'Tactical', 'Physical'],
+  'Fitness & Recovery': ['Recovery', 'Recovery', 'Physical', 'Tactical', 'Recovery'],
+};
+export const INTENSITY = {
+  Low: { growth: 0.8, injury: 0.5, recovery: 1, morale: 0, desc: 'Slower progress, fresher players, half the training injuries.' },
+  Normal: { growth: 1, injury: 1, recovery: 0, morale: 0, desc: 'The standard load.' },
+  High: { growth: 1.2, injury: 1.8, recovery: -1.5, morale: -1, desc: '20% faster progress, but nearly twice the injuries, slower recovery and grumbling.' },
+};
+export const PREP_FOCI = {
+  None: { desc: 'No special preparation.' },
+  Attacking: { desc: 'Rehearse attacking patterns: a stronger attack next match.' },
+  Defensive: { desc: 'Drill the back line: a tighter defence next match.' },
+  Opposition: { desc: 'Study the opponent: a little stronger at both ends.' },
+  'Set Pieces': { desc: 'Rehearse routines: better set-piece chances next match.' },
+};
+const count = (plan, k) => plan.filter((x) => x === k).length;
+
+/** The user's week as a schedule object (same shape as TRAINING_SCHEDULES entries, plus extras). Pure. */
+export function planSchedule(training) {
+  const t = training || {};
+  const name = t.trainingSchedule || 'Balanced';
+  const intensity = INTENSITY[t.intensity] ? t.intensity : 'Normal';
+  const plan = Array.isArray(t.plan) && t.plan.length === 5 && t.plan.every((x) => TRAINING_SESSIONS[x]) ? t.plan : PRESET_PLANS[name] || PRESET_PLANS.Balanced;
+  const preset = TRAINING_SCHEDULES[name] && (!t.plan || PRESET_PLANS[name].join() === plan.join());
+  const n = (k) => count(plan, k);
+  const extras = {
+    plan, intensity, name: preset ? name : 'Custom',
+    practice: preset ? name === 'Match Practice' : n('Match Practice') >= 2,
+    famMult: preset ? 1 : [0.8, 1, 1.3, 1.6, 1.8, 2][n('Tactical')],
+    declineMult: preset ? (name === 'Fitness & Recovery' ? 0.8 : 1) : Math.max(0.6, 1 - 0.1 * n('Physical') - 0.04 * n('Recovery')),
+    prep: n('Match Prep'), setPieces: n('Set Pieces'),
+    morale: INTENSITY[intensity].morale,
+  };
+  if (preset && intensity === 'Normal') return { ...TRAINING_SCHEDULES[name], ...extras };
+  const I = INTENSITY[intensity];
+  const growth = {};
+  ['GK', 'DEF', 'MID', 'FWD'].forEach((g) => { growth[g] = (plan.reduce((sum, k) => sum + TRAINING_SESSIONS[k].growth[g], 0) / 5) * I.growth; });
+  return {
+    desc: 'Your own week.',
+    growth,
+    recovery: plan.reduce((sum, k) => sum + TRAINING_SESSIONS[k].recovery, 0) + I.recovery,
+    injury: plan.reduce((sum, k) => sum + TRAINING_SESSIONS[k].injury, 0) * I.injury,
+    ...extras,
+  };
+}
+
+/** The boost the user's preparation gives in the next match: { att, def, sp } or null (no change at all). Pure. */
+export function matchPrepFor(training) {
+  if (!training || (!training.plan && !training.prepFocus)) return null;
+  const sch = planSchedule(training);
+  const k = Math.min(2, sch.prep);
+  const focus = training.prepFocus || 'None';
+  const out = { att: 1, def: 1, sp: Math.min(2, sch.setPieces) * 0.015 };
+  if (k && focus === 'Attacking') out.att = 1 + 0.02 * k;
+  if (k && focus === 'Defensive') out.def = 1 + 0.02 * k;
+  if (k && focus === 'Opposition') { out.att = 1 + 0.01 * k; out.def = 1 + 0.01 * k; }
+  if (k && focus === 'Set Pieces') out.sp += 0.03 * k;
+  return out.att === 1 && out.def === 1 && !out.sp ? null : out;
+}
+
 export const INDIVIDUAL_FOCI = {
   None: { desc: 'Follows the team schedule only.' },
   'Youth Development': { desc: 'Under-23s only: +40% growth.', maxAge: 23 },

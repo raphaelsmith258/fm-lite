@@ -663,7 +663,8 @@ export function resolveDelivery(m, att, def, S, kind, taker) {
   // Won the header.
   m.stats.shots[att] += 1;
   const head = ta ? (ta[AI.heading] * 2 + ta[AI.strength] + ta[AI.composure]) / 4 : 10;
-  const onTarget = clamp(0.38 + (head - 11) * 0.025, 0.22, 0.6);
+  const spPrep = m.prep && m.prep[att] ? m.prep[att].sp || 0 : 0; // 2.21: rehearsed set pieces (absent = no change)
+  const onTarget = clamp(0.38 + (head - 11) * 0.025 + spPrep, 0.22, 0.6 + spPrep);
   const gr = gk ? (A(gk.pid, 'reflexes') * 2 + A(gk.pid, 'aerial')) / 3 : 6;
   const quality = chanceQuality();
   const goalP = clamp(0.3 * Math.pow((5 + 4.5 * head) / (5 + 4.5 * gr), 1.3) * quality, 0.03, 0.85);
@@ -720,7 +721,8 @@ export function resolveFreeKick(m, att, def, S) {
       const ga = gk && m.playerInfo[gk.pid].a;
       const gr = ga ? (ga[AI.reflexes] * 2 + ga[AI.handling]) / 3 : 6;
       m.stats.shots[att] += 1;
-      const fkOn = clamp(0.3 + (skill - 11) * 0.03, 0.12, 0.55);
+      const fkPrep = m.prep && m.prep[att] ? m.prep[att].sp || 0 : 0; // 2.21
+      const fkOn = clamp(0.3 + (skill - 11) * 0.03 + fkPrep, 0.12, 0.55 + fkPrep);
       const fkQ = chanceQuality();
       const fkGoal = clamp(0.24 * Math.pow((5 + 4.5 * skill) / (5 + 4.5 * gr), 1.6) * fkQ, 0.02, 0.7);
       const tag = { setPiece: 'fk', buildUp: 'attack', shot: makeShot('fk', fkOn * fkGoal, fkQ) };

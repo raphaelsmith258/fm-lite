@@ -1,5 +1,5 @@
 // FM-Lite · game/engine/match.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { CONFIG, FORMATIONS, GOAL_LINES, MENTALITY, MISS_LINES, PLAY_LINES, PRESSING, ROLE_ASSIST_WEIGHT, ROLE_SHOT_WEIGHT, SAVE_LINES, moraleTier, sharpFactor, sharpOf } from '../config.js';
+import { CONFIG, FORMATIONS, GOAL_LINES, MENTALITY, MISS_LINES, PLAY_LINES, PRESSING, ROLE_ASSIST_WEIGHT, ROLE_SHOT_WEIGHT, SAVE_LINES, moraleTier, sharpFactor, sharpOf, matchPrepFor } from '../config.js';
 import { DEFAULT_INSTR, DPOS_STYLE, DUTY_FX, INSTRUCTIONS, ROLES, SET_PIECE_DEFAULTS, aiInGameTactics, aiPlan, aiPlayerInstructions, aiSetPieces, chanceQuality, dposFamiliarity, instrOf, makeShot, matchProfile, piOf, piShotWeight, positionFactor, resolveCorner, resolveFreeKick, roleSlotValue, sideMods, slotDpos, slotDuty, slotRatingFor, slotRole, spOf, spTaker, transitionFactor, turnoverRate } from './tactics.js';
 import { getSquad, isAvailable, loaneesAt } from '../selectors.js';
 import { isDerby, personaAdjust } from '../systems/fun.js';
@@ -294,6 +294,12 @@ export function createMatch(state, fixture) {
     motm: null,
     appeared: { home: [], away: [] },
   };
+  // 2.21: the user's match preparation (only when it changes something, so other matches are untouched).
+  const prep = matchPrepFor(state.training);
+  if (prep) {
+    if (fixture.homeId === state.userClubId) m.prep = { home: prep };
+    else if (fixture.awayId === state.userClubId) m.prep = { away: prep };
+  }
   SIDES.forEach((side) => {
     const club = side === 'home' ? home : away;
     const isUser = club.id === state.userClubId;
@@ -445,8 +451,9 @@ export function teamStrength(m, side) {
   const tk = m.talk && m.talk[side];
   const mods = sideMods(m, side);
   const sh = shoutFx(m, side);
-  const ta = (tk ? tk.att : 1) * mods.att * (sh ? sh.att : 1);
-  const td = (tk ? tk.def : 1) * mods.def * (sh ? sh.def : 1);
+  const pr = m.prep && m.prep[side]; // 2.21: match preparation from the training plan (absent = no change)
+  const ta = (tk ? tk.att : 1) * mods.att * (sh ? sh.att : 1) * (pr ? pr.att : 1);
+  const td = (tk ? tk.def : 1) * mods.def * (sh ? sh.def : 1) * (pr ? pr.def : 1);
   const tm = mods.mid;
   return {
     attack: (avg(g.FWD) * 0.6 + avg(g.MID) * 0.4) * manpower * ta,
@@ -564,6 +571,7 @@ export function resolveChance(m, att, def, S, prevPossession, opts = {}) {
   if (!penalty && shootPi === 'More') edge += ((A(shooter.pid, 'longShots') || 10) - 13) * 0.012; // speculative efforts
   if (!penalty && shootPi === 'Less') edge += 0.03; // only shoots from good positions
   if (!penalty && mD.marked && mD.marked[shooter.pid]) edge -= (1 - mD.marked[shooter.pid]) * 0.15; // closely marked
+  if (opts.setPiece && m.prep && m.prep[att] && m.prep[att].sp) edge += m.prep[att].sp; // 2.21: rehearsed set pieces
   const onTargetP = penalty ? 0.84 : clamp(0.36 + (sr - S[def].defense) / 160 + edge, 0.2, 0.62);
   const quality = penalty ? 1 : chanceQuality();
   const goalP = penalty ? clamp(0.8 * Math.pow(sr / gr, 0.3), 0.6, 0.9) : clamp(0.31 * Math.pow(sr / gr, 1.2) * quality, 0.03, 0.85);

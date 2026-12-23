@@ -1,5 +1,6 @@
 // FM-Lite · game/systems/aiSquads.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { CONFIG, DIV_IDS, activeDivs, seasonWeekScale, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, NEED_REASONS, POSITIONS, POSITION_NAMES, TRAINING_SCHEDULES, isTransferWindow, posName } from '../config.js';
+import { coachUnitEffect } from './staff.js';
+import { CONFIG, DIV_IDS, activeDivs, seasonWeekScale, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, NEED_REASONS, POSITIONS, POSITION_NAMES, TRAINING_SCHEDULES, isTransferWindow, posName, planSchedule } from '../config.js';
 import { staffEffectFor } from './staff.js';
 import { autoSelectLineup } from '../engine/match.js';
 import { PERS, positionFactor } from '../engine/tactics.js';
@@ -256,7 +257,8 @@ export const seasonalDecline = (p) => (p.age < vetStartAge(p) ? 0 : Math.round((
  */
 export function weeklyDevelopmentGain(p, schedule, isUser, facilityMult = 1) {
   const DEV = CONFIG.DEV;
-  const sched = TRAINING_SCHEDULES[isUser ? schedule : 'Balanced'] || TRAINING_SCHEDULES.Balanced;
+  // 2.21: `schedule` may be the user's plan object (planSchedule) or a preset name.
+  const sched = !isUser ? TRAINING_SCHEDULES.Balanced : typeof schedule === 'object' ? schedule : TRAINING_SCHEDULES[schedule] || TRAINING_SCHEDULES.Balanced;
   const focus = isUser ? p.trainingFocus : 'None';
   const form = p.form && p.form.length ? average(p.form.slice(-3)) : 6.5;
   const seasonRating = p.ratingCount ? p.avgRating : form;
@@ -268,6 +270,7 @@ export function weeklyDevelopmentGain(p, schedule, isUser, facilityMult = 1) {
     else if (seasonRating >= 7.0) decline *= DEV.VET_FORM_70;
     if (focus === 'Physical Conditioning') decline *= 0.5;
     if (sched === TRAINING_SCHEDULES['Fitness & Recovery']) decline *= 0.8;
+    else if (sched.declineMult && sched.declineMult !== 1 && sched.name !== 'Fitness & Recovery') decline *= sched.declineMult;
     return -decline;
   }
   const gap = p.potential - p.ovr;
@@ -295,7 +298,8 @@ export function weeklyDevelopmentGain(p, schedule, isUser, facilityMult = 1) {
 export const userFacility = (s, key) => FACILITIES[key].levels[(s.facilities && s.facilities[key]) || 1];
 
 export function runWeeklyTraining(d) {
-  const schedule = d.training.trainingSchedule;
+  const userPlan = planSchedule(d.training); // 2.21
+  const schedule = userPlan.name === 'Custom' ? 'Custom' : d.training.trainingSchedule;
   const report = { season: d.calendar.season, day: d.calendar.day, schedule, improved: [], declined: [], injured: [] };
   const weekScale = seasonWeekScale(); // 2.6: 1 on the classic calendar
   // Each club's staff effects, worked out once per week.
@@ -308,15 +312,16 @@ export function runWeeklyTraining(d) {
     if (!p.clubId) return;
     const isUser = p.clubId === d.userClubId;
     const sf = staffFx(p.clubId);
-    const sched = TRAINING_SCHEDULES[isUser ? schedule : 'Balanced'];
+    const sched = isUser ? userPlan : TRAINING_SCHEDULES.Balanced;
     const medical = isUser ? userFacility(d, 'medical') : FACILITIES.medical.levels[1];
     const injuryRisk = weekScale * sched.injury * (isUser && p.trainingFocus === 'Physical Conditioning' ? 0.5 : 1) * (1 - medical.injuryCut) * (1 - sf.fitnessInjury);
     if (p.injuryDays <= 0 && Math.random() < injuryRisk) {
       p.injuryDays = Math.max(1, Math.round(randInt(3, 12) * (1 - medical.injuryCut - sf.physio)));
       if (isUser) report.injured.push(`${p.name} (${p.injuryDays} days)`);
     }
-    const facilityMult = (isUser ? userFacility(d, 'training').devMult : 1) * (p.position === 'GK' ? sf.gk : sf.coach);
-    p.developmentProgress += weeklyDevelopmentGain(p, schedule, isUser, facilityMult) * rand(0.85, 1.15) * weekScale;
+    const unitCoach = isUser && p.position !== 'GK' ? coachUnitEffect(d, p.clubId, p.position) : null; // 2.21: coaches assigned to units
+    const facilityMult = (isUser ? userFacility(d, 'training').devMult : 1) * (p.position === 'GK' ? sf.gk : unitCoach || sf.coach);
+    p.developmentProgress += weeklyDevelopmentGain(p, isUser ? (userPlan.name === 'Custom' || userPlan.intensity !== 'Normal' ? userPlan : schedule) : schedule, isUser, facilityMult) * rand(0.85, 1.15) * weekScale;
     while (p.developmentProgress >= 100) {
       if (p.ovr >= p.potential) { p.developmentProgress = 0; break; }
       p.ovr += 1;
@@ -332,6 +337,7 @@ export function runWeeklyTraining(d) {
     p.potential = Math.max(p.potential, p.ovr);
     p.value = calcMarketValue(p);
     if (isUser && p.trainingFocus === 'Match Sharpness') p.morale = clamp(p.morale + 3, 0, 100);
+    if (isUser && userPlan.morale && p.morale > 45) p.morale = Math.max(45, p.morale + userPlan.morale); // 2.21: hard weeks grate (to a point)
     p.weekMinutes = 0;
   });
   d.training.lastReport = report;

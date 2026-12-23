@@ -1,5 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf } from './config.js';
+import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf, INTENSITY, PREP_FOCI, TRAINING_SESSIONS } from './config.js';
 import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch, tidyUserLineup } from './engine/match.js';
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
@@ -377,6 +377,18 @@ export const ACTIONS = {
   SET_WAGE_BUDGET: (s, { weekly }) => produce(s, (d) => { d.money.lastResult = { id: uid('fin'), ...setWageBudget(d, weekly) }; }),
   TAKE_BANK_LOAN: (s, { amount, weeks }) => produce(s, (d) => { d.money.lastResult = { id: uid('fin'), ...takeLoan(d, amount, weeks) }; }),
   REPAY_BANK_LOAN: (s, { loanId }) => produce(s, (d) => { d.money.lastResult = { id: uid('fin'), ...repayLoan(d, loanId) }; }),
+
+  /** 2.21 training: a custom week (5 sessions) and intensity, the match-preparation focus, and unit coaches. */
+  SET_TRAINING_PLAN: (s, { plan, intensity }) => produce(s, (d) => {
+    if (Array.isArray(plan) && plan.length === 5 && plan.every((x) => TRAINING_SESSIONS[x])) d.training.plan = [...plan];
+    if (INTENSITY[intensity]) { if (intensity === 'Normal') delete d.training.intensity; else d.training.intensity = intensity; }
+  }),
+  SET_PREP_FOCUS: (s, { focus }) => produce(s, (d) => { if (PREP_FOCI[focus]) { if (focus === 'None') delete d.training.prepFocus; else d.training.prepFocus = focus; } }),
+  ASSIGN_COACH: (s, { personId, unit }) => produce(s, (d) => {
+    const units = { ...(d.training.coachUnits || {}) };
+    if (['DEF', 'MID', 'FWD'].includes(unit)) units[personId] = unit; else delete units[personId];
+    if (Object.keys(units).length) d.training.coachUnits = units; else delete d.training.coachUnits;
+  }),
 
   EDIT_CLUB: (s, { clubId, patch }) => {
     if (!s.clubs[clubId]) return s;
@@ -1023,7 +1035,7 @@ export const ACTIONS = {
 
   SET_TRAINING_SCHEDULE: (s, { schedule }) => {
     if (!TRAINING_SCHEDULES[schedule]) return s;
-    return produce(s, (d) => { d.training.trainingSchedule = schedule; });
+    return produce(s, (d) => { d.training.trainingSchedule = schedule; delete d.training.plan; });
   },
 
   SET_PLAYER_FOCUS: (s, { playerId, focus }) => {

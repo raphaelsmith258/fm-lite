@@ -3,7 +3,7 @@ import { processNegotiations } from './negotiations.js';
 import { processSales } from './sales.js';
 import { processLoans, seasonEndLoans } from './loans.js';
 import { book, moneyDay, moneyDefaults, moneyMatch, moneySeasonEnd, moneySeasonStart } from './money.js';
-import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf } from '../config.js';
+import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf, planSchedule } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
 import { ensureAttrs, generateAttrs, syncAttrs, tidyUserLineup } from '../engine/match.js';
 import { aiChooseFormations, ensurePlayerExtras, matchShots, persVal, trainFamiliarity } from '../engine/tactics.js';
@@ -604,7 +604,7 @@ export const MODULES = [
   },
   {
     id: 'tacticFamiliarity',
-    onDay(d) { trainFamiliarity(getUserClub(d).tactics, userStaffEffect(d, 'assistant')); },
+    onDay(d) { trainFamiliarity(getUserClub(d).tactics, userStaffEffect(d, 'assistant') * planSchedule(d.training).famMult); },
   },
   {
     id: 'internationals',
@@ -770,12 +770,13 @@ export const MODULES = [
     },
     onDay(d) {
       const rec = {};
+      const userSched = planSchedule(d.training); // 2.21: the user's week (old preset numbers if untouched)
       const staffRecovery = (clubId) => (rec[clubId] === undefined ? (rec[clubId] = staffEffectFor(d, clubId, 'fitnessRecovery')) : rec[clubId]);
       Object.values(d.players).forEach((p) => {
         if (!p.clubId) return;
         let recovery = CONFIG.DAILY_FITNESS_RECOVERY;
         if (p.clubId === d.userClubId && d.training) {
-          recovery += (TRAINING_SCHEDULES[d.training.trainingSchedule] || TRAINING_SCHEDULES.Balanced).recovery;
+          recovery += userSched.recovery;
           if (p.trainingFocus === 'Physical Conditioning') recovery += 2;
           recovery += userFacility(d, 'medical').recovery;
         }
@@ -787,7 +788,7 @@ export const MODULES = [
         const sh = sharpOf(p);
         if (p.injuryDays > 0) p.sharp = Math.max(20, sh - SHARP.INJURED_LOSS);
         else {
-          const practice = p.clubId === d.userClubId && d.training && d.training.trainingSchedule === 'Match Practice';
+          const practice = p.clubId === d.userClubId && d.training && userSched.practice;
           const cap = practice ? SHARP.PRACTICE_CAP : SHARP.TRAIN_CAP;
           if (sh < cap) p.sharp = Math.min(cap, sh + (practice ? SHARP.PRACTICE_GAIN : SHARP.TRAIN_GAIN));
           else if (day - p.lastPlayedDay > SHARP.GRACE_DAYS) p.sharp = Math.max(cap, sh - SHARP.DECAY);
