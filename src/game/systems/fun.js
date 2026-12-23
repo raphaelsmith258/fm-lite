@@ -3,6 +3,7 @@ import { processNegotiations } from './negotiations.js';
 import { processSales } from './sales.js';
 import { processLoans, seasonEndLoans } from './loans.js';
 import { youthDay, youthSeasonStart } from './youth.js';
+import { boardMeeting, boardSeasonEnd, boardSeasonStart, ensureBoard, ultimatumAt } from './board.js';
 import { book, moneyDay, moneyDefaults, moneyMatch, moneySeasonEnd, moneySeasonStart } from './money.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf, planSchedule } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
@@ -630,7 +631,7 @@ export const MODULES = [
       if (d.manager.sacked || ctx.day % 7 !== 5) return;
       const conf = d.board.confidence;
       if (conf <= 5 && ctx.day > 14) { sackManager(d, 'The board has lost all confidence.'); return; }
-      if (!d.manager.ultimatum && conf < 25 && ctx.day > 20) {
+      if (!d.manager.ultimatum && conf < ultimatumAt(d) && ctx.day > 20) { // 2.23: patience depends on the owner
         d.manager.ultimatum = { games: 5, needWins: 2, played: 0, wins: 0, day: ctx.day };
         pushInbox(d, { category: 'board', title: '⚠️ Board ultimatum', body: 'The board has lost patience. We must win at least 2 of our next 5 matches, or you will be relieved of your duties.' });
       }
@@ -703,10 +704,13 @@ export const MODULES = [
     slice: { key: 'board', defaults: () => ({ confidence: 60, fanMood: 0, target: null }) },
     onSeasonStart(d) {
       d.board.target = { ...computeBoardExpectation(d), season: d.calendar.season, division: userDivision(d) };
+      boardSeasonStart(d); // 2.23: objectives, vision, rare takeovers
     },
     onDay(d, ctx) {
       const tg = d.board.target;
       if (!tg || tg.season !== d.calendar.season) d.board.target = { ...computeBoardExpectation(d), season: d.calendar.season, division: userDivision(d) };
+      ensureBoard(d); // 2.23
+      if (ctx.day % 56 === 28) boardMeeting(d);
       if (ctx.day % 7 !== 0) return;
       d.board.fanMood = Math.round(d.board.fanMood * 0.7 * 1000) / 1000;
       const c = d.board.confidence; // patience slowly returns toward neutral between results
@@ -757,6 +761,7 @@ export const MODULES = [
       changeBoard(d, delta, 'end-of-season review');
       const [mood] = boardMood(d.board.confidence);
       pushInbox(d, { category: 'board', title: `Board review: ${mood} (${d.board.confidence}/100)`, body: `${notes.join(' ')}\n\nBoard confidence ${delta >= 0 ? 'rose' : 'fell'} by ${Math.abs(delta)} to ${d.board.confidence}/100.` });
+      boardSeasonEnd(d, ctx); // 2.23: the other objectives and the long-term vision
     },
   },
   {

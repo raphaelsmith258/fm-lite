@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { runAutosaves } from '../../game/autosaves.js';
 import { TransferCentreTab } from '../screens/TransferCentre.jsx';
 import { FinancesTab } from '../screens/Finances.jsx';
+import { BoardTab } from '../screens/Board.jsx';
 import { PersonalTermsModal } from '../panels/PersonalTerms.jsx';
 import { SaleCounterModal } from '../panels/Sales.jsx';
 import { LoanModal } from '../panels/Loans.jsx';
@@ -942,6 +943,7 @@ export const NAV_SECTIONS = [
   ] },
   { id: 'club', label: 'Club', items: [
     { id: 'club.overview', label: 'Overview', tab: 'club' },
+    { id: 'club.board', label: 'Board', tab: 'board' },
     { id: 'club.facilities', label: 'Facilities', tab: 'facilities' },
     { id: 'club.finances', label: 'Finances', tab: 'finances' },
     { id: 'club.staff', label: 'Staff', tab: 'facilities', anchor: 'staff' },
@@ -1060,7 +1062,7 @@ export function ControlStrip({ section, state, ui }) {
     { icon: Calendar, title: 'Next Match', line: nextLine, go: 'tactics.opposition' },
     { icon: Mail, title: 'Messages', line: `${unread} unread${pending ? ` · ${pending} need a reply` : ''}`, tone: pending ? 'text-amber-300' : undefined, go: 'portal.messages' },
     { icon: Trophy, title: 'League', line: `${ordinal(pos)} in ${DIVISION_NAMES[club.division || 1]}`, go: 'comp.league' },
-    { icon: Landmark, title: 'Board', line: `${mood} (${state.board.confidence})`, tone: moodTone, go: 'club.overview' },
+    { icon: Landmark, title: 'Board', line: `${mood} (${state.board.confidence})`, tone: moodTone, go: 'club.board' },
   ];
   if (section === 'squad') tiles = [
     { icon: ClipboardList, title: 'Advice', line: `Insights (${advice.length})`, go: 'squad.advice' },
@@ -1087,7 +1089,7 @@ export function ControlStrip({ section, state, ui }) {
     { icon: Users, title: 'Individual Training', line: 'Focus and development', go: 'training.individual' },
   ];
   if (section === 'club') tiles = [
-    { icon: Landmark, title: 'Board', line: `${mood} · ${boardExpectation(state).text}`, tone: moodTone, go: 'club.overview' },
+    { icon: Landmark, title: 'Board', line: `${mood} · ${boardExpectation(state).text}`, tone: moodTone, go: 'club.board' },
     { icon: Wallet, title: 'Finances', line: `${formatMoney(club.budget)} balance`, tone: club.budget < 0 ? 'text-rose-300' : undefined, go: 'club.finances' },
     { icon: Building2, title: 'Facilities', line: `Stadium ${state.facilities.stadium} · Training ${state.facilities.training} · Medical ${state.facilities.medical}`, go: 'club.facilities' },
     { icon: UserCog, title: 'Staff', line: 'Coaches and scouts', go: 'club.staff' },
@@ -1425,6 +1427,7 @@ export const TABS = [
   { id: 'facilities', label: 'Facilities', icon: Building2, Component: FacilitiesTab },
   { id: 'internationals', label: 'International', icon: Globe, Component: InternationalsTab },
   { id: 'club', label: 'Club', icon: Landmark, Component: ClubTab },
+  { id: 'board', label: 'Board', icon: Landmark, Component: BoardTab },
 ];
 
 export default function FootballManagerGame() {

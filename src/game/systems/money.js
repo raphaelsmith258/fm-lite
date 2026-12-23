@@ -30,9 +30,9 @@ export const MONEY = {
 export const CATS = {
   tv: 'TV money', sponsor: 'Sponsorship', merch: 'Merchandise', gate: 'Gate receipts', prize: 'Prize money',
   transfersIn: 'Transfer fees received', wages: 'Player wages', staff: 'Staff wages', matchday: 'Matchday costs',
-  facilities: 'Facilities & academy', transfersOut: 'Transfer fees paid', bank: 'Bank loans', other: 'Other',
+  facilities: 'Facilities & academy', transfersOut: 'Transfer fees paid', owner: 'Owner investment', bank: 'Bank loans', other: 'Other',
 };
-export const INCOME_CATS = ['tv', 'sponsor', 'merch', 'gate', 'prize', 'transfersIn'];
+export const INCOME_CATS = ['tv', 'sponsor', 'merch', 'gate', 'prize', 'transfersIn', 'owner'];
 
 const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 

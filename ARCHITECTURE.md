@@ -453,6 +453,38 @@ the test tools (and, later, background simulation) work.
 - **Actions**: SET_YOUTH_RECRUITMENT, ACCEPT_YOUTH_APPROACH, REJECT_YOUTH_APPROACH, OFFER_PRO_CONTRACT, SET_MENTOR.
 - **UI**: `ui/panels/Youth.jsx` (Recruitment, Approaches, Prospects, ProspectModal, U18 league, Graduates).
 
+
+## 2.23 Board and club vision
+
+- **`systems/board.js`**. The board module in fun.js calls `ensureBoard` daily (creates what's missing, so old saves
+  and a new club get an owner, objectives and a vision), `boardMeeting` every 56 days, `boardSeasonEnd` after the
+  existing league review, and `boardSeasonStart` after the league target is set. Moving club resets the slice.
+- **Own random stream**: `state.board.rng`, seeded once from the game's stream (like the academy). Used for owners
+  and takeovers only. Requests are decided by rules, never by dice, so the UI can show the likely answer.
+  Reference hashes after this change: FINGERPRINT `bad6292bb250a8de`, RESULTS `27caf55cec85bdca`.
+- **Owner** `board.owner {type, name, wealth, patience, since}` from `OWNERS` (picked by club reputation).
+  `ultimatumAt(d)` = 33 − patience (14–30) replaces the fixed 25 in the manager module.
+  Takeovers: 6% each new season, new owner of another type, new philosophy, active vision goals dropped,
+  confidence at least 55, money (booked as `owner`) if the new owner is clearly richer.
+- **Philosophy** `board.philosophy` (two of youth, attack, stable, win, young): the owner's principle plus one from
+  the club's character.
+- **Season objectives** `board.objectives {season, list}` built by `buildObjectives`: league (existing target),
+  cup (rounds to win), money (profit or a loss limit from owner wealth; `seasonTrading` excludes bank and owner
+  money), and by philosophy youth (league apps for homegrown/≤21 players, relative to the current XI), goals
+  (1.15–1.55 a game by standing) and squad age. `objectiveStatus` gives live and final status. Non-league
+  objectives are graded at season end (exceeded +2w, met +w, missed −2w × impatience), capped at −18/+12.
+- **Vision** `board.vision[]` {kind, label, deadline, status: active|achieved|failed|dropped}: top flight,
+  top half, title, academy level, graduates in the squad, debt-free with cash, stadium, reputation, trophy.
+  Achieved +6, failed at deadline −8 × impatience. Kinds closed in the last two seasons aren't repeated.
+- **Requests** `REQUESTS` / `requestOutlook` / `makeRequest`: funds (wealth ≥ 8, confidence ≥ 60), half-funded
+  upgrade of a facility or the academy (wealth ≥ 6, confidence ≥ 65), lower league target (first third of the
+  season, confidence ≥ 45, −6), more time in an ultimatum (+3 games, once), change a vision goal (confidence ≥ 55,
+  −8). Refusals cost 2. Once per season each (`board.requests`). Action BOARD_REQUEST {kind, facility, visionId};
+  the answer is kept in `board.lastAnswer` for the UI.
+- **History** `board.reviews[]` (season, finish, target, confidence before/after, graded objectives), `board.trophies`.
+- **Money**: new category `owner` (Owner investment), counted as income.
+- **UI**: `ui/screens/Board.jsx`, tab `board`, nav Club → Board; the Board cards on the Portal and Club pages go there.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

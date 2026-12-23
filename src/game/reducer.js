@@ -17,6 +17,7 @@ import { loanDestinations, loanEligibility, returnFromLoan, switchClub } from '.
 import { applyPressEffects, buildPressQuestions, changeBoard } from './systems/competitions.js';
 import { applyDatabase, cleanColour, cleanText } from './systems/database.js';
 import { DEADLINE_CLOSE, DEADLINE_OPEN, chooseStory, deadlineAct, runHook } from './systems/fun.js';
+import { makeRequest } from './systems/board.js';
 import { NETWORKS, YOUTH_FOCI, academyCapacity, acceptApproach, offerPro, recordGraduate, rejectApproach, setMentor, youthIntake } from './systems/youth.js';
 import { BRIEF_DEFAULTS, SCOUT_LEVELS, addPlayerToClub, contractDemand, positionCounts, pushInbox, refreshMarket, removePlayerFromClub, round50, runAiYouthIntake, runYouthIntake, topUpAISquads, transferPlayer } from './systems/scouting.js';
 import { SIDES, clamp, formatMoney, gameDate, ordinal, other, produce, round1k, uid } from './utils.js';
@@ -954,6 +955,12 @@ export const ACTIONS = {
     }
   }),
   SET_MENTOR: (s, { prospectId, playerId }) => produce(s, (d) => { setMentor(d, prospectId, playerId); }),
+
+  // 2.23: requests to the board (systems/board.js). The answer is kept for the UI to show.
+  BOARD_REQUEST: (s, { kind, facility, visionId }) => produce(s, (d) => {
+    const res = makeRequest(d, kind, { facility, visionId });
+    d.board.lastAnswer = { kind, ...res, day: d.calendar.day, n: ((d.board.lastAnswer && d.board.lastAnswer.n) || 0) + 1 };
+  }),
 
   /** Send a scout out: either a quick focus (older saves / presets) or a full brief { pos, dpos, role, ageMin, ageMax, maxFee, maxWage, level, nation, freeOnly, days }. */
   ASSIGN_SCOUT: (s, { scoutId, focus, brief }) => {
