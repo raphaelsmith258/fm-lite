@@ -459,6 +459,7 @@ export function contractDemand(p, years, role) {
 export function weeklyContractReview(d) {
   const roles = clubRoles(d, d.userClubId);
   getSquad(d, d.userClubId).forEach((p) => {
+    if (p.loanIn) return; // 2.19: borrowed players' contracts are their club's business
     const c = p.contract;
     const finalYear = p.contractYears <= 1;
     const underpaid = p.wage < fairWage(p) * 0.75;

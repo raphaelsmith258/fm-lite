@@ -1,5 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { Activity, ArrowLeftRight, ArrowUp, Award, BookmarkPlus, Briefcase, Building2, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Crown, Dumbbell, FileSignature, Flag, Flame, GitCompare, Globe, GraduationCap, Handshake, Heart, HeartPulse, Landmark, Lock, Mail, Medal, MessageSquare, Mic, Newspaper, Plane, RotateCcw, Shield, ShieldCheck, Sparkles, Sprout, Star, Stethoscope, Swords, Tag, Target, Telescope, Timer, TrendingUp, Trophy, UserCog, Users, Wallet, Zap } from 'lucide-react';
+import { Activity, ArrowLeftRight, Repeat, ArrowUp, Award, BookmarkPlus, Briefcase, Building2, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Crown, Dumbbell, FileSignature, Flag, Flame, GitCompare, Globe, GraduationCap, Handshake, Heart, HeartPulse, Landmark, Lock, Mail, Medal, MessageSquare, Mic, Newspaper, Plane, RotateCcw, Shield, ShieldCheck, Sparkles, Sprout, Star, Stethoscope, Swords, Tag, Target, Telescope, Timer, TrendingUp, Trophy, UserCog, Users, Wallet, Zap } from 'lucide-react';
 import React, { useState } from 'react';
 import { CONFIG, DIVISIONS, DIVISION_NAMES, activeDivs, nextWindowStart, NATIONS, POSITION_NAMES, STAFF_ROLES, divNation, divShort, posName, sharpOf, sharpTier } from '../../game/config.js';
 import { PlayerStatsTab } from './Stats.jsx';
@@ -891,8 +891,16 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
           </Btn>
           {own ? (
             <Btn size="sm" variant={p.contract.status !== 'content' ? 'warn' : 'primary'} onClick={() => { onClose(); ui.openNegotiation(p.id); }}><FileSignature className="h-4 w-4" /> Offer contract</Btn>
+          ) : p.loanIn ? (
+            <span className="flex flex-wrap items-center gap-2 rounded-lg bg-sky-400/10 px-2.5 py-1 text-xs text-sky-200 ring-1 ring-inset ring-sky-400/20" data-testid="loan-in-banner">
+              On loan from {state.clubs[p.loanIn.fromClubId] ? state.clubs[p.loanIn.fromClubId].name : 'his club'}
+              {p.loanIn.terms.option && <Btn size="sm" onClick={() => dispatch({ type: 'EXERCISE_OPTION', payload: { playerId: p.id } })}>Buy for {formatMoney(p.loanIn.terms.optionFee)}</Btn>}
+            </span>
           ) : canBid ? (
             <Btn size="sm" variant="primary" onClick={() => { onClose(); ui.openDeal(p.id); }}><Handshake className="h-4 w-4" /> {negotiationFor(state, p.id) ? 'Continue talks' : p.clubId ? 'Make transfer offer' : 'Offer contract'}</Btn>
+          ) : null}
+          {!own && p.clubId && !p.loan && !p.loanIn && ui.openLoan ? (
+            <Btn size="sm" onClick={() => { onClose(); ui.openLoan({ playerId: p.id, dir: 'in' }); }}><Repeat className="h-4 w-4" /> Ask about a loan</Btn>
           ) : null}
           {own && status === 'listed' && <AskingPriceBox key={p.askingPrice || 0} p={p} dispatch={dispatch} ui={ui} />}
           {own ? (
@@ -948,11 +956,11 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
               <p className="text-sm text-slate-400">No club would start him right now, so a loan wouldn't get him games. Try again once he has improved.</p>
             ) : (
               <>
-                <p className="mb-2 text-xs text-slate-400">These clubs will play him regularly. They pay his wages, he frees a squad place, and he returns at the end of the season. Higher divisions mean tougher games.</p>
+                <p className="mb-2 text-xs text-slate-400">These clubs will play him regularly. Pick one to agree terms: their share of his wages, a fee, a playing-time promise, a recall clause and an option to buy.</p>
                 <ul className="space-y-1.5">
                   {destinations.map((x) => (
                     <li key={x.clubId}>
-                      <button type="button" onClick={() => { dispatch({ type: 'LOAN_OUT', payload: { playerId: p.id, clubId: x.clubId } }); ui.notify(`${p.name} joins ${x.name} on loan.`, 'success'); setLoanPicker(false); }}
+                      <button type="button" onClick={() => { setLoanPicker(false); onClose(); ui.openLoan({ playerId: p.id, dir: 'out', clubId: x.clubId }); }}
                         className="flex w-full items-center gap-2 rounded-lg border border-slate-800 px-3 py-2 text-left text-sm hover:border-emerald-500/60 hover:bg-slate-800/60">
                         <ClubDot color={x.primary} />
                         <span className="min-w-0 flex-1 truncate">{x.name} <span className="text-xs text-slate-500">· {DIVISION_NAMES[x.division]}</span></span>

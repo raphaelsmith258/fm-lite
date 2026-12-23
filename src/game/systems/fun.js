@@ -1,6 +1,7 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { processNegotiations } from './negotiations.js';
 import { processSales } from './sales.js';
+import { processLoans, seasonEndLoans } from './loans.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
 import { ensureAttrs, generateAttrs, syncAttrs, tidyUserLineup } from '../engine/match.js';
@@ -683,6 +684,7 @@ export const MODULES = [
     id: 'loans',
     slice: { key: 'loans', defaults: () => ({ out: [] }) },
     onDay(d, ctx) {
+      processLoans(d); // 2.19: wage splits, promises, half-season returns (nothing unless such loans exist)
       if (ctx.day % CONFIG.LOAN.REPORT_EVERY !== 0) return;
       const list = userLoanees(d);
       if (!list.length) return;
@@ -690,6 +692,7 @@ export const MODULES = [
     },
     // Runs right after careers (so the season row shows the loan club) and before contracts.
     onSeasonEnd(d) {
+      seasonEndLoans(d); // 2.19: options to buy, and borrowed players go back
       [...d.loans.out].forEach((pid) => returnFromLoan(d, pid, 'ended'));
     },
   },
@@ -1082,7 +1085,7 @@ export const MODULES = [
       if (signed.length) {
         pushInbox(d, { category: 'board', title: 'Trialists signed to fill the squad', body: `The squad fell below ${CONFIG.MIN_SQUAD} players, so the board signed these young trialists on 2-year deals: ${signed.join(', ')}.` });
       }
-      const expiring = getSquad(d, d.userClubId).filter((p) => p.contractYears === 1);
+      const expiring = getSquad(d, d.userClubId).filter((p) => p.contractYears === 1 && !p.loanIn);
       if (expiring.length) {
         pushInbox(d, { category: 'transfer', title: 'Contracts entering final year', body: `These players have one year left: ${expiring.map((p) => p.name).join(', ')}.` });
       }

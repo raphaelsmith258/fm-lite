@@ -354,6 +354,30 @@ the test tools (and, later, background simulation) work.
 - UI: `ui/panels/Sales.jsx`: `SaleCounterModal` (`ui.openSale(messageId)`), `SellingView` (Transfer Centre →
   Selling), `AskingPriceBox` (player profile when listed, and the transfer list).
 
+## Loans (2.19)
+
+- `game/systems/loans.js`. Terms everywhere: `{ wagePct (share the borrower pays), fee, playTime
+  (Starter 60% of games started / Rotation 30% / Backup), recall, option, optionFee, length (season | half) }`.
+  A half-season loan made before the second window ends when it opens (`halfSeasonDay`).
+- Loans in: `REQUEST_LOAN_IN`. `canLoanIn`: an AI player, not a regular, aged 30 or under, window open, at most
+  `LOANS.MAX_IN`, 3 attempts per player a season. `parentDemands` is worked out from the player
+  (hash-varied). `evaluateLoanIn` scores the shortfalls: accept / counter (restates demands) / refuse. The player
+  refuses a Backup promise if he's 25 or under, or a non-starter role at a much smaller club. On agreement he
+  stays registered to his club (`p.clubId`) but joins our squad list with `p.loanIn`, and is removed from theirs.
+  Guarded: AI targets, AI bids for our players, our contract review and final-year warnings skip him.
+  `EXERCISE_OPTION` (window open) signs him; `END_LOAN_IN` sends him back.
+- Loans out: `LEND_PLAYER` (the profile's destinations open `LoanModal`). `hostOffer` (how much better he is than
+  their XI, how rich they are) caps their wage share and fee, and says whether they'll accept a recall clause or
+  a starter promise. `RECALL_LOAN` respects `canRecall`: old loans, a recall clause, or a broken promise. At the
+  season end (`seasonEndLoans`, before the normal returns) a club with an option buys him if he averaged 6.8+ or
+  gained 2+ OVR.
+- Weekly (`processLoans`, from the `loans` module; nothing happens without such loans): wage splits (we get the
+  parent's share back for loanees in; we pay our share for loanees out); promise checks after 4+ games (a warning,
+  then a recall if they hold the clause; a broken promise to us unlocks our recall).
+- UI: `ui/panels/Loans.jsx`: `LoanModal` (`ui.openLoan({ playerId, dir: 'in' | 'out', clubId })`) and `LoansView`
+  (Transfer Centre → Loans). Profile: "Ask about a loan" for players at other clubs, an "On loan from" banner with
+  "Buy for" for borrowed players.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

@@ -133,7 +133,7 @@ export function tryAiSigning(d, c, cache, { freeAgentsOnly = false } = {}) {
   for (const need of needs) {
     const cands = [];
     Object.values(d.players).forEach((p) => {
-      if (p.position !== need.role || p.clubId === c.id || p.clubId === d.userClubId || p.injuryDays > 10) return;
+      if (p.position !== need.role || p.clubId === c.id || p.clubId === d.userClubId || p.injuryDays > 10 || p.loanIn) return;
       if (freeAgentsOnly && p.clubId) return;
       const listed = listedPrice.get(p.id);
       if (!p.clubId && listed === undefined) return;
@@ -197,7 +197,7 @@ export function maybeBidForUserPlayer(d, aiClubs) {
     if (c.playerIds.length >= CONFIG.AI_MAX_SQUAD) return;
     c.ai.needs.forEach((need) => {
       squad.forEach((p) => {
-        if (p.position !== need.role || pendingIds.has(p.id) || recentlyTransferred(d, p) || !needQualifies(p, need) || p.transferStatus === 'untouchable') return;
+        if (p.loanIn || p.position !== need.role || pendingIds.has(p.id) || recentlyTransferred(d, p) || !needQualifies(p, need) || p.transferStatus === 'untouchable') return;
         const tr = p.contract.status === 'transferRequest' || p.transferStatus === 'listed';
         const fee = round1k(p.value * (tr ? rand(0.85, 1.0) : rand(1.0, 1.2)));
         if (fee > c.ai.transferBudget || fee > c.budget || calcWage(p) * 1.1 > c.ai.wageCap - getWageBill(d, c.id)) return;

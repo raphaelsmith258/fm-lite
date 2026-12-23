@@ -9,6 +9,7 @@ import { windowLine } from '../panels/Features.jsx';
 import { formatMoney, formatWage, gameDate } from '../../game/utils.js';
 import { Btn, Panel, PosBadge, RatingBadge, Segmented } from '../primitives.jsx';
 import { SellingView } from '../panels/Sales.jsx';
+import { LoansView } from '../panels/Loans.jsx';
 import { liveBids } from '../../game/systems/sales.js';
 
 const STATUS_TONE = {
@@ -52,10 +53,10 @@ export function TransferCentreTab({ state, dispatch, ui }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented options={['Buying', 'Selling']} value={side} onChange={setSide} />
+        <Segmented options={['Buying', 'Selling', 'Loans']} value={side} onChange={setSide} />
         {pendingBids > 0 && side === 'Buying' && <button type="button" onClick={() => setSide('Selling')} className="text-[12.5px] text-amber-300 hover:text-amber-200">{pendingBids} bid{pendingBids > 1 ? 's' : ''} for your players waiting →</button>}
       </div>
-      {side === 'Buying' ? <BuyingView state={state} dispatch={dispatch} ui={ui} /> : <SellingView state={state} dispatch={dispatch} ui={ui} />}
+      {side === 'Buying' ? <BuyingView state={state} dispatch={dispatch} ui={ui} /> : side === 'Selling' ? <SellingView state={state} dispatch={dispatch} ui={ui} /> : <LoansView state={state} dispatch={dispatch} ui={ui} />}
     </div>
   );
 }

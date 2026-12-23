@@ -5,6 +5,7 @@ import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
 import { playerWouldJoin } from './systems/scouting.js';
 import { acceptBid, counterBid, declineBid, inviteOffers } from './systems/sales.js';
+import { canRecall, endLoanIn, exerciseOption, lendWithTerms, requestLoanIn } from './systems/loans.js';
 import { acceptCounter, canBid, completeUserSigning, evaluateDeal, medicalDecision, proposeTerms, sendBid, startFreeAgentTalks, withdrawTalks } from './systems/negotiations.js';
 import { addToClub, removeFromClub, roleRating, ratingStars, staffCompensation, staffDemand, staffEffectFor, staffEffectText, staffInRole, staffPayoff, staffWouldJoin, starText, syncScouts } from './systems/staff.js';
 import { CORNER_ROUTINES, DEFAULT_INSTR, DPOS, INSTRUCTIONS, PERS, PI_DEFS, ROLES, ROLE_META, SP_FORWARD, SP_MARKING, SP_TAKER_KEY, expectedPoints, initFamMap, matchShots, recomputeFam, slotDpos, slotRole, spOf } from './engine/tactics.js';
@@ -351,9 +352,22 @@ export const ACTIONS = {
 
   RECALL_LOAN: (s, { playerId }) => {
     const p = s.players[playerId];
-    if (!p || !p.loan || getUserClub(s).playerIds.length >= CONFIG.MAX_SQUAD) return s;
+    if (!p || !p.loan || getUserClub(s).playerIds.length >= CONFIG.MAX_SQUAD || !canRecall(s, p).ok) return s;
     return produce(s, (d) => returnFromLoan(d, playerId, 'recalled'));
   },
+
+  /** 2.19: lend a player with terms { wagePct (they pay), fee, playTime, recall, option, optionFee, length }. */
+  LEND_PLAYER: (s, { playerId, clubId, terms }) => {
+    const p = s.players[playerId];
+    if (!loanEligibility(s, p).ok) return s;
+    const dest = loanDestinations(s, p).find((x) => x.clubId === clubId);
+    if (!dest) return s;
+    return produce(s, (d) => { lendWithTerms(d, playerId, clubId, terms, { role: dest.role }); });
+  },
+  /** 2.19: ask to borrow a player { wagePct (we pay), fee, playTime, recall, option, optionFee, length }. */
+  REQUEST_LOAN_IN: (s, { playerId, terms }) => produce(s, (d) => { requestLoanIn(d, playerId, terms); }),
+  EXERCISE_OPTION: (s, { playerId }) => produce(s, (d) => { exerciseOption(d, playerId); }),
+  END_LOAN_IN: (s, { playerId }) => produce(s, (d) => { endLoanIn(d, playerId, 'cancelled'); }),
 
   EDIT_CLUB: (s, { clubId, patch }) => {
     if (!s.clubs[clubId]) return s;
