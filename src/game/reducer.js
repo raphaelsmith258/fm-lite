@@ -17,6 +17,7 @@ import { loanDestinations, loanEligibility, returnFromLoan, switchClub } from '.
 import { applyPressEffects, buildPressQuestions, changeBoard } from './systems/competitions.js';
 import { applyDatabase, cleanColour, cleanText } from './systems/database.js';
 import { DEADLINE_CLOSE, DEADLINE_OPEN, chooseStory, deadlineAct, runHook } from './systems/fun.js';
+import { NETWORKS, YOUTH_FOCI, academyCapacity, acceptApproach, offerPro, recordGraduate, rejectApproach, setMentor, youthIntake } from './systems/youth.js';
 import { BRIEF_DEFAULTS, SCOUT_LEVELS, addPlayerToClub, contractDemand, positionCounts, pushInbox, refreshMarket, removePlayerFromClub, round50, runAiYouthIntake, runYouthIntake, topUpAISquads, transferPlayer } from './systems/scouting.js';
 import { SIDES, clamp, formatMoney, gameDate, ordinal, other, produce, round1k, uid } from './utils.js';
 
@@ -903,10 +904,10 @@ export const ACTIONS = {
 
   RUN_YOUTH_TRIAL: (s) => {
     const a = s.academy;
-    if (s.calendar.day < a.trialReadyDay || a.prospects.length >= CONFIG.ACADEMY_MAX_PROSPECTS || getUserClub(s).budget < CONFIG.YOUTH_TRIAL_COST) return s;
+    if (s.calendar.day < a.trialReadyDay || a.prospects.length >= academyCapacity(a) || getUserClub(s).budget < CONFIG.YOUTH_TRIAL_COST) return s;
     return produce(s, (d) => {
       getUserClub(d).budget -= CONFIG.YOUTH_TRIAL_COST;
-      runYouthIntake(d, 'trial');
+      youthIntake(d, 'trial');
       d.academy.trialReadyDay = d.calendar.day + CONFIG.YOUTH_TRIAL_COOLDOWN;
     });
   },
@@ -921,18 +922,38 @@ export const ACTIONS = {
         id: src.id, name: src.name, age: src.age, position: src.position, ovr: src.ovr, potential: src.potential,
         fitness: 100, morale: 78, contractYears: 3, clubId: null, number: 0, injuryDays: 0, value: 0,
         wage: youthWage(src.ovr), ...newPlayerFields(), homegrown: true,
+        ...(src.nation ? { nation: src.nation } : {}), ...(Array.isArray(src.pers) ? { pers: src.pers.slice() } : {}),
       };
       p.value = calcMarketValue(p);
       d.players[p.id] = p;
       addPlayerToClub(d, p.id, d.userClubId);
       p.transfers.push({ season: d.calendar.season, day: d.calendar.day, from: 'Youth academy', to: getUserClub(d).name, fee: 0 });
+      recordGraduate(d, p);
       pushInbox(d, { category: 'academy', title: `${p.name} promoted to the first team`, body: `${p.name} (${p.position}, ${p.ovr} OVR, potential ${p.potential}) joins the senior squad wearing #${p.number} on a 3-year youth contract worth ${formatMoney(p.wage)}/week.` });
     });
   },
 
   RELEASE_PROSPECT: (s, { prospectId }) => produce(s, (d) => {
     d.academy.prospects = d.academy.prospects.filter((p) => p.id !== prospectId);
+    (d.academy.approaches || []).forEach((x) => { if (x.prospectId === prospectId && (x.status === 'open' || x.status === 'tribunal')) x.status = 'closed'; });
   }),
+
+  // 2.22: the youth academy in depth (systems/youth.js)
+  SET_YOUTH_RECRUITMENT: (s, { network, focus }) => produce(s, (d) => {
+    if (network && NETWORKS[network]) { if (network === 'Local') delete d.academy.network; else d.academy.network = network; }
+    if (focus && YOUTH_FOCI.includes(focus)) { if (focus === 'Any') delete d.academy.focus; else d.academy.focus = focus; }
+  }),
+  ACCEPT_YOUTH_APPROACH: (s, { approachId }) => produce(s, (d) => { acceptApproach(d, approachId); }),
+  REJECT_YOUTH_APPROACH: (s, { approachId }) => produce(s, (d) => { rejectApproach(d, approachId); }),
+  OFFER_PRO_CONTRACT: (s, { prospectId }) => produce(s, (d) => {
+    if (offerPro(d, prospectId) === 'ok') {
+      const p = d.academy.prospects.find((x) => x.id === prospectId);
+      {
+        pushInbox(d, { category: 'academy', title: `${p.name} signs a professional contract`, body: `${p.name} has signed his first professional deal, worth ${formatMoney(p.proWage)} a week. Rival clubs will find him harder to prise away.` });
+      }
+    }
+  }),
+  SET_MENTOR: (s, { prospectId, playerId }) => produce(s, (d) => { setMentor(d, prospectId, playerId); }),
 
   /** Send a scout out: either a quick focus (older saves / presets) or a full brief { pos, dpos, role, ageMin, ageMax, maxFee, maxWage, level, nation, freeOnly, days }. */
   ASSIGN_SCOUT: (s, { scoutId, focus, brief }) => {

@@ -8,6 +8,8 @@ import { askingPriceFor, getUserClub, isKnown } from '../../game/selectors.js';
 import { BRIEF_DEFAULTS, GRADE_STYLE, SCOUT_DURATIONS, SCOUT_LEVELS, SCOUT_PRESETS, briefLabel, briefPool, presetBrief } from '../../game/systems/scouting.js';
 import { clamp, formatMoney, gameDate, surname } from '../../game/utils.js';
 import { NationTag } from '../panels/Editor.jsx';
+import { ApproachesPanel, GraduatesPanel, ProspectModal, ProspectsPanel, RecruitmentPanel, U18Panel } from '../panels/Youth.jsx';
+import { NETWORKS, academyCapacity, networkOf } from '../../game/systems/youth.js';
 import { PlayerName, RatingCell } from '../panels/Features.jsx';
 import { Btn, ClubDot, Modal, Panel, PosBadge, RatingBadge, Segmented, ratingTone } from '../primitives.jsx';
 
@@ -19,12 +21,11 @@ export function YouthAcademyPanel({ state, dispatch, ui }) {
   const a = state.academy;
   const club = getUserClub(state);
   const lvl = ACADEMY_LEVELS[a.level];
-  const [confirmRelease, setConfirmRelease] = useState(null);
+  const [openId, setOpenId] = useState(null);
   const trialIn = a.trialReadyDay - state.calendar.day;
   const intakeIn = Math.max(0, a.nextIntakeDay - state.calendar.day);
-  const full = a.prospects.length >= CONFIG.ACADEMY_MAX_PROSPECTS;
-  const squadFull = club.playerIds.length >= CONFIG.MAX_SQUAD;
-  const prospects = a.prospects.slice().sort((x, y) => prospectRange(y)[1] - prospectRange(x)[1] || y.ovr - x.ovr);
+  const cap = academyCapacity(a);
+  const full = a.prospects.length >= cap;
   const intakeOvr = [Math.max(40, 40 + a.level * 2), Math.min(62, 52 + a.level * 2)];
 
   const upgrade = () => {
@@ -48,6 +49,7 @@ export function YouthAcademyPanel({ state, dispatch, ui }) {
             <dt className="text-slate-400">Intake OVR</dt><dd className="text-right font-semibold">{intakeOvr[0]}–{intakeOvr[1]}</dd>
             <dt className="text-slate-400">Potential boost</dt><dd className="text-right font-semibold">+{a.level * 3}</dd>
             <dt className="text-slate-400">Weekly growth chance</dt><dd className="text-right font-semibold">{Math.round(academyGrowthChance(a.level) * 100)}%</dd>
+            <dt className="text-slate-400">Academy places</dt><dd className="text-right font-semibold">{cap}{lvl.upgradeCost ? ` (${cap + 2} next level)` : ''}</dd>
             <dt className="text-slate-400">Running cost</dt><dd className="text-right font-semibold">{formatMoney(lvl.upkeep)}/wk</dd>
           </dl>
           {lvl.upgradeCost ? (
@@ -56,112 +58,31 @@ export function YouthAcademyPanel({ state, dispatch, ui }) {
             </Btn>
           ) : <p className="mt-4 rounded-lg bg-emerald-500/10 p-2 text-center text-sm text-emerald-300">Elite academy — maximum level reached.</p>}
         </Panel>
+        <RecruitmentPanel state={state} dispatch={dispatch} />
         <Panel title="Intake" icon={Sprout}>
           <dl className="grid grid-cols-2 gap-y-2 text-sm">
             <dt className="text-slate-400">Next intake</dt>
             <dd className="text-right font-semibold">{intakeIn === 0 ? 'Tomorrow' : `${intakeIn} day${intakeIn === 1 ? '' : 's'}`}</dd>
             <dt className="text-slate-400">Academy places</dt>
-            <dd className={`text-right font-semibold ${full ? 'text-amber-300' : ''}`}>{a.prospects.length}/{CONFIG.ACADEMY_MAX_PROSPECTS}</dd>
+            <dd className={`text-right font-semibold ${full ? 'text-amber-300' : ''}`}>{a.prospects.length}/{cap}</dd>
           </dl>
           <Btn className="mt-4 w-full" disabled={trialIn > 0 || full || club.budget < CONFIG.YOUTH_TRIAL_COST}
             onClick={() => { dispatch({ type: 'RUN_YOUTH_TRIAL' }); ui.notify('Youth trial held — check your inbox.', 'success'); }}>
             {trialIn > 0 ? <><Hourglass className="h-4 w-4" /> Trial available in {trialIn} day{trialIn === 1 ? '' : 's'}</> : <><Sprout className="h-4 w-4" /> Run Youth Trial — {formatMoney(CONFIG.YOUTH_TRIAL_COST)}</>}
           </Btn>
           <p className="mt-2 text-[11px] text-slate-500">
-            A trial brings in 2–3 extra prospects. {CONFIG.YOUTH_TRIAL_COOLDOWN}-day cooldown. {full ? 'Release a prospect to free up a place.' : ''}
+            A trial brings in {2 + NETWORKS[networkOf(a)].extra}–{3 + NETWORKS[networkOf(a)].extra} extra prospects. {CONFIG.YOUTH_TRIAL_COOLDOWN}-day cooldown. {full ? 'Release a prospect to free up a place.' : ''}
           </p>
         </Panel>
       </div>
 
-      <Panel title={`Prospects · ${a.prospects.length}/${CONFIG.ACADEMY_MAX_PROSPECTS}`} icon={Users} bodyClass="overflow-x-auto p-4">
-        {prospects.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No prospects in the academy. Run a youth trial or wait for the next intake.</p> : (
-          <>
-          <div className="space-y-2 md:hidden">
-            {prospects.map((p) => {
-              const [lo, hi] = prospectRange(p);
-              const canPromote = p.age >= CONFIG.YOUTH_MIN_PROMOTE_AGE && !squadFull;
-              return (
-                <div key={p.id} className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate font-medium text-slate-100">{p.name}</span>
-                    <PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} />
-                    <RatingBadge value={p.ovr} />
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
-                    <span>Age {p.age}</span>
-                    <span className="inline-flex items-center gap-1">Potential <span className={`rounded px-1.5 py-0.5 font-bold tabular-nums ring-1 ${ratingTone(Math.round((lo + hi) / 2))}`}>{lo}–{hi}</span></span>
-                    <span>{p.daysInAcademy}d in academy</span>
-                  </div>
-                  <div className="mt-2 flex justify-end gap-1.5">
-                    {confirmRelease === p.id ? (
-                      <>
-                        <Btn size="sm" variant="danger" onClick={() => { dispatch({ type: 'RELEASE_PROSPECT', payload: { prospectId: p.id } }); setConfirmRelease(null); ui.notify(`${p.name} released.`); }}>Confirm release</Btn>
-                        <Btn size="sm" variant="ghost" onClick={() => setConfirmRelease(null)}>Cancel</Btn>
-                      </>
-                    ) : (
-                      <>
-                        <Btn size="sm" variant="primary" disabled={!canPromote} onClick={() => { dispatch({ type: 'PROMOTE_PROSPECT', payload: { prospectId: p.id } }); ui.notify(`${p.name} promoted to the first team!`, 'success'); }}>
-                          <UserPlus className="h-3.5 w-3.5" /> {p.age < CONFIG.YOUTH_MIN_PROMOTE_AGE ? `Promote at ${CONFIG.YOUTH_MIN_PROMOTE_AGE}` : 'Promote'}
-                        </Btn>
-                        <Btn size="sm" onClick={() => setConfirmRelease(p.id)}><UserMinus className="h-3.5 w-3.5" /> Release</Btn>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <table className="hidden w-full min-w-[720px] text-sm md:table">
-            <thead>
-              <tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-400">
-                {['Name', 'Pos', 'Age', 'OVR', 'Potential', 'Certainty', 'In academy', ''].map((h, i) => <th key={i} className="px-3 py-2 font-semibold">{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {prospects.map((p) => {
-                const [lo, hi] = prospectRange(p);
-                const width = hi - lo;
-                const certainty = width <= 4 ? ['Clear', 'text-emerald-300'] : width <= 9 ? ['Emerging', 'text-lime-300'] : ['Unclear', 'text-slate-400'];
-                const canPromote = p.age >= CONFIG.YOUTH_MIN_PROMOTE_AGE && !squadFull;
-                return (
-                  <tr key={p.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
-                    <td className="px-3 py-1.5 font-medium text-slate-100">{p.name}</td>
-                    <td className="px-3 py-1.5"><PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} /></td>
-                    <td className="px-3 py-1.5 tabular-nums">{p.age}</td>
-                    <td className="px-3 py-1.5"><RatingBadge value={p.ovr} /></td>
-                    <td className="px-3 py-1.5">
-                      <span className={`inline-flex rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ring-1 ${ratingTone(Math.round((lo + hi) / 2))}`}>{lo}–{hi}</span>
-                    </td>
-                    <td className={`px-3 py-1.5 text-xs font-medium ${certainty[1]}`}>{certainty[0]}</td>
-                    <td className="px-3 py-1.5 tabular-nums text-slate-400">{p.daysInAcademy}d</td>
-                    <td className="px-3 py-1.5 text-right">
-                      {confirmRelease === p.id ? (
-                        <span className="inline-flex gap-1">
-                          <Btn size="sm" variant="danger" onClick={() => { dispatch({ type: 'RELEASE_PROSPECT', payload: { prospectId: p.id } }); setConfirmRelease(null); ui.notify(`${p.name} released.`); }}>Confirm</Btn>
-                          <Btn size="sm" variant="ghost" onClick={() => setConfirmRelease(null)}>Cancel</Btn>
-                        </span>
-                      ) : (
-                        <span className="inline-flex gap-1">
-                          <Btn size="sm" variant="primary" disabled={!canPromote}
-                            title={p.age < CONFIG.YOUTH_MIN_PROMOTE_AGE ? `Must be ${CONFIG.YOUTH_MIN_PROMOTE_AGE}+ to promote` : squadFull ? 'Senior squad is full' : 'Promote to first team'}
-                            onClick={() => { dispatch({ type: 'PROMOTE_PROSPECT', payload: { prospectId: p.id } }); ui.notify(`${p.name} promoted to the first team!`, 'success'); }}>
-                            <UserPlus className="h-3.5 w-3.5" /> Promote
-                          </Btn>
-                          <Btn size="sm" onClick={() => setConfirmRelease(p.id)}><UserMinus className="h-3.5 w-3.5" /> Release</Btn>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          </>
-        )}
-        <p className="mt-3 text-[11px] text-slate-500">
-          Prospects grow weekly and their potential range narrows the longer they stay. They leave automatically at {CONFIG.YOUTH_MAX_AGE} if not promoted. Promoted players join on a youth wage.
-        </p>
-      </Panel>
+      <div className="min-w-0 space-y-4">
+        <ApproachesPanel state={state} dispatch={dispatch} ui={ui} />
+        <ProspectsPanel state={state} onOpen={setOpenId} />
+        <U18Panel state={state} />
+        <GraduatesPanel state={state} ui={ui} />
+      </div>
+      {openId && <ProspectModal state={state} prospectId={openId} dispatch={dispatch} ui={ui} onClose={() => setOpenId(null)} />}
     </div>
   );
 }

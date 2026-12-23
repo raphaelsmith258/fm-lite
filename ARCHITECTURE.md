@@ -423,6 +423,36 @@ the test tools (and, later, background simulation) work.
   SET_TRAINING_SCHEDULE resets to a preset. All new fields are created only when used.
 - **UI**: `ui/panels/TrainingPlan.jsx` (presets, 5 day slots, intensity, live effects, match prep, coaches).
 
+
+## 2.22 Youth academy
+
+- **`systems/youth.js`** owns the user's academy. The academy module in fun.js calls `youthDay` / `youthSeasonStart`;
+  new games and trials call `youthIntake` (the old `scouting.runYouthIntake` is no longer used by the user's club).
+- **Own random stream**: `state.academy.rng` (mulberry32 via `yr(d)`), seeded once from Math.random when the academy
+  first needs it. After that the academy never touches Math.random, so academy changes can't shift league results.
+  This changed both reference hashes once: FINGERPRINT `0b1e554fa328a227`, RESULTS `302e8696d187dd8a` (the shared
+  stream no longer feeds academy growth or intakes, and the U18 prize reaches the user's budget).
+- **Personalities**: prospects carry `pers` ([prof, amb, loy, temp], as players) and keep it when promoted or sold.
+  `growthFactors` = facilities × professionalism × ambition × mentor × U18 games × unsettled. `persKnown` hides or
+  shows them according to the Head of Youth's rating and time in the academy.
+- **Recruitment**: `academy.network` (Local/Regional/National/International: weekly cost, potential, extra prospects,
+  share from abroad) and `academy.focus` (position). Both are only stored when not the default.
+- **Crops**: `academy.crop {forDay, grade, shown}`. Grades Poor/Average/Good/Golden (Golden adds a ★ prospect).
+  Previewed `YOUTH.PREVIEW_DAYS` before the intake, accurately in proportion to the Head of Youth's eye.
+- **Capacity**: `academyCapacity(a)` = 8 + 2 per facilities level above 1.
+- **U18 league**: `academy.league` (8 sides: user + top 7 of the user's division, 14 rounds spread over the season,
+  circle-method pairings, Poisson goals). User games give prospects `yApps/yGoals/yRatSum/yLastDay`. The title pays
+  `YOUTH.LEAGUE_PRIZE` (booked as prize money); `academy.u18Honours` keeps the finishes.
+- **Approaches**: weekly, rivals of similar or higher reputation bid for prospects 16+ with potential 64+.
+  `academy.approaches[]` status open → accepted / rejected / tribunal / closed. Rejecting a 17+ scholar (unless very
+  unambitious) starts a tribunal: unless `OFFER_PRO_CONTRACT` within 14 days, he leaves for 35% of the bid.
+  Pro contracts pay `proWage` weekly (booked as wages).
+- **Mentors**: `prospect.mentorId` (a user player 24+, max 2 mentees). Growth bonus; every 28 days the mentor's
+  professionalism rubs off, and a hothead's temper does too.
+- **Graduates**: `academy.graduates[]` {id, name, position, season, how: promoted|sold|tribunal, fee, clubId}.
+- **Actions**: SET_YOUTH_RECRUITMENT, ACCEPT_YOUTH_APPROACH, REJECT_YOUTH_APPROACH, OFFER_PRO_CONTRACT, SET_MENTOR.
+- **UI**: `ui/panels/Youth.jsx` (Recruitment, Approaches, Prospects, ProspectModal, U18 league, Graduates).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

@@ -6,7 +6,8 @@ import { getSquad, getUserClub, getWageBill } from './selectors.js';
 import { startCup } from './systems/competitions.js';
 import { mergedSeeds, replaceSquad } from './systems/database.js';
 import { ensureModules } from './systems/fun.js';
-import { pushInbox, refreshMarket, runYouthIntake } from './systems/scouting.js';
+import { pushInbox, refreshMarket } from './systems/scouting.js';
+import { youthIntake } from './systems/youth.js';
 import { clamp, formatMoney, pick, rand, randInt, round1k, uid, resetUid } from './utils.js';
 
 
@@ -406,7 +407,7 @@ export function createNewGame(userIndex, db = null, opts = {}) {
   state.fixtures = createSeasonFixtures(state, 1);
   ensureModules(state);
   refreshMarket(state, false);
-  runYouthIntake(state, 'intake');
+  youthIntake(state, 'intake'); // 2.22: the academy's own random stream
   state.academy.nextIntakeDay = 1 + CONFIG.ACADEMY_INTAKE_DAYS;
   startCup(state);
 

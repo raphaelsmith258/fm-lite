@@ -2,6 +2,7 @@
 import { processNegotiations } from './negotiations.js';
 import { processSales } from './sales.js';
 import { processLoans, seasonEndLoans } from './loans.js';
+import { youthDay, youthSeasonStart } from './youth.js';
 import { book, moneyDay, moneyDefaults, moneyMatch, moneySeasonEnd, moneySeasonStart } from './money.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf, planSchedule } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
@@ -1113,19 +1114,7 @@ export const MODULES = [
       key: 'academy',
       defaults: (s) => ({ level: 1, prospects: [], nextIntakeDay: s.calendar.day + 10, trialReadyDay: s.calendar.day, intakesTotal: 0 }),
     },
-    onDay(d, ctx) {
-      const a = d.academy;
-      const weekly = ctx.day % 7 === 0;
-      a.prospects.forEach((p) => {
-        p.daysInAcademy += 1;
-        if (weekly && p.ovr < p.potential && Math.random() < academyGrowthChance(a.level)) p.ovr += 1;
-      });
-      if (weekly) { getUserClub(d).budget -= ACADEMY_LEVELS[a.level].upkeep; book(d, 'facilities', -ACADEMY_LEVELS[a.level].upkeep); }
-      if (ctx.day >= a.nextIntakeDay) {
-        runYouthIntake(d, 'intake');
-        a.nextIntakeDay = ctx.day + CONFIG.ACADEMY_INTAKE_DAYS;
-      }
-    },
+    onDay(d, ctx) { youthDay(d, ctx); }, // 2.22: systems/youth.js
     onSeasonEnd(d) {
       const a = d.academy;
       const leaving = [];
@@ -1142,6 +1131,7 @@ export const MODULES = [
     onSeasonStart(d, ctx) {
       d.academy.nextIntakeDay = shiftDay(d.academy.nextIntakeDay, ctx.prevDay);
       d.academy.trialReadyDay = shiftDay(d.academy.trialReadyDay, ctx.prevDay);
+      youthSeasonStart(d, ctx.prevDay);
     },
   },
   {
