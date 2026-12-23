@@ -2,6 +2,7 @@
 import { processNegotiations } from './negotiations.js';
 import { processSales } from './sales.js';
 import { processLoans, seasonEndLoans } from './loans.js';
+import { book, moneyDay, moneyDefaults, moneyMatch, moneySeasonEnd, moneySeasonStart } from './money.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
 import { ensureAttrs, generateAttrs, syncAttrs, tidyUserLineup } from '../engine/match.js';
@@ -808,12 +809,14 @@ export const MODULES = [
       Object.values(d.clubs).forEach((c) => {
         const bill = getWageBill(d, c.id);
         c.budget -= bill;
+        if (c.id === d.userClubId) book(d, 'wages', -bill);
         if (c.id !== d.userClubId && CONFIG.AI_RUNNING_COST) c.budget -= round1k(CONFIG.AI_RUNNING_COST * c.reputation * 1000);
         c.lastWeeklyWages = bill;
       });
       const u = getUserClub(d);
       const staffBill = userStaffWageBill(d);
       u.budget -= staffBill;
+      book(d, 'staff', -staffBill);
       u.lastStaffWages = staffBill;
       if (u.budget < 0) {
         pushInbox(d, { category: 'board', title: 'Board concern: club in the red', body: `Our balance is ${formatMoney(u.budget)} after paying ${formatMoney(u.lastWeeklyWages)} in player wages and ${formatMoney(staffBill)} in staff wages. Please sell players or reduce the wage bill.` });
@@ -831,6 +834,7 @@ export const MODULES = [
         ctx.gate = round1k((30000 + home.reputation * 1200) * cupF * rand(0.9, 1.1));
       }
       home.budget += ctx.gate;
+      if (home.id === d.userClubId) book(d, 'gate', ctx.gate);
     },
     onSeasonEnd(d, ctx) {
       activeDivs(d).forEach((div) => {
@@ -839,6 +843,7 @@ export const MODULES = [
           const prize = divTier(div) === 1 ? round1k(250000 + (table.length - 1 - i) * 150000) : round1k(100000 + (table.length - 1 - i) * 60000);
           const club = d.clubs[row.clubId];
           club.budget += prize;
+          if (club.id === d.userClubId) book(d, 'prize', prize);
           // 2.5: computer clubs sitting on far more than a club of their size usually holds reinvest part of it
           // (ground, wages, scouting), so money doesn't pile up season after season at the top.
           if (club.id !== d.userClubId) {
@@ -988,6 +993,16 @@ export const MODULES = [
     onDay(d) { processNegotiations(d); },
   },
   {
+    // 2.20: the user club's finances (TV, sponsors, merchandise, matchday costs, wage budget, bank loans,
+    // monthly reports). Dice-free, so match results are unchanged. Runs after 'finance' (which sets ctx.gate).
+    id: 'money',
+    slice: { key: 'money', defaults: (s) => moneyDefaults(s) },
+    onDay(d, ctx) { moneyDay(d, ctx.day); },
+    onMatch(d, ctx) { moneyMatch(d, ctx.match, ctx.gate); },
+    onSeasonEnd(d, ctx) { moneySeasonEnd(d, ctx.tables); },
+    onSeasonStart(d) { moneySeasonStart(d); },
+  },
+  {
     // 2.18: selling (counter-offers, asking prices, bidding wars, completions, add-ons owed to us).
     id: 'sales',
     onDay(d) { processSales(d); },
@@ -1104,7 +1119,7 @@ export const MODULES = [
         p.daysInAcademy += 1;
         if (weekly && p.ovr < p.potential && Math.random() < academyGrowthChance(a.level)) p.ovr += 1;
       });
-      if (weekly) getUserClub(d).budget -= ACADEMY_LEVELS[a.level].upkeep;
+      if (weekly) { getUserClub(d).budget -= ACADEMY_LEVELS[a.level].upkeep; book(d, 'facilities', -ACADEMY_LEVELS[a.level].upkeep); }
       if (ctx.day >= a.nextIntakeDay) {
         runYouthIntake(d, 'intake');
         a.nextIntakeDay = ctx.day + CONFIG.ACADEMY_INTAKE_DAYS;
@@ -1215,6 +1230,7 @@ export const MODULES = [
       if (ctx.day % 7 === 0) {
         const upkeep = Object.keys(FACILITIES).reduce((t, k) => t + f[k] * FACILITIES[k].upkeep, 0);
         getUserClub(d).budget -= upkeep;
+        book(d, 'facilities', -upkeep);
         f.lastUpkeep = upkeep;
       }
     },

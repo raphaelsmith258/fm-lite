@@ -12,7 +12,16 @@ export const randInt = (a, b) => Math.floor(rand(a, b + 1));
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const round1k = (v) => Math.round(v / 1000) * 1000;
-export const uid = (prefix = 'id') => `${prefix}_${Math.random().toString(36).slice(2, 9)}${(Date.now() % 1e6).toString(36)}`;
+// 2.20: ids no longer use Math.random. They used to draw from the game's dice, so any extra inbox message shifted
+// every later random roll (and so match results). Now: a per-session salt from crypto (not the game's dice), a
+// counter and the clock.
+const UID_SALT = (() => {
+  try { const a = new Uint32Array(1); globalThis.crypto.getRandomValues(a); return a[0].toString(36).slice(0, 5); } catch (e) { return (Date.now() % 1e7).toString(36); }
+})();
+let uidCount = 0;
+/** A new game starts the counter again, so the same seed always builds the same ids (tests rely on it). */
+export const resetUid = () => { uidCount = 0; };
+export const uid = (prefix = 'id') => { uidCount += 1; return `${prefix}_${UID_SALT}${uidCount.toString(36)}${(Date.now() % 1e6).toString(36)}`; };
 export const other = (side) => (side === 'home' ? 'away' : 'home');
 export const SIDES = ['home', 'away'];
 

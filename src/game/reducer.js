@@ -5,6 +5,7 @@ import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
 import { playerWouldJoin } from './systems/scouting.js';
 import { acceptBid, counterBid, declineBid, inviteOffers } from './systems/sales.js';
+import { repayLoan, setWageBudget, signSponsor, takeLoan, wageCheck } from './systems/money.js';
 import { canRecall, endLoanIn, exerciseOption, lendWithTerms, requestLoanIn } from './systems/loans.js';
 import { acceptCounter, canBid, completeUserSigning, evaluateDeal, medicalDecision, proposeTerms, sendBid, startFreeAgentTalks, withdrawTalks } from './systems/negotiations.js';
 import { addToClub, removeFromClub, roleRating, ratingStars, staffCompensation, staffDemand, staffEffectFor, staffEffectText, staffInRole, staffPayoff, staffWouldJoin, starText, syncScouts } from './systems/staff.js';
@@ -192,6 +193,8 @@ export function canBuy(s, playerId) {
   if (!listing || !p) return { ok: false, reason: 'Player no longer available.' };
   if (club.playerIds.length >= CONFIG.MAX_SQUAD) return { ok: false, reason: `Squad is full (${CONFIG.MAX_SQUAD} max).` };
   if (club.budget < listing.askingPrice) return { ok: false, reason: 'Not enough budget.' };
+  const wc = wageCheck(s, p.wage);
+  if (!wc.ok) return { ok: false, reason: wc.reason };
   return { ok: true, price: listing.askingPrice };
 }
 
@@ -368,6 +371,12 @@ export const ACTIONS = {
   REQUEST_LOAN_IN: (s, { playerId, terms }) => produce(s, (d) => { requestLoanIn(d, playerId, terms); }),
   EXERCISE_OPTION: (s, { playerId }) => produce(s, (d) => { exerciseOption(d, playerId); }),
   END_LOAN_IN: (s, { playerId }) => produce(s, (d) => { endLoanIn(d, playerId, 'cancelled'); }),
+
+  /** 2.20 finances: sponsors, the wage budget, bank loans. Results go to money.lastResult for the UI. */
+  SIGN_SPONSOR: (s, { offerId }) => produce(s, (d) => { signSponsor(d, offerId); }),
+  SET_WAGE_BUDGET: (s, { weekly }) => produce(s, (d) => { d.money.lastResult = { id: uid('fin'), ...setWageBudget(d, weekly) }; }),
+  TAKE_BANK_LOAN: (s, { amount, weeks }) => produce(s, (d) => { d.money.lastResult = { id: uid('fin'), ...takeLoan(d, amount, weeks) }; }),
+  REPAY_BANK_LOAN: (s, { loanId }) => produce(s, (d) => { d.money.lastResult = { id: uid('fin'), ...repayLoan(d, loanId) }; }),
 
   EDIT_CLUB: (s, { clubId, patch }) => {
     if (!s.clubs[clubId]) return s;
@@ -826,6 +835,8 @@ export const ACTIONS = {
       const c = pl.contract;
       const { season, day } = d.calendar;
       const result = (outcome, text, required) => { d.contracts.lastResult = { id: uid('neg'), kind: 'contract', playerId, outcome, text, required }; };
+      const wc = wageCheck(d, wage - pl.wage); // 2.20: the board's wage budget
+      if (!wc.ok) { result('refused', wc.reason, 0); return; }
       if (c.cooldownSeason === season && day < c.cooldownDay) {
         result('refused', `${pl.name}'s agent won't take your calls until ${gameDate(season, c.cooldownDay)} after the last offer.`, 0);
         return;

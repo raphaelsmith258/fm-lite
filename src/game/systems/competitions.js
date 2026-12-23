@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/competitions.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { book } from './money.js';
 import { CONFIG, DIVISION_NAMES, FACILITIES, TICKET_PRICES, divBelow, divNation, divTier, isTransferWindow, pairedDiv, promotionPlaces, seasonCupDays } from '../config.js';
 import { clubsInDivision } from '../factories.js';
 import { clubDivision, computeTable, cupActive, getNextUserFixture, getRecentResults, getSquad, getUserClub, involves, playingClubId, resultLetter, userDivision, userLoanees } from '../selectors.js';
@@ -82,6 +83,7 @@ export function drawNextCupRound(d) {
 
 export function cupPrize(d, clubId, amount, reason) {
   d.clubs[clubId].budget += amount;
+  if (clubId === d.userClubId) book(d, 'prize', amount);
   if (clubId === d.userClubId) pushInbox(d, { category: 'cup', title: `Cup prize money: ${formatMoney(amount)}`, body: reason });
 }
 

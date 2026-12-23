@@ -19,6 +19,7 @@ import { defaultContract, squadStrength } from '../factories.js';
 import { askingPriceFor, getUserClub } from '../selectors.js';
 import { clamp, formatMoney, formatWage, gameDate, round1k, uid } from '../utils.js';
 import { logNews } from './aiSquads.js';
+import { wageCheck } from './money.js';
 import { changeGrudge } from './fun.js';
 import { contractDemand, playerWouldJoin, positionCounts, preferredYears, pushInbox, round50, transferPlayer } from './scouting.js';
 import { getSquad } from '../selectors.js';
@@ -483,6 +484,8 @@ export function proposeTerms(d, negId, raw) {
   const upfront = (neg.offer ? neg.offer.fee : 0) + offer.bonus + offer.agentFee;
   if (upfront > club.budget) return null;
   const t = neg.terms;
+  const wc = wageCheck(d, offer.wage); // 2.20: the board's wage budget, checked before the agent sees it
+  if (!wc.ok) { t.last = { id: uid('terms'), text: wc.reason, outcome: 'blocked' }; return wc.reason; }
   t.round += 1;
   const ev = evaluateTerms(d, neg, offer);
   const desc = `${formatWage(offer.wage)}/wk, ${offer.years} yrs, ${offer.role}, ${formatMoney(offer.bonus)} bonus, ${formatMoney(offer.agentFee)} agent fee`;

@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/scouting.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { book } from './money.js';
 import { CONFIG, FORMATIONS, NATIONS, POSITIONS, POSITION_NAMES, ROLE_WAGE_FACTOR, SCOUT_FOCI, divNation, isTransferWindow } from '../config.js';
 import { staffEffectFor } from './staff.js';
 import { AI, ATTRS, ROLE_WEIGHTS } from '../engine/match.js';
@@ -58,6 +59,8 @@ export function transferPlayer(d, pid, toClubId, fee, opts = {}) {
     const cut = round1k(fee * p.sellOn.pct / 100);
     d.clubs[p.clubId].budget -= cut;
     d.clubs[p.sellOn.clubId].budget += cut;
+    if (p.sellOn.clubId === d.userClubId) book(d, 'transfersIn', cut);
+    if (p.clubId === d.userClubId) book(d, 'transfersOut', -cut);
     if (p.sellOn.clubId === d.userClubId) pushInbox(d, { category: 'finance', title: `Sell-on payment: ${formatMoney(cut)}`, body: `${p.name} has moved to ${d.clubs[toClubId].name} for ${formatMoney(fee)}. Our ${p.sellOn.pct}% sell-on clause earns us ${formatMoney(cut)}.` });
     if (p.clubId === d.userClubId) pushInbox(d, { category: 'finance', title: `Sell-on paid to ${d.clubs[p.sellOn.clubId].name}`, body: `${d.clubs[p.sellOn.clubId].name} receive ${formatMoney(cut)} (${p.sellOn.pct}%) from the ${p.name} sale under their sell-on clause.` });
   }
@@ -85,6 +88,8 @@ export function transferPlayer(d, pid, toClubId, fee, opts = {}) {
   }
   if (p.clubId) d.clubs[p.clubId].budget += fee;
   d.clubs[toClubId].budget -= fee;
+  if (p.clubId === d.userClubId) book(d, 'transfersIn', fee);
+  if (toClubId === d.userClubId) book(d, 'transfersOut', -fee);
   removePlayerFromClub(d, pid);
   addPlayerToClub(d, pid, toClubId);
   p.lastTransfer = { season: d.calendar.season, day: d.calendar.day };

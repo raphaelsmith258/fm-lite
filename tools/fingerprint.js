@@ -1,6 +1,8 @@
 // Plays seasons with a fixed random seed and prints a hash of the whole game state.
 // Two builds that behave identically print identical fingerprints.
 const crypto = require('crypto');
+// uid() salts ids from crypto.getRandomValues once per session; pin it so the full-state hash is repeatable.
+try { globalThis.crypto.getRandomValues = (a) => { a.fill(12345); return a; }; } catch (e) { /* older Node */ }
 const { G, R, playSeason } = require('./run_season');
 const { seedRandom } = require('./test_real_engine');
 const seasons = +(process.argv[2] || 3);

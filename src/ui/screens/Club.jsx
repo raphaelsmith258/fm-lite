@@ -210,7 +210,7 @@ export function FacilitiesTab({ state, dispatch, ui }) {
           ) : <p className="mt-4 text-sm text-slate-500">Attendance figures appear after our next home match.</p>}
         </Panel>
         <span id="anchor-finances" className="block scroll-mt-40" />
-        <Panel title="Facility Finances" icon={Wallet}>
+        <Panel title="Running costs" icon={Wallet} right={<button type="button" onClick={() => ui.navigate ? ui.navigate('club.finances') : ui.goTo('finances')} className="text-xs text-emerald-300 hover:text-emerald-200">Full finances →</button>}>
           <dl className="grid grid-cols-2 gap-y-1.5 text-sm">
             <dt className="text-slate-400">Budget</dt><dd className="text-right font-semibold">{formatMoney(club.budget)}</dd>
             <dt className="text-slate-400">Facility running costs</dt><dd className="text-right font-semibold">{formatMoney(upkeep)}/week</dd>

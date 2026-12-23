@@ -18,6 +18,7 @@ import { CONFIG, isTransferWindow, seasonWindows } from '../config.js';
 import { getSquad, getUserClub } from '../selectors.js';
 import { clamp, formatMoney, gameDate, round1k, uid } from '../utils.js';
 import { logNews } from './aiSquads.js';
+import { wageCheck } from './money.js';
 import { isRegular, pushInbox, transferPlayer } from './scouting.js';
 
 export const LOANS = { MAX_IN: 4, TALKS_PER_PLAYER: 3, WARN_AFTER_GAMES: 4 };
@@ -116,6 +117,8 @@ export function requestLoanIn(d, playerId, raw) {
   const t = cleanTerms(raw);
   const user = getUserClub(d);
   if (t.fee > user.budget) return { outcome: 'blocked', text: 'We can\'t afford that loan fee.' };
+  const wc = wageCheck(d, Math.round(p.wage * t.wagePct / 100));
+  if (!wc.ok) { d.loans.lastResult = { id: uid('loan'), playerId, outcome: 'blocked', text: wc.reason }; return { outcome: 'blocked', text: wc.reason }; }
   if (!d.loans.talks) d.loans.talks = {};
   const tr = d.loans.talks[p.id];
   d.loans.talks[p.id] = { season: d.calendar.season, n: tr && tr.season === d.calendar.season ? tr.n + 1 : 1 };

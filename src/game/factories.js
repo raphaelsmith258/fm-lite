@@ -7,7 +7,7 @@ import { startCup } from './systems/competitions.js';
 import { mergedSeeds, replaceSquad } from './systems/database.js';
 import { ensureModules } from './systems/fun.js';
 import { pushInbox, refreshMarket, runYouthIntake } from './systems/scouting.js';
-import { clamp, formatMoney, pick, rand, randInt, round1k, uid } from './utils.js';
+import { clamp, formatMoney, pick, rand, randInt, round1k, uid, resetUid } from './utils.js';
 
 
 
@@ -373,6 +373,7 @@ export function computeBoardExpectation(s) {
  * Classic careers don't store a world (activeDivs() falls back to classic), so they stay identical to 2.1.
  */
 export function createNewGame(userIndex, db = null, opts = {}) {
+  resetUid(); // 2.20: same seed, same ids
   const worldKey = WORLDS[opts.world] ? opts.world : 'classic';
   const divisions = WORLDS[worldKey].divisions;
   const state = {

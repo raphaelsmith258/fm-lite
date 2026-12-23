@@ -378,6 +378,32 @@ the test tools (and, later, background simulation) work.
   (Transfer Centre → Loans). Profile: "Ask about a loan" for players at other clubs, an "On loan from" banner with
   "Buy for" for borrowed players.
 
+## Finances (2.20)
+
+- `game/systems/money.js`, the `money` module (slice `d.money`, filled for old saves by `moneyDefaults`). User
+  club only (AI finances unchanged), and dice-free: no Math.random, and its own message ids (`quietInbox`).
+- Every user money movement is booked into the month's categories with `book(d, cat, amount)`: wages, staff,
+  gate, prize money (league and cup), transfer fees in/out (in `transferPlayer` and sell-on payments), facilities
+  and academy upkeep, plus the new ones. Each month (`MONEY.MONTH` = 28 days) TV money (`tvMonthly`: by division
+  and reputation) and sponsors' monthly fees arrive. `closeMonth` adds anything unbooked as "Other", stores
+  `history`, and sends a report. A pro-rata "final weeks" report closes each season.
+- Weekly: merchandise (`merchWeekly`: reputation x form x a star player) and bank repayments. After each home
+  match, matchday costs (18% of the gate). After a league win, any per-win sponsor bonus.
+- Sponsors: two slots (shirt, kit), three offers each (`buildOffers`: Big money / Performance / Long term),
+  `SIGN_SPONSOR`. Deals count down at season end (title bonus if champions); empty slots get new offers.
+- Wage budget (`money.wageBudget`, set each season start from the bill and the bank's health). `wageCheck` blocks
+  personal terms, renewals (`OFFER_CONTRACT`), loans in (our share) and instant buys that would break it.
+  `SET_WAGE_BUDGET`: the board approves a rise if a year of it is no more than half the balance.
+- Bank loans: `TAKE_BANK_LOAN { amount, weeks: 26|52|104 }` (limit: reputation x 40K minus what's owed; 8% a
+  year, 12% while in the red; at most 2), `REPAY_BANK_LOAN` (pays what's left minus half the unused interest).
+- UI: Club → Finances (`ui/screens/Finances.jsx`).
+- `uid()` no longer uses Math.random (a crypto salt per session, a counter that `createNewGame` resets, and the
+  clock). Before, every inbox message drew from the game's dice and shifted all later rolls.
+  `tools/fingerprint.js` pins the salt and prints a second `RESULTS` hash (scores, AI clubs, players) next to the
+  full-state one. Note that the user's balance legitimately feeds back into play (e.g. scouts' search range), so
+  money changes move both hashes. With the three new flows switched off, RESULTS matched the pre-finance build
+  exactly.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

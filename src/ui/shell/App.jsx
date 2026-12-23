@@ -3,6 +3,7 @@ import { Activity, ArrowLeftRight, Handshake, ArrowUpRight, BookmarkPlus, Buildi
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { runAutosaves } from '../../game/autosaves.js';
 import { TransferCentreTab } from '../screens/TransferCentre.jsx';
+import { FinancesTab } from '../screens/Finances.jsx';
 import { PersonalTermsModal } from '../panels/PersonalTerms.jsx';
 import { SaleCounterModal } from '../panels/Sales.jsx';
 import { LoanModal } from '../panels/Loans.jsx';
@@ -934,7 +935,7 @@ export const NAV_SECTIONS = [
   { id: 'club', label: 'Club', items: [
     { id: 'club.overview', label: 'Overview', tab: 'club' },
     { id: 'club.facilities', label: 'Facilities', tab: 'facilities' },
-    { id: 'club.finances', label: 'Finances', tab: 'facilities', anchor: 'finances' },
+    { id: 'club.finances', label: 'Finances', tab: 'finances' },
     { id: 'club.staff', label: 'Staff', tab: 'facilities', anchor: 'staff' },
   ] },
 ];
@@ -1411,6 +1412,7 @@ export const TABS = [
   { id: 'cup', label: 'Cup', icon: Medal, Component: CupTab },
   { id: 'transfers', label: 'Transfers', icon: ArrowLeftRight, Component: TransfersTab },
   { id: 'centre', label: 'Transfer Centre', icon: Handshake, Component: TransferCentreTab },
+  { id: 'finances', label: 'Finances', icon: Wallet, Component: FinancesTab },
   { id: 'academy', label: 'Academy', icon: GraduationCap, Component: AcademyTab },
   { id: 'facilities', label: 'Facilities', icon: Building2, Component: FacilitiesTab },
   { id: 'internationals', label: 'International', icon: Globe, Component: InternationalsTab },
