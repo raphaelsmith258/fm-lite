@@ -331,6 +331,29 @@ the test tools (and, later, background simulation) work.
   deadline day. Free agents ignore windows. `windowLine` shows the countdown in the offer window and Transfer
   Centre.
 
+## Selling (2.18)
+
+- `game/systems/sales.js`. AI bids still come from `aiSquads.maybeBidForUserPlayer` (unchanged, so games that
+  never touch a bid play out exactly as before). Everything is stored on the bid message (`action.kind =
+  'transferOffer'`: `fee`, hidden `maxFee`, `sellOnPct`, `addOn`, `patience`, `round`, `history`, `status`), so
+  there's no new save data. The daily `sales` module runs `processSales`, which only acts on bids you've touched
+  or on players with an asking price.
+- `SALE_COUNTER` → `counterBid`: you ask for { fee, sellOnPct, addOn }. The buyer replies the next day (at once
+  on deadline day). `buyerCost` = fee + sell-on (by age) + add-on (by likelihood). Within his maximum he agrees;
+  otherwise he moves halfway (keeping your clauses only if they still fit), loses 12-32 patience, makes a final
+  offer below 35, and walks away at 0.
+- `RESPOND_OFFER` accept → `acceptBid` → `agreed` → `completeSale` the next day. The player must agree terms
+  (`playerWouldJoin`, skipped if listed), the buyer can pull out after a medical (`medicalRisk` x 0.6), then the
+  transfer goes through. Other bids for him lapse. Decline → `declineBid`: turning down a fair bid (at least his
+  value) from a club 8+ reputation above you costs him 12 morale, unless he's listed.
+- Asking price (`SET_TRANSFER_STATUS` listed + `askingPrice`): a pending bidder whose maximum covers it meets it.
+  `INVITE_OFFERS` (window open, every 14 days per player): up to 2 clubs from `interestedClubs` (need in his
+  position + money) bid. Bidding wars: each day the lowest pending bidder raises 5% over the top bid if he can.
+- Add-ons we're owed are kept on the player as `saleAddOn` and paid weekly once he reaches the appearances for
+  his new club.
+- UI: `ui/panels/Sales.jsx`: `SaleCounterModal` (`ui.openSale(messageId)`), `SellingView` (Transfer Centre →
+  Selling), `AskingPriceBox` (player profile when listed, and the transfer list).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

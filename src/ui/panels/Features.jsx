@@ -6,6 +6,7 @@ import { PlayerStatsTab } from './Stats.jsx';
 import { AI } from '../../game/engine/match.js';
 import { DPOS, PERSONALITY_TEXT, ROLES, ROLE_META, personalityLabel } from '../../game/engine/tactics.js';
 import { evaluateDeal } from '../../game/reducer.js';
+import { AskingPriceBox } from './Sales.jsx';
 import { NEG, bidOutlook, canBid, describeDeal, negotiationFor, talksBlocked, windowEndFor } from '../../game/systems/negotiations.js';
 import { allFixtures, askingPriceFor, estimateRange, getSquad, getUserClub, involves, isKnown, userDivision } from '../../game/selectors.js';
 import { dressingRoom, loanDestinations, loanEligibility, loanSummary } from '../../game/systems/career.js';
@@ -893,6 +894,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
           ) : canBid ? (
             <Btn size="sm" variant="primary" onClick={() => { onClose(); ui.openDeal(p.id); }}><Handshake className="h-4 w-4" /> {negotiationFor(state, p.id) ? 'Continue talks' : p.clubId ? 'Make transfer offer' : 'Offer contract'}</Btn>
           ) : null}
+          {own && status === 'listed' && <AskingPriceBox key={p.askingPrice || 0} p={p} dispatch={dispatch} ui={ui} />}
           {own ? (
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-slate-400">Transfer status</span>

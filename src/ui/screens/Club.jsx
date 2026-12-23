@@ -257,7 +257,7 @@ export function TransfersTab({ state, dispatch, ui }) {
   };
 
   return (
-    <Panel title="Transfer Centre" icon={ArrowLeftRight} bodyClass="overflow-x-auto p-4"
+    <Panel title="Transfer Market" icon={ArrowLeftRight} bodyClass="overflow-x-auto p-4"
       right={(
         <span className="text-xs text-slate-400">
           {isTransferWindow(state.calendar.day) ? <span className="mr-2 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">AI window open</span> : null}

@@ -1,12 +1,15 @@
 // FM-Lite · ui/screens/TransferCentre.jsx (2.15)
 // Every transfer negotiation in one place: live talks (awaiting a reply or your move), and how past ones ended.
+import { useState } from 'react';
 import { Check, Clock, Handshake, Search, X } from 'lucide-react';
 import { CONFIG } from '../../game/config.js';
 import { getUserClub } from '../../game/selectors.js';
 import { NEG, STATUS_LABEL, describeDeal, isOpenDeal, windowEndFor } from '../../game/systems/negotiations.js';
 import { windowLine } from '../panels/Features.jsx';
 import { formatMoney, formatWage, gameDate } from '../../game/utils.js';
-import { Btn, Panel, PosBadge, RatingBadge } from '../primitives.jsx';
+import { Btn, Panel, PosBadge, RatingBadge, Segmented } from '../primitives.jsx';
+import { SellingView } from '../panels/Sales.jsx';
+import { liveBids } from '../../game/systems/sales.js';
 
 const STATUS_TONE = {
   awaiting: 'bg-sky-400/10 text-sky-300 ring-sky-400/20',
@@ -44,6 +47,20 @@ function PlayerCell({ state, p, ui }) {
 }
 
 export function TransferCentreTab({ state, dispatch, ui }) {
+  const [side, setSide] = useState('Buying');
+  const pendingBids = liveBids(state).filter((m) => m.action.status === 'pending').length;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented options={['Buying', 'Selling']} value={side} onChange={setSide} />
+        {pendingBids > 0 && side === 'Buying' && <button type="button" onClick={() => setSide('Selling')} className="text-[12.5px] text-amber-300 hover:text-amber-200">{pendingBids} bid{pendingBids > 1 ? 's' : ''} for your players waiting →</button>}
+      </div>
+      {side === 'Buying' ? <BuyingView state={state} dispatch={dispatch} ui={ui} /> : <SellingView state={state} dispatch={dispatch} ui={ui} />}
+    </div>
+  );
+}
+
+function BuyingView({ state, dispatch, ui }) {
   const deals = (state.negotiations && state.negotiations.deals) || [];
   const live = deals.filter(isOpenDeal);
   const past = deals.filter((n) => !isOpenDeal(n));

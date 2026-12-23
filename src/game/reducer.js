@@ -4,6 +4,7 @@ import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
 import { playerWouldJoin } from './systems/scouting.js';
+import { acceptBid, counterBid, declineBid, inviteOffers } from './systems/sales.js';
 import { acceptCounter, canBid, completeUserSigning, evaluateDeal, medicalDecision, proposeTerms, sendBid, startFreeAgentTalks, withdrawTalks } from './systems/negotiations.js';
 import { addToClub, removeFromClub, roleRating, ratingStars, staffCompensation, staffDemand, staffEffectFor, staffEffectText, staffInRole, staffPayoff, staffWouldJoin, starText, syncScouts } from './systems/staff.js';
 import { CORNER_ROUTINES, DEFAULT_INSTR, DPOS, INSTRUCTIONS, PERS, PI_DEFS, ROLES, ROLE_META, SP_FORWARD, SP_MARKING, SP_TAKER_KEY, expectedPoints, initFamMap, matchShots, recomputeFam, slotDpos, slotRole, spOf } from './engine/tactics.js';
@@ -784,51 +785,24 @@ export const ACTIONS = {
     });
   },
 
+  /** 2.18: accepting starts a one-day completion (his terms, their medical); declining can upset him. */
   RESPOND_OFFER: (s, { messageId, accept, sellOn }) => produce(s, (d) => {
     const msg = d.inbox.find((x) => x.id === messageId);
-    if (!msg || !msg.action || msg.action.status !== 'pending') return;
-    msg.read = true;
-    if (!accept) { msg.action.status = 'declined'; return; }
-    const { playerId, clubId, fee } = msg.action;
-    const p = d.players[playerId];
-    const buyer = d.clubs[clubId];
-    if (!p || p.clubId !== d.userClubId) { msg.action.status = 'expired'; return; }
-    if (getUserClub(d).playerIds.length <= CONFIG.MIN_SQUAD) { msg.action.status = 'blocked'; return; }
-    if (!buyer || buyer.budget < fee) { msg.action.status = 'withdrawn'; return; }
-    const finalFee = sellOn ? round1k(fee * 0.9) : fee;
-    transferPlayer(d, playerId, clubId, finalFee);
-    if (sellOn) { p.sellOn = { clubId: d.userClubId, pct: sellOnPctFor(p) }; msg.action.fee = finalFee; msg.action.sellOn = p.sellOn.pct; }
-    p.squadRole = 'Auto';
-    p.contract = defaultContract();
-    if (buyer.ai) buyer.ai.transferBudget = Math.max(0, buyer.ai.transferBudget - fee);
-    msg.action.status = 'accepted';
-    logNews(d, { type: 'signing', clubId, text: `${buyer.name} sign ${p.ovr} OVR ${posName(p)} ${p.name} from ${getUserClub(d).name} (${formatMoney(fee)}).`, ovr: p.ovr, fee });
-    pushInbox(d, { category: 'transfer', title: `Sold: ${p.name}`, body: `${p.name} completes his move to ${buyer.name} for ${formatMoney(finalFee)}${sellOn ? `. We keep a ${p.sellOn.pct}% sell-on clause, so we earn a share if they sell him on` : ''}.` });
+    if (!msg || !msg.action) return;
+    const p = d.players[msg.action.playerId];
+    if (accept) acceptBid(d, messageId, { sellOn, sellOnPct: p ? sellOnPctFor(p) : 0 });
+    else declineBid(d, messageId);
   }),
 
+  /** 2.18: counter a bid with { fee, sellOnPct, addOn }; the buyer replies the next day. */
+  SALE_COUNTER: (s, { messageId, fee, sellOnPct, addOn }) => produce(s, (d) => { counterBid(d, messageId, { fee, sellOnPct, addOn }); }),
+  /** Old one-click "ask for 20% more", kept for compatibility: now a counter-offer. */
   NEGOTIATE_OFFER: (s, { messageId }) => produce(s, (d) => {
     const msg = d.inbox.find((x) => x.id === messageId);
-    const a = msg && msg.action;
-    if (!a || a.kind !== 'transferOffer' || a.status !== 'pending' || a.countered) return;
-    const buyer = d.clubs[a.clubId];
-    const ask = round1k(a.fee * 1.2);
-    const ceiling = a.maxFee || a.fee;
-    let update;
-    if (ceiling >= ask) {
-      a.fee = ask;
-      update = `${buyer.name} have agreed to raise their bid to ${formatMoney(ask)}.`;
-    } else if (ceiling > a.fee) {
-      a.fee = ceiling;
-      update = `${buyer.name} won't go that high, but have made a final offer of ${formatMoney(ceiling)}.`;
-    } else {
-      a.status = 'withdrawn';
-      update = `${buyer.name} refused to improve their offer and have walked away.`;
-    }
-    a.countered = true;
-    a.expiresDay = d.calendar.day + 3;
-    msg.body = `${msg.body}\n\nNegotiation: you asked for ${formatMoney(ask)}. ${update}`;
-    d.contracts.lastResult = { id: uid('neg'), kind: 'transfer', outcome: a.status === 'withdrawn' ? 'rejected' : 'accepted', text: update };
+    if (msg && msg.action) counterBid(d, messageId, { fee: round1k(msg.action.fee * 1.2) });
   }),
+  /** 2.18: tell clubs he's available; up to two more may bid. */
+  INVITE_OFFERS: (s, { playerId }) => produce(s, (d) => { d.contracts.lastResult = { id: uid('inv'), kind: 'invite', ...inviteOffers(d, playerId) }; }),
 
   OFFER_CONTRACT: (s, { playerId, wage, years, role }) => {
     const p = s.players[playerId];
@@ -983,11 +957,14 @@ export const ACTIONS = {
   },
 
   /** Transfer status of one of your players: 'listed', 'untouchable' or 'none'. */
-  SET_TRANSFER_STATUS: (s, { playerId, status }) => produce(s, (d) => {
+  SET_TRANSFER_STATUS: (s, { playerId, status, askingPrice }) => produce(s, (d) => {
     const p = d.players[playerId];
     if (!p || p.clubId !== d.userClubId) return;
     if (status === 'listed' || status === 'untouchable') p.transferStatus = status;
     else delete p.transferStatus;
+    // 2.18: an asking price for listed players (bidders who can afford it meet it).
+    if (status === 'listed' && askingPrice > 0) p.askingPrice = round1k(askingPrice);
+    else if (status !== 'listed') delete p.askingPrice;
   }),
 
   SHORTLIST_REMOVE: (s, { playerId }) => produce(s, (d) => {

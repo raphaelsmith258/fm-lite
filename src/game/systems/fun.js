@@ -1,5 +1,6 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { processNegotiations } from './negotiations.js';
+import { processSales } from './sales.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES, NATIONS, NATION_CODES, POSITIONS, SHARP, STAFF_ROLES, TRAINING_SCHEDULES, academyGrowthChance, divNation, divShort, divTier, isTransferWindow, seasonWindows, nameFor, nationDivs, posName, sharpOf } from '../config.js';
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
 import { ensureAttrs, generateAttrs, syncAttrs, tidyUserLineup } from '../engine/match.js';
@@ -982,6 +983,11 @@ export const MODULES = [
     // 2.15: transfer negotiations (no save data until the first bid, so other games are untouched).
     id: 'negotiations',
     onDay(d) { processNegotiations(d); },
+  },
+  {
+    // 2.18: selling (counter-offers, asking prices, bidding wars, completions, add-ons owed to us).
+    id: 'sales',
+    onDay(d) { processSales(d); },
   },
   {
     id: 'transferOfferCleanup',

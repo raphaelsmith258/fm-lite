@@ -361,17 +361,20 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
                     <HandCoins className="h-4 w-4" /> Accept {formatMoney(round1k(a.fee * 0.9))} + {sellOnPctFor(player)}% sell-on
                   </Btn>
                 )}
-                {!a.countered && (
-                  <Btn onClick={() => dispatch({ type: 'NEGOTIATE_OFFER', payload: { messageId: msg.id } })} title="Ask for 20% more">
-                    <Handshake className="h-4 w-4" /> Negotiate
+                {player && player.clubId === state.userClubId && (
+                  <Btn onClick={() => ui.openSale(msg.id)} title="Name your fee, sell-on clause and add-on">
+                    <Handshake className="h-4 w-4" /> Counter-offer
                   </Btn>
                 )}
                 <Btn variant="danger" onClick={() => dispatch({ type: 'RESPOND_OFFER', payload: { messageId: msg.id, accept: false } })}><X className="h-4 w-4" /> Reject</Btn>
               </>
             ) : (
-              <span className={`rounded px-2 py-1 text-xs font-semibold uppercase ${a.status === 'accepted' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}`}>
-                {a.status === 'blocked' ? 'Blocked — squad too small' : a.status}
-              </span>
+              <>
+                <span className={`rounded px-2 py-1 text-xs font-semibold uppercase ${a.status === 'accepted' || a.status === 'agreed' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}`}>
+                  {a.status === 'blocked' ? 'Blocked: squad too small' : a.status === 'awaiting' ? 'Awaiting their reply' : a.status === 'agreed' ? 'Agreed: completing' : a.status}
+                </span>
+                {(a.status === 'awaiting' || a.history) && <Btn size="sm" variant="ghost" onClick={() => ui.openSale(msg.id)}>View talks</Btn>}
+              </>
             )}
           </div>
         )}
