@@ -102,7 +102,7 @@ export function computeUserGate(d, club, match) {
   const fanF = 1 + ((d.board && d.board.fanMood) || 0);
   const demand = Math.round((4000 + club.reputation * 180) * formF * posF * compF * ticket.demand * fanF * rand(0.92, 1.08));
   const attendance = Math.min(capacity, demand);
-  return { attendance, capacity, demand, income: round1k(attendance * ticket.price), ticketPrice: ticket.price };
+  return { attendance, capacity, demand, income: round1k(attendance * ticket.price * CONFIG.ECONOMY.GATE), ticketPrice: ticket.price };
 }
 
 /* ---------- board confidence ---------- */

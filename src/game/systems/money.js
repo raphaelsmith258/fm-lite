@@ -87,7 +87,7 @@ export function setWageBudget(d, weekly) {
 export function tvMonthly(d) {
   const u = getUserClub(d);
   const tier = divTier(u.division || 1);
-  return round1k(tier === 1 ? 40000 + u.reputation * 600 : tier === 2 ? 15000 + u.reputation * 300 : 8000 + u.reputation * 150);
+  return round1k((tier === 1 ? 40000 + u.reputation * 600 : tier === 2 ? 15000 + u.reputation * 300 : 8000 + u.reputation * 150) * CONFIG.ECONOMY.TV);
 }
 function lastResults(d, n = 5) {
   return allFixtures(d).filter((f) => f.result && f.competition !== 'cup' && (f.homeId === d.userClubId || f.awayId === d.userClubId))

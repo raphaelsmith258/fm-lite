@@ -56,7 +56,10 @@ export const CONFIG = {
   // World-balance knobs (see TESTING.md)
   AI_YOUTH_PER_SEASON: 1, // youngsters each AI club adds from its own academy every season
   AI_YOUTH_HEADROOM: [6, 18], // potential above current ability for those youngsters
-  AI_RUNNING_COST: 1.0, // weekly running costs for AI clubs, as a share of reputation x 1,000
+  AI_RUNNING_COST: 1.0, // weekly running costs for AI clubs, as a share of reputation x 1,000 (scaled by ECONOMY.AI_COST)
+  // 2.24: the economy. A season is about 17 weeks, so weekly wages are a small bill next to season-long income;
+  // these scales bring income in line (a passive mid-table club roughly breaks even).
+  ECONOMY: { GATE: 0.7, TV: 0.5, LEAGUE_PRIZE: { 1: [60000, 45000], 2: [25000, 20000] }, AI_COST: 0.3 },
   ACADEMY_MAX_PROSPECTS: 8,
   ACADEMY_INTAKE_DAYS: 30,
   YOUTH_TRIAL_COOLDOWN: 14,
@@ -101,7 +104,7 @@ export const CONFIG = {
   // Cup: every club enters. With 20 clubs: 8 lowest seeds play a Preliminary Round, 12 get byes to the Round of 16.
   // Midweek dates (day % 7 === 6); the last N are used when fewer rounds are needed.
   CUP_DAYS: [13, 20, 41, 69, 111],
-  CUP_PRIZES: { exitEarly: 75000, exitQF: 200000, exitSF: 400000, runnerUp: 800000, winner: 1500000 },
+  CUP_PRIZES: { exitEarly: 25000, exitQF: 70000, exitSF: 140000, runnerUp: 280000, winner: 500000 }, // 2.24: economy
 };
 
 export const POSITIONS = ['GK', 'DEF', 'MID', 'FWD'];

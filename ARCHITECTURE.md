@@ -505,6 +505,20 @@ are not part of the repo). Changes:
   signing bonuses and agent fees, and add-ons are now booked (they used to fall into "Other").
 - Reference hashes: FINGERPRINT `43a74aad308524bd`, RESULTS `c9c13b1f4d02f28d`.
 
+
+## 2.24 Economy
+
+A season is about 17 weeks, so a weekly wage bill was small next to season-long income: a club whose manager did
+nothing tripled its balance in three seasons. `CONFIG.ECONOMY` now scales income:
+- `GATE` 0.7 (user gate in `computeUserGate` and AI gates), `TV` 0.5 (`tvMonthly`).
+- `LEAGUE_PRIZE` {1: [60K, 45K per place above the bottom], 2: [25K, 20K]} (winner of a 10-club top division
+  €465K; was 250K + 150K a place). `CUP_PRIZES` cut to about a third (winner €500K).
+- `AI_COST` 0.3 scales `AI_RUNNING_COST`, so AI clubs stay roughly level (none go into the red over three seasons).
+- Board finance objectives (2.23.1) now use the season's wage bill, not 52 weeks.
+Playtest (6 clubs × 3 seasons): balances move about +€0.1–1.2M over three seasons from €2.6–4M; finance objectives
+are missed about a quarter of the time; the active manager still outperforms the passive one.
+Reference hashes: FINGERPRINT `2f78041d94e8d4c6`, RESULTS `8e1cd19ad1f76859`.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

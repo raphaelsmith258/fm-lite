@@ -819,7 +819,7 @@ export const MODULES = [
         const bill = getWageBill(d, c.id);
         c.budget -= bill;
         if (c.id === d.userClubId) book(d, 'wages', -bill);
-        if (c.id !== d.userClubId && CONFIG.AI_RUNNING_COST) c.budget -= round1k(CONFIG.AI_RUNNING_COST * c.reputation * 1000);
+        if (c.id !== d.userClubId && CONFIG.AI_RUNNING_COST) c.budget -= round1k(CONFIG.AI_RUNNING_COST * CONFIG.ECONOMY.AI_COST * c.reputation * 1000);
         c.lastWeeklyWages = bill;
       });
       const u = getUserClub(d);
@@ -840,7 +840,7 @@ export const MODULES = [
         d.facilities.lastGate = { ...g, season: d.calendar.season, day: d.calendar.day, opponent: ctx.match.names.away, competition: ctx.match.competition };
       } else {
         const cupF = ctx.match.competition === 'cup' ? 1.2 : 1;
-        ctx.gate = round1k((30000 + home.reputation * 1200) * cupF * rand(0.9, 1.1));
+        ctx.gate = round1k((30000 + home.reputation * 1200) * cupF * rand(0.9, 1.1) * CONFIG.ECONOMY.GATE);
       }
       home.budget += ctx.gate;
       if (home.id === d.userClubId) book(d, 'gate', ctx.gate);
@@ -849,7 +849,8 @@ export const MODULES = [
       activeDivs(d).forEach((div) => {
         const table = ctx.tables[div] || [];
         table.forEach((row, i) => {
-          const prize = divTier(div) === 1 ? round1k(250000 + (table.length - 1 - i) * 150000) : round1k(100000 + (table.length - 1 - i) * 60000);
+          const [base, step] = CONFIG.ECONOMY.LEAGUE_PRIZE[divTier(div) === 1 ? 1 : 2]; // 2.24
+          const prize = round1k(base + (table.length - 1 - i) * step);
           const club = d.clubs[row.clubId];
           club.budget += prize;
           if (club.id === d.userClubId) book(d, 'prize', prize);

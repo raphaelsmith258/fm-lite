@@ -13,7 +13,7 @@
 //    change to the vision. Decided by rules (confidence, owner wealth and patience), never by dice.
 //
 // Randomness (owner generation, takeovers) runs on the board's own stream (state.board.rng), like the academy.
-import { ACADEMY_LEVELS, DIVISION_NAMES, FACILITIES, divTier } from '../config.js';
+import { ACADEMY_LEVELS, CLASSIC_LAST_DAY, DIVISION_NAMES, FACILITIES, divTier, seasonWeekScale } from '../config.js';
 import { boardExpectation, clubsInDivision, computeBoardExpectation } from '../factories.js';
 import { computeTable, cupActive, getUserClub, userDivision } from '../selectors.js';
 import { clamp, formatMoney, ordinal, round1k } from '../utils.js';
@@ -120,7 +120,7 @@ export function buildObjectives(d) {
   const cupTarget = phil.includes('win') && rank < 3 && divTier(club.division || 1) === 1 ? 2 : 1;
   list.push({ id: 'cup', kind: 'cup', weight: phil.includes('win') ? 2 : 1, wins: cupTarget, label: `Cup: ${['', 'win a round', 'win two rounds', 'reach the semi-finals', 'reach the final'][Math.min(cupTarget, 4)]}` });
   // 2.23.1: targets scale with the wage bill (clubs usually trade at a profit, so "don't lose money" was too easy).
-  const annualWages = squadOf(d).reduce((t, p) => t + (p.wage || 0), 0) * 52;
+  const annualWages = squadOf(d).reduce((t, p) => t + (p.wage || 0), 0) * Math.round(CLASSIC_LAST_DAY / seasonWeekScale() / 7); // the season's wage bill (2.24: was 52 weeks)
   const slack = round1k(annualWages * 0.6);
   if (phil.includes('stable') || (owner && owner.wealth <= 8)) {
     const profit = round1k(annualWages * 0.25);
