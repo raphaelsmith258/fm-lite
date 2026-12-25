@@ -16,6 +16,7 @@
 //  • Pro contracts and approaches: rival clubs bid for promising prospects. Refuse a 17+ prospect who is only on a
 //    scholarship and he can walk, with a tribunal setting the compensation, unless you give him a pro deal in time.
 //  • Graduates: every promoted or sold prospect is remembered, for the record and for the board (2.23).
+import { traitFx } from './staffplus.js';
 import { ACADEMY_LEVELS, CLASSIC_LAST_DAY, CONFIG, FIRST_NAMES, LAST_NAMES, NAME_POOLS, NATION_CODES, academyGrowthChance, divNation, seasonWeekScale } from '../config.js';
 import { calcMarketValue, newPlayerFields, youthWage } from '../factories.js';
 import { getUserClub } from '../selectors.js';
@@ -124,6 +125,8 @@ export function growthFactors(s, p) {
     mult *= g; out.push([played ? 'U18 games' : 'No U18 games', g]);
   }
   if (p.unsettledUntil && s.calendar.day < p.unsettledUntil) { mult *= 0.85; out.push(['Unsettled', 0.85]); }
+  const tfx = traitFx.academyGrowth(s); // 2.29: a youth-developer Head of Youth
+  if (tfx !== 1) { mult *= tfx; out.push(['Head of Youth (youth developer)', tfx]); }
   return { chance: clamp(base * mult, 0.05, 0.85), factors: out };
 }
 

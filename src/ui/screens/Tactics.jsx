@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Tactics.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { AssistantPanel } from '../panels/Assistant.jsx';
 import { MatchPlansPanel, StylesPanel, TacticSlotsPanel } from '../panels/TacticsExtras.jsx';
 import { FK_ROUTINES } from '../../game/engine/tactics.js';
 import { AlertTriangle, Flag, Gauge, Repeat, Shield, Target, Telescope, Users, X } from 'lucide-react';
@@ -445,6 +446,7 @@ export function TacticsTab({ state, dispatch, ui }) {
             </div>
           </div>
         </Panel>
+        <AssistantPanel state={state} dispatch={dispatch} ui={ui} />
         <MatchPlansPanel state={state} dispatch={dispatch} ui={ui} />
         {nextFx && (
           <Panel title="Next opponent" icon={Telescope}>

@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { expireStaffApproaches, traitFx, weeklyStaffApproaches } from './staffplus.js';
 import { FORUM_OPTIONS, ensureFans, maybeFanForum, rivalryAfterMatch, rivalrySeasonEnd, weeklyHeadline } from './fans.js';
 import { checkPromises, wantsAWord } from './talks.js';
 import { learnFromMatch } from './knowledge.js';
@@ -582,7 +583,7 @@ export const MODULES = [
     id: 'staff',
     // Staff are people at every club (systems/staff.js): computer clubs fill empty posts weekly; the staff year
     // (ageing, retirement, contracts, poaching) runs at the start of each season.
-    onDay(d, ctx) { if (ctx.day % 7 === 3) weeklyStaffMarket(d); },
+    onDay(d, ctx) { if (ctx.day % 7 === 3) weeklyStaffMarket(d); if (ctx.day % 7 === 6) weeklyStaffApproaches(d); expireStaffApproaches(d); }, // 2.29
     onSeasonStart(d) { seasonStaffChanges(d, { pushInbox, logNews }); },
   },
   {
@@ -611,7 +612,7 @@ export const MODULES = [
   },
   {
     id: 'tacticFamiliarity',
-    onDay(d) { trainFamiliarity(getUserClub(d).tactics, userStaffEffect(d, 'assistant') * planSchedule(d.training).famMult); },
+    onDay(d) { trainFamiliarity(getUserClub(d).tactics, userStaffEffect(d, 'assistant') * planSchedule(d.training).famMult * traitFx.famMult(d)); }, // 2.29: a Tactician assistant
   },
   {
     id: 'internationals',
@@ -907,6 +908,7 @@ export const MODULES = [
             }
           }
           if (dm < 0) dm *= 1.45 - persVal(p, 'temp') * 0.045; // temperament: how hard setbacks hit
+          if (dm < 0 && p.clubId === d.userClubId) dm *= traitFx.defeatMorale(d); // 2.29: a Motivator on the staff
           if (dm < 0) dm *= clamp(p.morale / 55, 0.4, 1); // 2.23.1: players already low sink more slowly (no death spirals)
           p.morale = clamp(Math.round(p.morale + dm), 1, 100);
         });

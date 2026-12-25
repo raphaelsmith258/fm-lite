@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/aiSquads.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { traitFx } from './staffplus.js';
 import { coachUnitEffect } from './staff.js';
 import { CONFIG, DIV_IDS, activeDivs, seasonWeekScale, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, NEED_REASONS, POSITIONS, POSITION_NAMES, TRAINING_SCHEDULES, isTransferWindow, posName, planSchedule } from '../config.js';
 import { staffEffectFor } from './staff.js';
@@ -321,7 +322,9 @@ export function runWeeklyTraining(d) {
     }
     const unitCoach = isUser && p.position !== 'GK' ? coachUnitEffect(d, p.clubId, p.position) : null; // 2.21: coaches assigned to units
     const facilityMult = (isUser ? userFacility(d, 'training').devMult : 1) * (p.position === 'GK' ? sf.gk : unitCoach || sf.coach);
-    p.developmentProgress += weeklyDevelopmentGain(p, isUser ? (userPlan.name === 'Custom' || userPlan.intensity !== 'Normal' ? userPlan : schedule) : schedule, isUser, facilityMult) * rand(0.85, 1.15) * weekScale;
+    const g0 = weeklyDevelopmentGain(p, isUser ? (userPlan.name === 'Custom' || userPlan.intensity !== 'Normal' ? userPlan : schedule) : schedule, isUser, facilityMult);
+    const traitM = isUser ? (g0 > 0 ? traitFx.youngGrowth(d, p) : traitFx.veteranDecline(d, p)) : 1; // 2.29: staff personalities (your club only)
+    p.developmentProgress += g0 * traitM * rand(0.85, 1.15) * weekScale;
     while (p.developmentProgress >= 100) {
       if (p.ovr >= p.potential) { p.developmentProgress = 0; break; }
       p.ovr += 1;

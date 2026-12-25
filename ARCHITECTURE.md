@@ -619,6 +619,13 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - **UI**: `ui/screens/Supporters.jsx` (tab `fans`, Club → Supporters); fan forum buttons in the inbox.
 - RESULTS unchanged in the reference game (`8e1cd19ad1f76859`); FINGERPRINT `1e523004f32f6c81`.
 
+
+### 2.29 Staff depth
+- `systems/staffplus.js`: every staff member has a personality (hash-based, stable): Tactician (tactics learned 15% faster), Motivator (defeats hurt morale 15% less), Disciplinarian (7% fewer fouls), Youth developer (young players grow 8% faster, academy 10%), Old school (veterans decline 15% slower), Ambitious (wants 15% more, twice as likely to be poached), Loyal (8% cheaper, rarely poached).
+- Assistant advice (`assistantAdvice`): line-up suggestions whose depth depends on the assistant's rating (injuries/positions always; fitness/sharpness from 7; form/promises from 11; poor assistants sometimes misjudge). Shown in Tactics and the pre-match modal with Apply / Apply all.
+- Poaching: rivals now approach good staff (inbox `staffApproach`): release for compensation, offer a 25% raise, or refuse (non-Loyal staff become unsettled and want 20% more at renewal). Unanswered approaches lapse after 7 days.
+- Fingerprint FINGERPRINT 102ce2c57c4e8fce, RESULTS cb4a49d9c1f36b68 (change comes only from trait effects).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

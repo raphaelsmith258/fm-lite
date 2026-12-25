@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { answerStaffApproach, traitFx } from './systems/staffplus.js';
 import { FORUM_OPTIONS, answerForum, mediaAfterAnswer, mediaSkipped } from './systems/fans.js';
 import { FK_ROUTINES, OI_DEFS, PLAN_DO, PLAN_WHEN, STYLES, TACTIC_SLOTS } from './engine/tactics.js';
 import { talkTo, teamMeeting } from './systems/talks.js';
@@ -580,7 +581,7 @@ export const ACTIONS = {
     if (!person || !STAFF_ROLES[role] || person.clubId === club.id) return s;
     const full = staffInRole(s, club.id, role).length >= STAFF_ROLES[role].slots;
     const fee = person.clubId ? staffCompensation(person) : 0;
-    const wage = staffDemand(person, role, club);
+    const wage = Math.round(staffDemand(person, role, club) * traitFx.wage(person) / 50) * 50; // 2.29
     return produce(s, (d) => {
       const p = d.people[personId];
       const user = getUserClub(d);
@@ -622,7 +623,9 @@ export const ACTIONS = {
     return produce(s, (d) => {
       const p = d.people[personId];
       const user = getUserClub(d);
-      p.wage = Math.max(p.wage, staffDemand(p, p.role, user));
+      // 2.29: personalities change the price; an unsettled member of staff wants 20% more to stay.
+      p.wage = Math.round(Math.max(p.wage, staffDemand(p, p.role, user) * traitFx.wage(p)) * (p.unsettled ? 1.2 : 1) / 50) * 50;
+      delete p.unsettled;
       p.contractEnd = d.calendar.season + clamp(years, 1, 4);
       pushInbox(d, { category: 'board', title: `${p.name} signs a new contract`, body: `${p.name} stays as ${STAFF_ROLES[p.role].label} until the end of season ${p.contractEnd}, on ${formatMoney(p.wage)}/week.`, ref: { staffId: p.id } });
     });
@@ -1018,6 +1021,8 @@ export const ACTIONS = {
   SET_MENTOR: (s, { prospectId, playerId }) => produce(s, (d) => { setMentor(d, prospectId, playerId); }),
 
   // 2.26: talking to players and team meetings (systems/talks.js). The answer is kept for the UI to show.
+  // 2.29: answering a rival club's approach for one of your staff.
+  STAFF_APPROACH: (s, { messageId, choice }) => produce(s, (d) => { answerStaffApproach(d, messageId, choice); }),
   // 2.28: answering a fan forum.
   FAN_FORUM: (s, { messageId, choice }) => produce(s, (d) => {
     const msg = d.inbox.find((m) => m.id === messageId);

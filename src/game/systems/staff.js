@@ -3,6 +3,7 @@
 // role is a weighted mix of them. A club's staff drive its player development (coaches, goalkeeping coach), injuries
 // and recovery (physio, fitness coach), academy intakes (head of youth), how fast tactics sink in (assistant) and
 // scouting (scouts). Staff have contracts, move between clubs, improve, age and retire.
+import { staffApproach, traitFx } from './staffplus.js';
 import { scoutSpec } from './scouting.js';
 import { book } from './money.js';
 import { STAFF_EFFECTS, STAFF_ROLES, STAFF_WAGES, divNation, nameFor, randomNation } from '../config.js';
@@ -298,10 +299,12 @@ export function seasonStaffChanges(d, { pushInbox, logNews }) {
   // Bigger clubs try to poach your best staff.
   if (user) {
     staffOf(d, user.id).filter((p) => roleRating(p, p.role) >= 14).forEach((p) => {
-      if (Math.random() > 0.12) return;
+      if (Math.random() > 0.12 * traitFx.poach(p)) return;
       const suitors = Object.values(d.clubs).filter((c) => c.id !== user.id && c.reputation >= user.reputation + 6);
       if (!suitors.length) return;
       const club = pick(suitors);
+      // 2.29: an approach for you to answer (same random draws as before), not a done deal.
+      if (staffApproach(d, p, club)) return;
       const old = staffInRole(d, club.id, p.role).slice(-1)[0];
       if (old) removeFromClub(d, old);
       const fee = staffCompensation(p);

@@ -338,6 +338,17 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
             )}
           </div>
         )}
+        {a && a.kind === 'staffApproach' && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3" data-testid="staff-approach">
+            {a.status === 'pending' ? (
+              <>
+                <Btn variant="primary" onClick={() => dispatch({ type: 'STAFF_APPROACH', payload: { messageId: msg.id, choice: 'raise' } })}>Offer him a 25% raise</Btn>
+                <Btn onClick={() => dispatch({ type: 'STAFF_APPROACH', payload: { messageId: msg.id, choice: 'release' } })}>Let him go ({formatMoney(a.fee)})</Btn>
+                <Btn variant="ghost" onClick={() => dispatch({ type: 'STAFF_APPROACH', payload: { messageId: msg.id, choice: 'refuse' } })}>Refuse</Btn>
+              </>
+            ) : <span className="text-sm text-slate-400">{a.status === 'expired' ? 'You didn\'t answer: the approach was turned down.' : 'Answered.'}</span>}
+          </div>
+        )}
         {a && a.kind === 'fanForum' && (
           <div className="space-y-1.5 border-t border-slate-800 pt-3" data-testid="fan-forum">
             {a.status === 'pending' ? a.options.map((o) => (

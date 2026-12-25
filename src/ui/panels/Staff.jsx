@@ -1,5 +1,7 @@
 // FM-Lite · ui/panels/Staff.jsx
 // FM-style backroom staff (2.3): your staff by post, a staff search with the job market, and staff profiles.
+import { TraitBadge } from './Assistant.jsx';
+import { STAFF_TRAITS, staffTrait } from '../../game/systems/staffplus.js';
 import { ClipboardList, Dumbbell, Hand, HeartPulse, Search, Sprout, Stethoscope, Telescope, UserCog, UserMinus, UserPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { NATIONS, STAFF_ROLES } from '../../game/config.js';
@@ -68,7 +70,7 @@ export function StaffPanel({ state, dispatch, ui }) {
                 return (
                   <tr key={p.id} className="border-b border-slate-800/60 hover:bg-slate-800/30">
                     <td className="px-2 py-2">{post}</td>
-                    <td className="px-2 py-2"><button type="button" className="text-left font-semibold text-slate-100 hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button> <span className="text-xs text-slate-500">{p.age}</span></td>
+                    <td className="px-2 py-2"><button type="button" className="text-left font-semibold text-slate-100 hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button><TraitBadge person={p} />{p.unsettled && <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200">Unsettled</span>} <span className="text-xs text-slate-500">{p.age}</span></td>
                     <td className="px-2 py-2"><StaffStars rating={r} /></td>
                     <td className="px-2 py-2 text-xs text-slate-400">{keyAttrs(role).slice(0, 3).map((k) => <span key={k} className="mr-2 whitespace-nowrap">{attrLabel[k].split(' ')[0]} <b className={attrTone(p.attrs[k])}>{p.attrs[k]}</b></span>)}</td>
                     <td className="px-2 py-2 text-xs text-slate-300">{staffEffectText(role, r)}</td>
@@ -136,7 +138,7 @@ export function StaffSearchModal({ state, dispatch, ui, initialRole, onClose }) 
               const blocked = !vacancy ? 'No free post' : !join.ok ? join.reason : club.budget < fee ? 'Not enough budget for the fee' : null;
               return (
                 <tr key={p.id} className="border-t border-slate-800/60 hover:bg-slate-800/30">
-                  <td className="px-2 py-1.5"><button type="button" className="text-left font-semibold hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button>{p.role !== role && <span className="ml-1 text-[11px] text-slate-500">({STAFF_ROLES[p.role].label})</span>}</td>
+                  <td className="px-2 py-1.5"><button type="button" className="text-left font-semibold hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button><TraitBadge person={p} />{p.role !== role && <span className="ml-1 text-[11px] text-slate-500">({STAFF_ROLES[p.role].label})</span>}</td>
                   <td className="px-2 py-1.5 text-slate-400">{p.age}</td>
                   <td className="px-2 py-1.5 text-xs text-slate-400">{from ? from.name : 'Free agent'}</td>
                   <td className="px-2 py-1.5"><StaffStars rating={r} /></td>
@@ -175,6 +177,7 @@ export function StaffProfileModal({ state, personId, ui, onClose }) {
         <span className="text-slate-400">{NATIONS[p.nation] ? NATIONS[p.nation].name : p.nation}</span>
         {club && <span className="text-slate-400">{formatMoney(p.wage)}/wk until S{p.contractEnd}</span>}
         <span className="text-slate-400">Reputation {p.rep}</span>
+        <span className="text-slate-300">Personality: <TraitBadge person={p} /> <span className="text-xs text-slate-400">{STAFF_TRAITS[staffTrait(p)].desc}</span></span>
       </div>
       <div className="grid gap-6 md:grid-cols-2">
         <div>

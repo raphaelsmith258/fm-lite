@@ -1,4 +1,5 @@
 // FM-Lite · game/engine/match.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { traitFx } from '../systems/staffplus.js';
 import { CONFIG, FORMATIONS, GOAL_LINES, MENTALITY, MISS_LINES, PLAY_LINES, PRESSING, ROLE_ASSIST_WEIGHT, ROLE_SHOT_WEIGHT, SAVE_LINES, moraleTier, sharpFactor, sharpOf, matchPrepFor } from '../config.js';
 import { DEFAULT_INSTR, OI_DEFS, userMatchPlans, DPOS_STYLE, DUTY_FX, INSTRUCTIONS, ROLES, SET_PIECE_DEFAULTS, aiInGameTactics, aiPlan, aiPlayerInstructions, aiSetPieces, chanceQuality, dposFamiliarity, instrOf, makeShot, matchProfile, piOf, piShotWeight, positionFactor, resolveCorner, resolveFreeKick, roleSlotValue, sideMods, slotDpos, slotDuty, slotRatingFor, slotRole, spOf, spTaker, transitionFactor, turnoverRate } from './tactics.js';
 import { getSquad, isAvailable, loaneesAt } from '../selectors.js';
@@ -322,6 +323,7 @@ export function createMatch(state, fixture) {
       pi: isUser ? { ...(t.pi || {}) } : {},
       ...(isUser && Array.isArray(t.plans) && t.plans.length ? { plans: t.plans.map((x) => ({ ...x })) } : {}), // 2.27
       ...(isUser && t.oi && Object.keys(t.oi).length ? { oi: { ...t.oi } } : {}),
+      ...(isUser && traitFx.fouls(state) !== 1 ? { fouls: traitFx.fouls(state) } : {}), // 2.29
       fam: isUser ? (typeof t.fam === 'number' ? t.fam : 100) : 95,
       captain: isUser && t.captain && sel.lineup.includes(t.captain) ? t.captain : autoCaptain ? autoCaptain.id : null,
     };
@@ -614,7 +616,7 @@ export function resolveChance(m, att, def, S, prevPossession, opts = {}) {
 }
 
 export function maybeFoul(m, def, S = null) {
-  const oiFouls = Object.values(m.lineups[def].oi || {}).reduce((x, k) => x * ((OI_DEFS[k] && OI_DEFS[k].fouls) || 1), 1); // 2.27
+  const oiFouls = Object.values(m.lineups[def].oi || {}).reduce((x, k) => x * ((OI_DEFS[k] && OI_DEFS[k].fouls) || 1), 1) * (m.lineups[def].fouls || 1); // 2.27; 2.29 disciplinarian
   const tackleRate = activeSlots(m, def).reduce((x, c) => x * ({ Harder: 1.07, 'Stay on feet': 0.94 }[piOf(m.lineups[def], c.pid).tackle] || 1), 1) * oiFouls;
   const shF = shoutFx(m, def);
   if (Math.random() >= CONFIG.FOUL_RATE * PRESSING[m.lineups[def].pressing].turnover * tackleRate * (m.derby ? 1.3 : 1) * (shF ? shF.fouls : 1)) return;

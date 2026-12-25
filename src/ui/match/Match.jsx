@@ -1,4 +1,5 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { AssistantAdvice } from '../panels/Assistant.jsx';
 import { OppositionInstructions } from '../panels/TacticsExtras.jsx';
 import { AlertTriangle, Award, Check, CheckCircle2, Info, Wand2, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -161,6 +162,7 @@ export function PreMatchModal({ state, fixture, onClose, onPlayLive, onQuickSim,
       <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-400">
         {club.tactics.formation} · {club.tactics.mentality} · {club.tactics.pressing} pressing
       </div>
+      {dispatch && <div className="mt-3 rounded-xl bg-white/[0.03] p-3 ring-1 ring-inset ring-white/[0.06]"><div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Assistant's advice</div><AssistantAdvice state={state} dispatch={dispatch} ui={{ notify: () => {} }} compact /></div>}
       <div className="mt-3 rounded-xl bg-white/[0.03] p-3 ring-1 ring-inset ring-white/[0.06]" data-testid="prematch-checks">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Pre-match checks</span>
