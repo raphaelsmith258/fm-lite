@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/aiSquads.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { curveFx, curveLateAge, curveVetStart } from './lifecycle.js';
 import { traitFx } from './staffplus.js';
 import { coachUnitEffect } from './staff.js';
 import { CONFIG, DIV_IDS, activeDivs, seasonWeekScale, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, NEED_REASONS, POSITIONS, POSITION_NAMES, TRAINING_SCHEDULES, isTransferWindow, posName, planSchedule } from '../config.js';
@@ -248,7 +249,7 @@ export function runAiTransferWeek(d) {
 
 export const average = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
 /** Age at which a player starts to decline: later for goalkeepers. */
-export const vetStartAge = (p) => (p.position === 'GK' ? CONFIG.DEV.GK_VET_START_AGE : CONFIG.DEV.VET_START_AGE);
+export const vetStartAge = (p) => curveVetStart(p); // 2.30: shifted a year by the player's development curve
 /** Rough OVR lost per season at the player's current age (0 before decline starts). */
 export const seasonalDecline = (p) => (p.age < vetStartAge(p) ? 0 : Math.round((CONFIG.DEV.VET_BASE + (p.age - vetStartAge(p)) * CONFIG.DEV.VET_PER_YEAR) * 17 / 100));
 
@@ -281,9 +282,10 @@ export function weeklyDevelopmentGain(p, schedule, isUser, facilityMult = 1) {
   if (p.age <= 23) {
     gain = Math.min(DEV.YOUNG_CAP, DEV.YOUNG_BASE + gap * DEV.YOUNG_GAP_F);
     gain *= form >= 7.5 ? 1.5 : form >= 7.0 ? 1.3 : form < 6.0 ? 0.8 : 1;
+    gain *= curveFx(p).youngMult; // 2.30
   } else {
     gain = seasonRating >= 7.5 ? DEV.PEAK_EXCEL : DEV.PEAK_BASE; // peak years: maintain, grow only when excelling
-    if (p.age <= DEV.LATE_GROWTH_AGE) gain = Math.max(gain, DEV.LATE_BASE); // late developers still edge towards potential
+    if (p.age <= curveLateAge(p)) gain = Math.max(gain, DEV.LATE_BASE * curveFx(p).lateBase); // late developers still edge towards potential
   }
   const minutesF = p.weekMinutes >= 60 ? 1.2 : p.weekMinutes > 0 ? 1 : 0.7;
   gain *= focus === 'Match Sharpness' ? Math.max(1, minutesF) : minutesF;

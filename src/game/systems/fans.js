@@ -27,6 +27,7 @@ export function ensureFans(d) {
 }
 export const heatOf = (s, clubId) => (s.fans && s.fans.rivalries[clubId] ? s.fans.rivalries[clubId].heat : 0);
 const fanMoodTo = (d, delta) => { d.board.fanMood = clamp(Math.round((d.board.fanMood + delta) * 1000) / 1000, FAN_MIN, FAN_MAX); };
+export const bumpFanMood = fanMoodTo; // 2.30
 
 /** Fan mood as 0–100 for display. */
 export const fanScore = (s) => clamp(Math.round(50 + ((s.board && s.board.fanMood) || 0) * 200), 0, 100);

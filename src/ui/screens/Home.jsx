@@ -338,6 +338,17 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
             )}
           </div>
         )}
+        {a && a.kind === 'retirement' && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3" data-testid="retirement-choice">
+            {a.status === 'pending' && state.players[a.playerId] ? (
+              <>
+                {!a.forced && <Btn variant="primary" onClick={() => dispatch({ type: 'RETIREMENT_CHOICE', payload: { messageId: msg.id, choice: 'persuade' } })}>Persuade him to play on</Btn>}
+                <Btn onClick={() => dispatch({ type: 'RETIREMENT_CHOICE', payload: { messageId: msg.id, choice: 'farewell' } })}>Plan a farewell</Btn>
+                <Btn onClick={() => dispatch({ type: 'RETIREMENT_CHOICE', payload: { messageId: msg.id, choice: 'coach' } })}>Offer a coaching role</Btn>
+              </>
+            ) : <span className="text-sm text-slate-400">{a.status === 'lapsed' ? 'Season over: he retired without a send-off.' : a.result === 'stayed' ? 'He is playing on.' : 'Decided.'}</span>}
+          </div>
+        )}
         {a && a.kind === 'staffApproach' && (
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3" data-testid="staff-approach">
             {a.status === 'pending' ? (

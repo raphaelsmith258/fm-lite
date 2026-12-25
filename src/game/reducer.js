@@ -1,8 +1,9 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { answerRetirement } from './systems/lifecycle.js';
 import { answerStaffApproach, traitFx } from './systems/staffplus.js';
-import { FORUM_OPTIONS, answerForum, mediaAfterAnswer, mediaSkipped } from './systems/fans.js';
+import { FORUM_OPTIONS, answerForum, bumpFanMood, mediaAfterAnswer, mediaSkipped } from './systems/fans.js';
 import { FK_ROUTINES, OI_DEFS, PLAN_DO, PLAN_WHEN, STYLES, TACTIC_SLOTS } from './engine/tactics.js';
-import { talkTo, teamMeeting } from './systems/talks.js';
+import { talkTo, teamMeeting, trustOf } from './systems/talks.js';
 import { scoutableRegions, singleDays } from './systems/scouting.js';
 import { book } from './systems/money.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf, INTENSITY, PREP_FOCI, TRAINING_SESSIONS } from './config.js';
@@ -1024,6 +1025,11 @@ export const ACTIONS = {
   // 2.29: answering a rival club's approach for one of your staff.
   STAFF_APPROACH: (s, { messageId, choice }) => produce(s, (d) => { answerStaffApproach(d, messageId, choice); }),
   // 2.28: answering a fan forum.
+  RETIREMENT_CHOICE: (s, { messageId, choice }) => produce(s, (d) => { // 2.30
+    const text = answerRetirement(d, messageId, choice, { trustOf, fanMoodBump: bumpFanMood });
+    const msg = d.inbox.find((m) => m.id === messageId);
+    if (text && msg) { msg.read = true; msg.body += `\n\n${text}`; }
+  }),
   FAN_FORUM: (s, { messageId, choice }) => produce(s, (d) => {
     const msg = d.inbox.find((m) => m.id === messageId);
     if (!msg || !msg.action || msg.action.kind !== 'fanForum' || msg.action.status !== 'pending') return;

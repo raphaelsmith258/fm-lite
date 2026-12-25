@@ -70,7 +70,7 @@ export function StaffPanel({ state, dispatch, ui }) {
                 return (
                   <tr key={p.id} className="border-b border-slate-800/60 hover:bg-slate-800/30">
                     <td className="px-2 py-2">{post}</td>
-                    <td className="px-2 py-2"><button type="button" className="text-left font-semibold text-slate-100 hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button><TraitBadge person={p} />{p.unsettled && <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200">Unsettled</span>} <span className="text-xs text-slate-500">{p.age}</span></td>
+                    <td className="px-2 py-2"><button type="button" className="text-left font-semibold text-slate-100 hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button><TraitBadge person={p} />{p.exPlayerOf && <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200" title="A former player of your club: he'll join for 30% less">Ex-player</span>}{p.unsettled && <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200">Unsettled</span>} <span className="text-xs text-slate-500">{p.age}</span></td>
                     <td className="px-2 py-2"><StaffStars rating={r} /></td>
                     <td className="px-2 py-2 text-xs text-slate-400">{keyAttrs(role).slice(0, 3).map((k) => <span key={k} className="mr-2 whitespace-nowrap">{attrLabel[k].split(' ')[0]} <b className={attrTone(p.attrs[k])}>{p.attrs[k]}</b></span>)}</td>
                     <td className="px-2 py-2 text-xs text-slate-300">{staffEffectText(role, r)}</td>
@@ -138,7 +138,7 @@ export function StaffSearchModal({ state, dispatch, ui, initialRole, onClose }) 
               const blocked = !vacancy ? 'No free post' : !join.ok ? join.reason : club.budget < fee ? 'Not enough budget for the fee' : null;
               return (
                 <tr key={p.id} className="border-t border-slate-800/60 hover:bg-slate-800/30">
-                  <td className="px-2 py-1.5"><button type="button" className="text-left font-semibold hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button><TraitBadge person={p} />{p.role !== role && <span className="ml-1 text-[11px] text-slate-500">({STAFF_ROLES[p.role].label})</span>}</td>
+                  <td className="px-2 py-1.5"><button type="button" className="text-left font-semibold hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button><TraitBadge person={p} />{p.exPlayerOf && <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200" title="A former player of your club: he'll join for 30% less">Ex-player</span>}{p.role !== role && <span className="ml-1 text-[11px] text-slate-500">({STAFF_ROLES[p.role].label})</span>}</td>
                   <td className="px-2 py-1.5 text-slate-400">{p.age}</td>
                   <td className="px-2 py-1.5 text-xs text-slate-400">{from ? from.name : 'Free agent'}</td>
                   <td className="px-2 py-1.5"><StaffStars rating={r} /></td>

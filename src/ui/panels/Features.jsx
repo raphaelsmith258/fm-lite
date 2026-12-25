@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { CareerArc, RetirementsPanel } from './Lifecycle.jsx';
 import { NeedsAWordPanel, TeamMeetingPanel, TrustOverview } from './Talks.jsx';
 import { trustLabel, trustOf } from '../../game/systems/talks.js';
 import { KNOW, knowledgeLabel, knowledgeOf } from '../../game/systems/knowledge.js';
@@ -762,6 +763,8 @@ export function ClubTab({ state, ui }) {
         </Panel>
       </div>
 
+      <RetirementsPanel state={state} />
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="All-time appearances" icon={Users}><ol>{topApps.length ? topApps.map((e) => listRow(e, e.apps)) : <li className="py-2 text-sm text-slate-500">Play some matches first.</li>}</ol></Panel>
         <Panel title="All-time top scorers" icon={Target}><ol>{topGoals.length ? topGoals.map((e) => listRow(e, e.goals)) : <li className="py-2 text-sm text-slate-500">No goals yet.</li>}</ol></Panel>
@@ -1047,6 +1050,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
 
         </>)}
         {ptab === 'Career' && (<>
+        <CareerArc state={state} p={p} revealed={own || kn >= 75} />
         {/* ---- history ---- */}
         <div className="grid gap-4 md:grid-cols-2">
           <div>

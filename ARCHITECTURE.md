@@ -626,6 +626,14 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Poaching: rivals now approach good staff (inbox `staffApproach`): release for compensation, offer a 25% raise, or refuse (non-Loyal staff become unsettled and want 20% more at renewal). Unanswered approaches lapse after 7 days.
 - Fingerprint FINGERPRINT 102ce2c57c4e8fce, RESULTS cb4a49d9c1f36b68 (change comes only from trait effects).
 
+
+### 2.30 Player lifecycles
+- `systems/lifecycle.js`. Development curves (stable per player id): early peaker 20% (teen growth x1.15, growth stops ~24, decline a year early), standard 60%, late bloomer 20% (teen growth x0.85, growth to ~29, decline a year late). `vetStartAge` in aiSquads now uses the curve.
+- Potential reassessments each summer for players aged 21 or under: about 5-14% break through (+3 to +8), more with 10+ apps and a 7.1+ average; about 2-9% stall (-3 to -6), more with no games. The user gets inbox notes; big breakthroughs elsewhere make the news.
+- Retirement: `retireChance` by age (outfield 34+, forced 38; keepers 36+/40), curve, apps and long injuries. The user's veterans announce at the league halfway point (inbox `retirement`): persuade (trust, minutes, morale, age; may add a cheaper one-year extension), farewell (squad morale +2, fan mood +0.02) or coaching role (becomes a free-agent `stf_ex_<id>` staff member who joins the old club for 30% less). Unanswered means he retires. Notable retirements (user players, peak 75+, 3+ honours) are archived in `d.lifecycle.retired` and shown in Club > Overview.
+- The profile Career tab has a career arc: curve, outlook and a 4-season projection calibrated against simulated seasons.
+- Fingerprint FINGERPRINT 6dd5ff37b29c7009, RESULTS 95d2468e7ab77732.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

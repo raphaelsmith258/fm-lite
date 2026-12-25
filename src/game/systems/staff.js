@@ -117,7 +117,8 @@ export const baseWage = (r) => Math.round(interpEffect(STAFF_WAGES, effectLevel(
 /** What a person asks to join (or stay at) a club: more from a smaller club, less from a bigger one. */
 export function staffDemand(person, role, club) {
   const repGap = (person.rep - (club ? club.reputation : 50)) / 100;
-  return Math.max(250, Math.round((baseWage(roleRating(person, role)) * clamp(1 + repGap, 0.8, 1.5)) / 50) * 50);
+  const home = club && person.exPlayerOf === club.id ? 0.7 : 1; // 2.30: a former player joins his old club for less
+  return Math.max(250, Math.round((baseWage(roleRating(person, role)) * clamp(1 + repGap, 0.8, 1.5) * home) / 50) * 50);
 }
 
 /** Would this person join this club? (free agents are keen; staff at clubs want a step up) */
@@ -127,6 +128,7 @@ export function staffWouldJoin(s, person, club) {
     const cur = s.clubs[person.clubId];
     if (cur && cur.reputation > club.reputation + 4) return { ok: false, reason: `${person.name} is happy at ${cur.name}, a bigger club.` };
   }
+  if (person.exPlayerOf === club.id) return { ok: true };
   if (person.rep > club.reputation + 25) return { ok: false, reason: `${person.name} is aiming for a bigger club.` };
   return { ok: true };
 }

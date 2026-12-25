@@ -1,7 +1,8 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { expireStaffApproaches, traitFx, weeklyStaffApproaches } from './staffplus.js';
 import { FORUM_OPTIONS, ensureFans, maybeFanForum, rivalryAfterMatch, rivalrySeasonEnd, weeklyHeadline } from './fans.js';
-import { checkPromises, wantsAWord } from './talks.js';
+import { checkPromises, trustOf, wantsAWord } from './talks.js';
+import { decideRetirement, lifeState, reassessPotential, recordRetirement, veteransThinking } from './lifecycle.js';
 import { learnFromMatch } from './knowledge.js';
 import { watchWeek } from './scouting.js';
 import { processNegotiations } from './negotiations.js';
@@ -1057,6 +1058,12 @@ export const MODULES = [
     id: 'development',
     onSeasonEnd(d) {
       // Overall ratings now change weekly through the training module; the season end just ages everyone.
+      // 2.30: first, a few young players have their potential reassessed (breakthroughs and stalls).
+      reassessPotential(d).forEach(({ p, delta }) => {
+        const mine = p.clubId === d.userClubId;
+        if (mine) pushInbox(d, { id: `msg_pot_${p.id}_${d.calendar.season}`, category: 'training', title: delta > 0 ? `${p.name} has kicked on` : `${p.name} has stalled`, body: delta > 0 ? `The coaches have revised ${p.name}'s ceiling up (${delta > 0 ? '+' : ''}${delta}). His season${p.stats.apps >= 10 ? ' of regular football' : ''} has brought him on more than expected.` : `The coaches think ${p.name} may not reach the level they hoped (${delta}).${p.stats.apps === 0 ? ' A season without games has not helped.' : ''}` });
+        else if (delta > 0 && p.potential >= 82) logNews(d, { type: 'talent', clubId: p.clubId, text: `${d.clubs[p.clubId].name}'s ${p.name} (${p.age}) is being talked about as one of the best young players around.` });
+      });
       Object.values(d.players).forEach((p) => {
         if (!p.clubId) return;
         p.age += 1;
@@ -1074,11 +1081,14 @@ export const MODULES = [
           const p = d.players[id];
           if (!p) return;
           p.contractYears -= 1;
-          const gk = p.position === 'GK';
-          if (p.age >= (gk ? 39 : 37) || (p.age >= (gk ? 36 : 34) && Math.random() < 0.3)) {
+          if (decideRetirement(d, p, isUser, Math.random)) { // 2.30: a decision by age, minutes and curve
+            const rec = recordRetirement(d, p, c);
             removePlayerFromClub(d, id);
             delete d.players[id];
-            if (isUser) pushInbox(d, { category: 'board', title: `${p.name} retires`, body: `${p.name} has decided to hang up his boots at ${p.age}.` });
+            if (isUser) {
+              if (rec.farewell) rec.entry.farewell = true;
+              pushInbox(d, { id: `msg_retired_${id}`, category: 'board', title: `${p.name} retires`, body: `${p.name} hangs up his boots at ${p.age}${rec.entry.apps ? ` after ${rec.entry.apps} career appearances and ${rec.entry.goals} goals` : ''}.${rec.farewell ? ' The supporters gave him a standing ovation at his farewell.' : ''}${rec.coach ? ` He is now in Staff search as a ${STAFF_ROLES[rec.coach.role].label} and will join you for less.` : ''}` });
+            } else if (rec.notable) logNews(d, { type: 'retire', clubId: c.id, text: `${p.name} (${p.age}) retires after ${rec.entry.apps} career appearances${rec.entry.honours ? ` and ${rec.entry.honours} honours` : ''}.` });
             return;
           }
           if (p.contractYears > 0) return;
@@ -1263,6 +1273,16 @@ export const MODULES = [
     slice: { key: 'assistant', defaults: () => ({ keep: [] }) },
     onSeasonStart(d) {
       d.assistant.keep = d.assistant.keep.filter((id) => d.players[id] && d.players[id].clubId === d.userClubId);
+    },
+  },
+  {
+    id: 'lifecycle', // 2.30: veterans thinking of retiring (at the halfway point)
+    onDay(d, ctx) {
+      if (ctx.day % 7 === 5) veteransThinking(d, pushInbox);
+    },
+    onSeasonEnd(d) {
+      lifeState(d);
+      d.inbox.forEach((m) => { if (m.action && m.action.kind === 'retirement' && m.action.status === 'pending') m.action.status = 'lapsed'; });
     },
   },
   {
