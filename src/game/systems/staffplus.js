@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/staffplus.js (2.29: assistant's team advice, staff personalities, poaching approaches)
+import { managerFx } from './mgr.js';
 import { FORMATIONS, sharpOf } from '../config.js';
 import { dposFamiliarity, slotDpos } from '../engine/tactics.js';
 import { getSquad, getUserClub } from '../selectors.js';
@@ -30,10 +31,10 @@ export function hasTrait(s, clubId, trait) {
 }
 /** Multipliers used by the game (user club only, so other clubs' results are untouched). */
 export const traitFx = {
-  famMult: (s) => (hasTrait(s, s.userClubId, 'Tactician') ? 1.15 : 1),
-  defeatMorale: (s) => (hasTrait(s, s.userClubId, 'Motivator') ? 0.85 : 1),
+  famMult: (s) => (hasTrait(s, s.userClubId, 'Tactician') ? 1.15 : 1) * managerFx.famMult(s), // 2.32: licence + manager trait
+  defeatMorale: (s) => (hasTrait(s, s.userClubId, 'Motivator') ? 0.85 : 1) * managerFx.defeatMorale(s),
   fouls: (s) => (hasTrait(s, s.userClubId, 'Disciplinarian') ? 0.93 : 1),
-  youngGrowth: (s, p) => (p.age <= 21 && staffOf(s, s.userClubId).some((x) => x.role === 'coach' && staffTrait(x) === 'Youth developer') ? 1.08 : 1),
+  youngGrowth: (s, p) => (p.age <= 21 && staffOf(s, s.userClubId).some((x) => x.role === 'coach' && staffTrait(x) === 'Youth developer') ? 1.08 : 1) * managerFx.youngGrowth(s, p),
   academyGrowth: (s) => (staffOf(s, s.userClubId).some((x) => x.role === 'youth' && staffTrait(x) === 'Youth developer') ? 1.1 : 1),
   veteranDecline: (s, p) => (p.age >= 30 && staffOf(s, s.userClubId).some((x) => x.role === 'coach' && staffTrait(x) === 'Old school') ? 0.85 : 1),
   wage: (person) => ({ Ambitious: 1.15, Loyal: 0.92 }[staffTrait(person)] || 1),

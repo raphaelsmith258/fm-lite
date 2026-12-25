@@ -7,6 +7,7 @@ import { TransferCentreTab } from '../screens/TransferCentre.jsx';
 import { FinancesTab } from '../screens/Finances.jsx';
 import { BoardTab } from '../screens/Board.jsx';
 import { SupportersTab } from '../screens/Supporters.jsx';
+import { ManagerTab } from '../screens/Manager.jsx';
 import { PersonalTermsModal } from '../panels/PersonalTerms.jsx';
 import { SaleCounterModal } from '../panels/Sales.jsx';
 import { LoanModal } from '../panels/Loans.jsx';
@@ -912,6 +913,7 @@ export const NAV_SECTIONS = [
   { id: 'portal', label: 'Portal', items: [
     { id: 'portal.overview', label: 'Overview', tab: 'home' },
     { id: 'portal.messages', label: 'Messages', tab: 'messages' },
+    { id: 'portal.manager', label: 'Manager', tab: 'manager' }, // 2.32
     { id: 'portal.competitions', label: 'Competitions', children: [
       { id: 'comp.league', label: 'League', tab: 'league' },
       { id: 'comp.cup', label: 'Cup', tab: 'cup' },
@@ -1433,6 +1435,7 @@ export const TABS = [
   { id: 'club', label: 'Club', icon: Landmark, Component: ClubTab },
   { id: 'board', label: 'Board', icon: Landmark, Component: BoardTab },
   { id: 'fans', label: 'Supporters', icon: Landmark, Component: SupportersTab },
+  { id: 'manager', label: 'Manager', icon: Landmark, Component: ManagerTab },
 ];
 
 export default function FootballManagerGame() {

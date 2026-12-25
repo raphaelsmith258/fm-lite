@@ -643,6 +643,17 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Fix: `Modal` now renders through a portal on `<body>`. Pop-ups opened inside a page (e.g. Staff search) were partly hidden under the sticky header.
 - Fingerprint FINGERPRINT 599bb77069260ff6, RESULTS 59d94b8059216b24. The RESULTS change comes only from tournament morale (verified: with the tournament off, RESULTS returns to 95d2468e7ab77732).
 
+
+### 2.32 Manager career
+- `systems/mgr.js` (all hash-based with fixed ids, so the club game's random stream is unchanged).
+- Profile: name, nation and age (`SET_MANAGER_PROFILE`); age +1 each summer; `repHistory` per season.
+- Licences: C → B (6 wk, €15K) → A (10 wk, €40K) → Pro (16 wk, €90K), paid from the club budget (`START_COURSE`). Each level speeds up tactic familiarity (x1.04 / 1.08 / 1.12) and adds reputation (+1/+2/+3). Clubs with rep 72+ need A and 82+ need Pro (`canManage`; used by `jobCandidates` and the Job Centre). Old saves get a licence to match their reputation.
+- Traits (`MANAGER_TRAITS`) are earned from `manager.rec`: Tactician (60 wins, familiarity x1.1), Iron will (12 unbeaten, defeat morale x0.9), Youth champion (6 debuts aged 19 or under, U21 growth x1.05), Giant killer (5 wins vs clubs 8+ rep bigger, then +1 rep per such win), Serial winner (3 trophies, +10 board confidence on joining a club). Perks plug into `traitFx` in staffplus.
+- Job Centre: AI clubs in the bottom three can sack their manager mid-season (3.5% a week after 8 games; a caretaker gets 4 weeks; about 3 a season), and summer appointments are listed as interim for 3 weeks. `APPLY_JOB`: up to 3 applications; the answer comes after 3 days (chance from the rep gap); 30% chance the own board finds out (-6 confidence). Accepted applications become ordinary `jobOffer` messages.
+- `logNews` accepts a fixed `id` (no uid() call).
+- UI: `ui/screens/Manager.jsx` (Portal > Manager); interim badge in ManagerLine.
+- Fingerprint FINGERPRINT 6f1fd85f7dd07f34, RESULTS 59d94b8059216b24 (club results unchanged).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

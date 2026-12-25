@@ -501,6 +501,7 @@ export function ManagerLine({ state, clubId, compact = false }) {
       <span className="text-slate-400">Manager</span>
       <span className="font-semibold text-slate-100">{m.name}</span>
       <span className={`rounded bg-slate-800 px-1.5 py-px text-[10px] font-bold ${persona.tone || 'text-slate-300'}`}>{m.persona}</span>
+      {m.interim && <span className="rounded bg-amber-400/15 px-1.5 py-px text-[10px] font-bold text-amber-200">Interim · job open</span>}
       {(m.grudge || 0) >= 15 && <span className={`text-[10px] font-bold ${gt}`}>· {gl} towards you</span>}
     </span>
   );

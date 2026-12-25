@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/career.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { canManage, hasMgrTrait } from './mgr.js';
 import { jobBreakMatch, jobSackCheck, jobSquad, recordLeagueMatch } from './intl.js';
 import { CONFIG, DIVISION_NAMES, NATIONS, NATION_CODES, divNation, isTransferWindow, nextWindowStart, sharpOf } from '../config.js';
 import { syncScouts } from './staff.js';
@@ -191,7 +192,7 @@ export function jobCandidates(d, { sacked = false, n = 3 } = {}) {
   const user = getUserClub(d);
   const exclude = new Set([d.userClubId, ...(sacked ? d.manager.stints.slice(-1).map((x) => x.clubId) : [])]);
   return Object.values(d.clubs).filter((c) => !exclude.has(c.id)
-    && (sacked ? c.reputation <= rep + 6 : c.reputation > user.reputation && c.reputation <= rep + 12))
+    && (sacked ? c.reputation <= rep + 6 : c.reputation > user.reputation && c.reputation <= rep + 12) && canManage(d, c)) // 2.32: licence
     .sort(() => Math.random() - 0.5).slice(0, n).map((c) => c.id);
 }
 
@@ -235,6 +236,9 @@ export function switchClub(d, newClubId, reason) {
   recomputeFam(club.tactics);
   d.manager.ultimatum = null;
   d.manager.sacked = null;
+  if (d.manager.vacancies) d.manager.vacancies = d.manager.vacancies.filter((v) => v.clubId !== newClubId); // 2.32
+  if (d.manager.applications) d.manager.applications = d.manager.applications.filter((a) => a.clubId !== newClubId);
+  if (hasMgrTrait(d, 'serialWinner')) d.board.confidence = clamp(d.board.confidence + 10, 0, 100);
   currentStint(d);
   tidyUserLineup(d);
   syncScouts(d); // your scouts are now the new club's scouts

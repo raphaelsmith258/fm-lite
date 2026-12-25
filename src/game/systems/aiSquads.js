@@ -97,7 +97,7 @@ export function needReason(p, need) {
 }
 
 export function logNews(d, item) {
-  d.news.items.unshift({ id: uid('news'), season: d.calendar.season, day: d.calendar.day, ...item });
+  d.news.items.unshift({ id: item.id || uid('news'), season: d.calendar.season, day: d.calendar.day, ...item }); // 2.32: a given id leaves uid() alone
   if (d.news.items.length > CONFIG.NEWS_LIMIT) d.news.items.length = CONFIG.NEWS_LIMIT;
 }
 

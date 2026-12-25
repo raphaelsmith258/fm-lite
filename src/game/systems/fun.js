@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { applicationsDay, courseDay, ensureMgr, mgrAfterMatch, mgrSeasonEnd, summerVacancy, vacancyDay, weeklyAiSackings } from './mgr.js';
 import { expireStaffApproaches, traitFx, weeklyStaffApproaches } from './staffplus.js';
 import { FORUM_OPTIONS, ensureFans, maybeFanForum, rivalryAfterMatch, rivalrySeasonEnd, weeklyHeadline } from './fans.js';
 import { checkPromises, trustOf, wantsAWord } from './talks.js';
@@ -692,6 +693,26 @@ export const MODULES = [
       d.manager.reputation = clamp(Math.round(d.manager.reputation + delta), 1, 99);
     },
     onSeasonStart(d) { if (!d.manager.sacked) offerJobs(d, 2); },
+  },
+  {
+    id: 'managerCareer', // 2.32: licences, traits, Job Centre (systems/mgr.js)
+    onDay(d, ctx) {
+      ensureMgr(d);
+      courseDay(d, pushInbox);
+      vacancyDay(d);
+      applicationsDay(d, pushInbox, changeBoard);
+      if (ctx.day % 7 === 5 && !d.manager.sacked) weeklyAiSackings(d, Object.fromEntries(activeDivs(d).map((div) => [div, computeTable(d, div)])), logNews);
+    },
+    onMatch(d, { match }) {
+      if (!match.userSide || d.manager.sacked) return;
+      const gf = match.score[match.userSide];
+      const ga = match.score[other(match.userSide)];
+      const won = match.winner ? match.winner === match.userSide : gf > ga;
+      const lost = match.winner ? match.winner !== match.userSide : gf < ga;
+      const oppId = match.userSide === 'home' ? match.awayId : match.homeId;
+      mgrAfterMatch(d, { won, lost, oppId, lineupIds: getUserClub(d).tactics.lineup }, pushInbox);
+    },
+    onSeasonEnd(d) { mgrSeasonEnd(d, pushInbox); },
   },
   {
     id: 'lineupTidy',
@@ -1452,6 +1473,7 @@ export const MODULES = [
           if (!(relegated ? Math.random() < 0.8 : bottom ? Math.random() < 0.5 : Math.random() < 0.06)) return;
           const old = c.manager;
           c.manager = makeManager(d, c);
+          summerVacancy(d, c); // 2.32: listed in the Job Centre for his first weeks
           const text = `${c.name} sack ${old.name} after ${d.calendar.season - old.since + 1} season${d.calendar.season - old.since ? 's' : ''}. ${c.manager.name} (${c.manager.persona}) takes over.`;
           logNews(d, { type: 'manager', clubId: c.id, text });
           if (old.grudge >= 35 || c.id === getUserClub(d).rival) pushInbox(d, { category: 'news', title: `${old.name} sacked by ${c.name}`, body: `${text}${old.grudge >= 35 ? `\n\nOne less enemy for you: ${old.name} never forgave you.` : ''}`, ref: { clubId: c.id } });

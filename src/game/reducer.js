@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { applyForJob, ensureMgr, startCourse } from './systems/mgr.js';
 import { answerNatJob, resignNatJob, setNatPicks } from './systems/intl.js';
 import { answerRetirement } from './systems/lifecycle.js';
 import { answerStaffApproach, traitFx } from './systems/staffplus.js';
@@ -7,7 +8,7 @@ import { FK_ROUTINES, OI_DEFS, PLAN_DO, PLAN_WHEN, STYLES, TACTIC_SLOTS } from '
 import { talkTo, teamMeeting, trustOf } from './systems/talks.js';
 import { scoutableRegions, singleDays } from './systems/scouting.js';
 import { book } from './systems/money.js';
-import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf, INTENSITY, PREP_FOCI, TRAINING_SESSIONS } from './config.js';
+import { ACADEMY_LEVELS, CONFIG, NATIONS, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf, INTENSITY, PREP_FOCI, TRAINING_SESSIONS } from './config.js';
 import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch, tidyUserLineup } from './engine/match.js';
 import { fixtureDetail, simulateQuickMatch } from './engine/quickMatch.js';
 import { BOX_FIELDS, buildBoxScore } from './engine/boxScore.js';
@@ -1026,6 +1027,23 @@ export const ACTIONS = {
   // 2.29: answering a rival club's approach for one of your staff.
   STAFF_APPROACH: (s, { messageId, choice }) => produce(s, (d) => { answerStaffApproach(d, messageId, choice); }),
   // 2.28: answering a fan forum.
+  SET_MANAGER_PROFILE: (s, { name, nation, age }) => produce(s, (d) => { // 2.32
+    const m = ensureMgr(d);
+    if (typeof name === 'string') m.profile.name = name.trim().slice(0, 32);
+    if (nation && NATIONS[nation]) m.profile.nation = nation;
+    if (Number.isFinite(age)) m.profile.age = clamp(Math.round(age), 28, 75);
+  }),
+  START_COURSE: (s) => produce(s, (d) => {
+    const res = startCourse(d);
+    if (res.error) { d.manager.courseError = res.error; return; }
+    delete d.manager.courseError;
+    const club = getUserClub(d);
+    club.budget -= res.cost; book(d, 'staff', -res.cost);
+  }),
+  APPLY_JOB: (s, { clubId }) => produce(s, (d) => {
+    const res = applyForJob(d, clubId);
+    d.manager.applyNote = res.error || res.text;
+  }),
   NAT_JOB: (s, { messageId, accept }) => produce(s, (d) => { // 2.31
     const text = answerNatJob(d, messageId, accept);
     const msg = d.inbox.find((m) => m.id === messageId);
