@@ -1,4 +1,6 @@
 // FM-Lite · ui/screens/Tactics.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { MatchPlansPanel, StylesPanel, TacticSlotsPanel } from '../panels/TacticsExtras.jsx';
+import { FK_ROUTINES } from '../../game/engine/tactics.js';
 import { AlertTriangle, Flag, Gauge, Repeat, Shield, Target, Telescope, Users, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CONFIG, FORMATIONS, MENTALITY, PRESSING, sharpOf } from '../../game/config.js';
@@ -348,6 +350,7 @@ export function SetPiecesPanel({ state, dispatch, ui }) {
           <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Attacking corners</div>
           <Row label="Routine" options={Object.keys(CORNER_ROUTINES)} value={sp.corners} onChange={(v) => set({ corners: v })} desc={CORNER_ROUTINES[sp.corners]} />
           <Row label="Players forward" options={Object.keys(SP_FORWARD)} value={sp.forward} onChange={(v) => set({ forward: v })} desc={SP_FORWARD[sp.forward].desc} />
+          <Row label="Free kicks in range" options={Object.keys(FK_ROUTINES)} value={sp.fk || 'Mixed'} onChange={(v) => set({ fk: v })} desc={FK_ROUTINES[sp.fk || 'Mixed'].desc} />
           <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">Defending corners</div>
           <Row label="Marking" options={Object.keys(SP_MARKING)} value={sp.marking} onChange={(v) => set({ marking: v })} desc={SP_MARKING[sp.marking]} />
           {stats && <p className="text-[11px] text-slate-500">Corners this season: {stats.corners} won, {stats.cornersAgainst} conceded.</p>}
@@ -415,6 +418,8 @@ export function TacticsTab({ state, dispatch, ui }) {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,25fr)_minmax(0,45fr)_minmax(0,30fr)]">
       {/* ---- left: match plan ---- */}
       <div className="space-y-4">
+        <TacticSlotsPanel state={state} dispatch={dispatch} ui={ui} />
+        <StylesPanel state={state} dispatch={dispatch} ui={ui} />
         <Panel title="Match Plan" icon={Shield}>
           <div className="space-y-3">
             <label className="block">
@@ -440,6 +445,7 @@ export function TacticsTab({ state, dispatch, ui }) {
             </div>
           </div>
         </Panel>
+        <MatchPlansPanel state={state} dispatch={dispatch} ui={ui} />
         {nextFx && (
           <Panel title="Next opponent" icon={Telescope}>
             <span id="anchor-opposition" className="block scroll-mt-40" />

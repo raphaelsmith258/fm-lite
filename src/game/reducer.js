@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { FK_ROUTINES, OI_DEFS, PLAN_DO, PLAN_WHEN, STYLES, TACTIC_SLOTS } from './engine/tactics.js';
 import { talkTo, teamMeeting } from './systems/talks.js';
 import { scoutableRegions, singleDays } from './systems/scouting.js';
 import { book } from './systems/money.js';
@@ -517,6 +518,7 @@ export const ACTIONS = {
       if (k === 'corners' && CORNER_ROUTINES[v]) next.corners = v;
       if (k === 'forward' && SP_FORWARD[v]) next.forward = v;
       if (k === 'marking' && SP_MARKING[v]) next.marking = v;
+      if (k === 'fk' && FK_ROUTINES[v]) next.fk = v; // 2.27
       if (Object.values(SP_TAKER_KEY).includes(k)) next[k] = v && d.players[v] && d.players[v].clubId === d.userClubId ? v : null;
     });
     t.setPieces = next;
@@ -765,6 +767,56 @@ export const ACTIONS = {
     ['formation', 'mentality', 'pressing'].forEach((k) => { if (patch[k]) t[k] = patch[k]; });
     normaliseLineup(t);
     recomputeFam(t);
+  }),
+
+  // 2.27: tactical styles, tactic slots, match plans and opposition instructions.
+  APPLY_STYLE: (s, { style }) => produce(s, (d) => {
+    const st = STYLES[style];
+    if (!st) return;
+    const t = getUserClub(d).tactics;
+    if (!t.famMap) initFamMap(t, typeof t.fam === 'number' ? t.fam : 100);
+    t.mentality = st.mentality; t.pressing = st.pressing; t.instr = { ...DEFAULT_INSTR, ...st.instr };
+    recomputeFam(t);
+  }),
+  SAVE_TACTIC_SLOT: (s, { slot, name }) => produce(s, (d) => {
+    if (!TACTIC_SLOTS.includes(slot)) return;
+    const t = getUserClub(d).tactics;
+    const snap = JSON.parse(JSON.stringify({ formation: t.formation, mentality: t.mentality, pressing: t.pressing, instr: t.instr || {}, roles: t.roles || [], duties: t.duties || [], pi: t.pi || {}, setPieces: t.setPieces || {} }));
+    t.slots = { ...(t.slots || {}), [slot]: { name: String(name || `Tactic ${slot}`).slice(0, 24), saved: d.calendar.day, season: d.calendar.season, ...snap } };
+  }),
+  LOAD_TACTIC_SLOT: (s, { slot }) => produce(s, (d) => {
+    const t = getUserClub(d).tactics;
+    const x = t.slots && t.slots[slot];
+    if (!x || !FORMATIONS[x.formation]) return;
+    if (!t.famMap) initFamMap(t, typeof t.fam === 'number' ? t.fam : 100);
+    if (x.formation !== t.formation) {
+      t.rolesByFormation = { ...(t.rolesByFormation || {}), [t.formation]: (t.roles || []).slice() };
+      t.dutiesByFormation = { ...(t.dutiesByFormation || {}), [t.formation]: (t.duties || []).slice() };
+    }
+    t.formation = x.formation; t.mentality = x.mentality; t.pressing = x.pressing;
+    t.instr = { ...x.instr }; t.roles = (x.roles || []).slice(); t.duties = (x.duties || []).slice();
+    // Player instructions only for players still at the club; set pieces as saved.
+    t.pi = Object.fromEntries(Object.entries(x.pi || {}).filter(([pid]) => d.players[pid] && d.players[pid].clubId === d.userClubId));
+    t.setPieces = { ...x.setPieces };
+    t.activeSlot = slot;
+    normaliseLineup(t);
+    recomputeFam(t);
+  }),
+  SET_MATCH_PLANS: (s, { plans }) => produce(s, (d) => {
+    const t = getUserClub(d).tactics;
+    const ok = (Array.isArray(plans) ? plans : []).filter((x) => PLAN_WHEN[x.when] && PLAN_DO[x.do] && x.from >= 1 && x.from <= 89).slice(0, 3)
+      .map((x) => ({ when: x.when, do: x.do, from: Math.round(x.from) }));
+    if (ok.length) t.plans = ok; else delete t.plans;
+  }),
+  SET_OPP_INSTRUCTION: (s, { playerId, kind }) => produce(s, (d) => {
+    const t = getUserClub(d).tactics;
+    const p = d.players[playerId];
+    if (!p || p.clubId === d.userClubId) return;
+    const oi = { ...(t.oi || {}) };
+    if (kind && OI_DEFS[kind]) oi[playerId] = kind; else delete oi[playerId];
+    // Keep it to the players of one opponent at a time: drop instructions on players of other clubs.
+    Object.keys(oi).forEach((pid) => { if (!d.players[pid] || d.players[pid].clubId !== p.clubId) delete oi[pid]; });
+    if (Object.keys(oi).length) t.oi = oi; else delete t.oi;
   }),
 
   SET_LINEUP_SLOT: (s, { index, playerId }) => produce(s, (d) => {

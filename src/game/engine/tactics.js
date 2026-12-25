@@ -453,6 +453,67 @@ export function applyPlayerInstructions(m, side, mods) {
     mods.marked[target] = clamp(0.8 - (marking - 10) * 0.035, 0.45, 0.95);
     mods.concede *= 1 - (1 - mods.marked[target]) * 0.08; // their main outlet is shut down
   });
+  // 2.27: opposition instructions on individual opponents.
+  Object.entries(lu.oi || {}).forEach(([target, kind]) => {
+    const def = OI_DEFS[kind];
+    if (!def || !activeSlots(m, opp).some((o) => o.pid === target)) return;
+    const was = mods.marked[target] || 1;
+    mods.marked[target] = Math.min(was, def.marked);
+    mods.concede *= 1 - (was - mods.marked[target]) * 0.08;
+    if (def.exposed) mods.exposed += def.exposed;
+    if (def.press) mods.press += def.press;
+  });
+}
+
+/** 2.27: what you can tell your players to do against one opponent. */
+export const TACTIC_SLOTS = ['A', 'B', 'C'];
+export const OI_DEFS = {
+  press: { label: 'Close him down', desc: 'Never give him time on the ball. Fewer and worse chances for him; a little more pressing.', marked: 0.88, press: 0.004 },
+  tackle: { label: 'Tackle him hard', desc: 'Let him know you are there. He fades, but you foul and get booked more.', marked: 0.84, fouls: 1.12 },
+  double: { label: 'Double up on him', desc: 'Two players on him at all times. He barely gets a sniff, but it leaves space elsewhere.', marked: 0.7, exposed: 0.04 },
+};
+
+/** 2.27: one-click tactical styles (mentality, pressing and all six team instructions). */
+export const STYLES = {
+  Gegenpress: { desc: 'Win it back high and fast, attack at speed.', mentality: 'Attacking', pressing: 'High', instr: { tempo: 'Higher', width: 'Normal', passing: 'Mixed', line: 'High', transition: 'Counter', onLoss: 'Counter-press' } },
+  'Tiki-taka': { desc: 'Keep the ball, short passes, patient build-up.', mentality: 'Balanced', pressing: 'High', instr: { tempo: 'Slower', width: 'Narrow', passing: 'Short', line: 'High', transition: 'Hold Shape', onLoss: 'Counter-press' } },
+  'Counter-attack': { desc: 'Sit deep and break with pace.', mentality: 'Defensive', pressing: 'Medium', instr: { tempo: 'Higher', width: 'Normal', passing: 'Direct', line: 'Deep', transition: 'Counter', onLoss: 'Regroup' } },
+  'Wing play': { desc: 'Stretch them and get crosses in.', mentality: 'Balanced', pressing: 'Medium', instr: { tempo: 'Normal', width: 'Wide', passing: 'Mixed', line: 'Normal', transition: 'Balanced', onLoss: 'Balanced' } },
+  'Route one': { desc: 'Long balls to the forwards, no messing about.', mentality: 'Balanced', pressing: 'Medium', instr: { tempo: 'Higher', width: 'Normal', passing: 'Direct', line: 'Normal', transition: 'Counter', onLoss: 'Balanced' } },
+  'Park the bus': { desc: 'Two banks of four. Do not concede.', mentality: 'Defensive', pressing: 'Low', instr: { tempo: 'Slower', width: 'Narrow', passing: 'Mixed', line: 'Deep', transition: 'Hold Shape', onLoss: 'Regroup' } },
+};
+/** The style the current tactic matches exactly, if any. */
+export function styleOf(t) {
+  const ins = { ...DEFAULT_INSTR, ...(t.instr || {}) };
+  return Object.keys(STYLES).find((k) => { const st = STYLES[k]; return st.mentality === t.mentality && st.pressing === t.pressing && Object.entries(st.instr).every(([key, v]) => ins[key] === v); }) || null;
+}
+
+/** 2.27: match plans: what the user's side does automatically when the score and the clock say so. */
+export const PLAN_WHEN = { losing: 'If we are losing', drawing: 'If it is level', winning: 'If we are winning', winningBy1: 'If we lead by one' };
+export const PLAN_DO = {
+  chase: { label: 'Push for a goal', patch: { mentality: 'Attacking', instr: { tempo: 'Higher', onLoss: 'Counter-press' } } },
+  allout: { label: 'All-out attack', patch: { mentality: 'Attacking', instr: { tempo: 'Higher', onLoss: 'Counter-press', line: 'High' }, forward: 'Aggressive' } },
+  hold: { label: 'Protect the lead', patch: { mentality: 'Defensive', instr: { tempo: 'Slower', line: 'Deep', transition: 'Hold Shape', onLoss: 'Regroup' } } },
+  keep: { label: 'Keep the ball', patch: { mentality: 'Balanced', instr: { tempo: 'Slower', passing: 'Short' } } },
+};
+export function userMatchPlans(m) {
+  SIDES.forEach((side) => {
+    const lu = m.lineups[side];
+    if (!lu.isUser || !lu.plans || !lu.plans.length) return;
+    const diff = m.score[side] - m.score[other(side)];
+    lu.plansFired = lu.plansFired || [];
+    lu.plans.forEach((pl, i) => {
+      if (lu.plansFired.includes(i) || m.minute < pl.from || !PLAN_DO[pl.do]) return;
+      const ok = pl.when === 'losing' ? diff < 0 : pl.when === 'drawing' ? diff === 0 : pl.when === 'winning' ? diff > 0 : pl.when === 'winningBy1' ? diff === 1 : false;
+      if (!ok) return;
+      lu.plansFired.push(i);
+      const pa = PLAN_DO[pl.do].patch;
+      lu.mentality = pa.mentality;
+      lu.instr = { ...instrOf(lu), ...pa.instr };
+      if (pa.forward) lu.setPieces = { ...spOf(lu), forward: pa.forward };
+      pushEvent(m, 'tactic', side, `Match plan: ${PLAN_WHEN[pl.when].toLowerCase()} after ${pl.from}', ${m.names[side]} ${PLAN_DO[pl.do].label.toLowerCase()}.`);
+    });
+  });
 }
 
 /** How a player's own instructions change his share of the shots, and how good they are. */
@@ -554,7 +615,13 @@ export const matchShots = (events) => events.filter((e) => e.shot && (e.type ===
 
 /* ---------- set pieces ---------- */
 
-export const SET_PIECE_DEFAULTS = { corners: 'Mixed', forward: 'Balanced', marking: 'Mixed', cornerTaker: null, fkTaker: null, penTaker: null };
+export const SET_PIECE_DEFAULTS = { corners: 'Mixed', forward: 'Balanced', marking: 'Mixed', cornerTaker: null, fkTaker: null, penTaker: null, fk: 'Mixed' };
+/** 2.27: free kicks in range: shoot, cross or mix it up. Share of direct shots (Mixed keeps the old 45%). */
+export const FK_ROUTINES = {
+  Shoot: { direct: 0.8, desc: 'Your free-kick taker goes for goal whenever he can. Best with a specialist.' },
+  Mixed: { direct: 0.45, desc: 'Sometimes a shot, sometimes a cross: hard to read.' },
+  Cross: { direct: 0.1, desc: 'Delivered into the box for your headers. Best with tall players.' },
+};
 export const CORNER_ROUTINES = {
   'Near post': 'Whipped to the near post for a runner to flick on. Hard for man-markers to track.',
   Mixed: 'A bit of everything, so they can\'t prepare for it.',
@@ -708,7 +775,7 @@ export function resolveCorner(m, att, def, S) {
 export function resolveFreeKick(m, att, def, S) {
   if (m.spDepth) return;
   m.spDepth = true;
-  const direct = Math.random() < 0.45;
+  const direct = Math.random() < (FK_ROUTINES[spOf(m.lineups[att]).fk] || FK_ROUTINES.Mixed).direct; // 2.27: same draw, routine sets the odds
   const taker = spTaker(m, att, direct ? 'fk' : 'corner');
   if (taker) {
     const name = m.playerInfo[taker.pid].short;

@@ -572,6 +572,28 @@ Reference hashes: FINGERPRINT `2f78041d94e8d4c6`, RESULTS `8e1cd19ad1f76859`.
   Squad → Dynamics shows them; leaders show their trust; "Talk" on your own players' profiles.
 - Results unchanged (RESULTS `8e1cd19ad1f76859`); FINGERPRINT `6913a39b87f25e1e`.
 
+
+## 2.27 Tactics depth
+
+All in `engine/tactics.js`; nothing changes a match unless the user uses it (both hashes unchanged).
+- **Styles** `STYLES` (Gegenpress, Tiki-taka, Counter-attack, Wing play, Route one, Park the bus): mentality,
+  pressing and all six instructions. `styleOf(t)` names the style a tactic matches. Action APPLY_STYLE.
+- **Tactic slots** `TACTIC_SLOTS` A/B/C in `tactics.slots[slot]` (name, formation, mentality, pressing, instr,
+  roles, duties, pi, setPieces). SAVE_TACTIC_SLOT / LOAD_TACTIC_SLOT (familiarity is per part via famMap, so a
+  known tactic costs nothing to switch back to; player instructions only for players still at the club).
+- **Match plans** `tactics.plans` (up to 3: `{ when: losing|drawing|winning|winningBy1, from: minute, do:
+  chase|allout|hold|keep }`), copied into the user lineup by `createMatch`; `userMatchPlans(m)` runs after
+  `aiInGameTactics` in `advanceMinute`, fires each plan once. Works in quick sims and live. SET_MATCH_PLANS.
+- **Opposition instructions** `tactics.oi {pid: press|tackle|double}` (`OI_DEFS`), one opponent's players at a
+  time. In `applyPlayerInstructions` they lower the target's `mods.marked` (0.88 / 0.84 / 0.70) like tight
+  marking; double up adds exposure, close down a little pressing, tackle hard ×1.12 foul rate in `maybeFoul`.
+  SET_OPP_INSTRUCTION. Shown in the opposition report (pre-match and Tactics → Next opponent).
+- **Free kicks** `setPieces.fk` (`FK_ROUTINES` Shoot 80% / Mixed 45% / Cross 10% direct) — the same random draw
+  as before, so Mixed is identical.
+- Measured over 300 matches: opposition instructions cut a danger man's goals from 0.54 to 0.47 / 0.44 / 0.37;
+  "all-out when losing at 60'" raises late goals for (0.42 → 0.46) and against (0.85 → 1.00).
+- **UI**: `ui/panels/TacticsExtras.jsx` (StylesPanel, TacticSlotsPanel, MatchPlansPanel, OppositionInstructions).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

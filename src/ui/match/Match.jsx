@@ -1,4 +1,5 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { OppositionInstructions } from '../panels/TacticsExtras.jsx';
 import { AlertTriangle, Award, Check, CheckCircle2, Info, Wand2, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG, DIVISION_NAMES, FORMATIONS, MENTALITY, PRESSING, SHOUT, TEAM_TALKS, TOUCHLINE_SHOUTS, giveShout, giveTeamTalk, previewShout, shoutWait, sharpOf, suggestedTalk, talkSituation } from '../../game/config.js';
@@ -134,6 +135,7 @@ export function OppositionReport({ state, fixture, dispatch, ui, compact = false
         ) : <p className="text-xs text-slate-500">No obvious weaknesses. Play your usual game.</p>}
         {!compact && <p className="mt-1.5 text-[11px] text-slate-500">Changes lower tactical familiarity until the team has learned them, so weigh small edges against that.</p>}
       </div>
+      <OppositionInstructions state={state} rows={report.me.rows} dispatch={dispatch} ui={ui} />
     </div>
   );
 }
