@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { beginReview, finishReview } from './systems/review.js';
 import { MAX_COMPARE } from './systems/search.js';
 import { applyForJob, ensureMgr, startCourse } from './systems/mgr.js';
 import { answerNatJob, resignNatJob, setNatPicks } from './systems/intl.js';
@@ -574,6 +575,7 @@ export const ACTIONS = {
   }),
 
   CLOSE_AWARDS: (s) => produce(s, (d) => { if (d.awards) d.awards.ceremony = null; }),
+  CLOSE_REVIEW: (s) => produce(s, (d) => { delete d.reviewPending; }), // 2.34
 
   /**
    * Hire someone into a post ({ personId, role, years }). Free agents need a free post and a fair wage; staff at
@@ -705,6 +707,7 @@ export const ACTIONS = {
         cupWon: !!(d.cup && d.cup.winnerId && d.cup.winnerId === d.userClubId),
         cupWinner: d.cup && d.cup.winnerId && d.clubs[d.cup.winnerId] ? d.clubs[d.cup.winnerId].name : null,
       });
+      beginReview(d, { table, userPos, expectation: boardExpectation(d) }); // 2.34: while this season's stats are still here
       runHook(d, 'onSeasonEnd', { table, tables, promoted, relegated });
       // Reputation follows results, so successful clubs (and their boards) grow more ambitious.
       const repBefore = {};
@@ -738,6 +741,7 @@ export const ACTIONS = {
         if (movement === 'promoted') pushInbox(d, { category: 'board', title: `🎉 Promoted to the ${DIVISION_NAMES[newDiv]}!`, body: `We finished ${ordinal(userPos)} in ${DIVISION_NAMES[userDiv]} and will play ${divTier(newDiv) === 1 ? 'top-flight football' : `in the ${DIVISION_NAMES[newDiv]}`} next season. The board is thrilled.` });
         if (movement === 'relegated') pushInbox(d, { category: 'board', title: `Relegated to ${DIVISION_NAMES[newDiv]}`, body: `Finishing ${ordinal(userPos)} means we drop into ${DIVISION_NAMES[newDiv]}. The board expects an immediate push for promotion.` });
       }
+      finishReview(d, { promoted, relegated }); // 2.34
       const prevDay = d.calendar.day;
       d.calendar.season += 1;
       d.calendar.day = 1;

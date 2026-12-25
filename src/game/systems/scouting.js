@@ -101,6 +101,10 @@ export function transferPlayer(d, pid, toClubId, fee, opts = {}) {
   if (Array.isArray(p.transfers)) {
     p.transfers.push({ season: d.calendar.season, day: d.calendar.day, from: fromName, to: d.clubs[toClubId].name, fee, ...(opts.swap ? { swap: true } : {}) });
   }
+  if (p.clubId === d.userClubId || toClubId === d.userClubId) { // 2.34: the season review's transfer list
+    const into = toClubId === d.userClubId;
+    d.seasonMoves = [...(d.seasonMoves || []).filter((m) => m.season >= d.calendar.season - 1), { season: d.calendar.season, pid, name: p.name, in: into, fee, other: into ? (p.clubId && d.clubs[p.clubId] ? d.clubs[p.clubId].name : 'Free agent') : d.clubs[toClubId].name }];
+  }
   if (p.clubId) d.clubs[p.clubId].budget += fee;
   d.clubs[toClubId].budget -= fee;
   if (p.clubId === d.userClubId) book(d, 'transfersIn', fee);

@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { ensureReviewSnapshot } from './review.js';
 import { applicationsDay, courseDay, ensureMgr, mgrAfterMatch, mgrSeasonEnd, summerVacancy, vacancyDay, weeklyAiSackings } from './mgr.js';
 import { expireStaffApproaches, traitFx, weeklyStaffApproaches } from './staffplus.js';
 import { FORUM_OPTIONS, ensureFans, maybeFanForum, rivalryAfterMatch, rivalrySeasonEnd, weeklyHeadline } from './fans.js';
@@ -693,6 +694,10 @@ export const MODULES = [
       d.manager.reputation = clamp(Math.round(d.manager.reputation + delta), 1, 99);
     },
     onSeasonStart(d) { if (!d.manager.sacked) offerJobs(d, 2); },
+  },
+  {
+    id: 'seasonReview', // 2.34: what the review compares against (budget, reputation, board, fans, squad ratings)
+    onDay(d) { ensureReviewSnapshot(d); },
   },
   {
     id: 'managerCareer', // 2.32: licences, traits, Job Centre (systems/mgr.js)

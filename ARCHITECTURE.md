@@ -661,6 +661,13 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - UI: `ui/screens/Search.jsx` (Recruitment > Player Database, and the top-bar button, now open this instead of the market list). `ui/panels/Compare.jsx` has a CompareTray (fixed, shown everywhere except live matches) and a CompareModal (cards, radar, key facts, season stats, all attributes). The profile has a "+ Comparison" button.
 - No game-logic change: FINGERPRINT 6f1fd85f7dd07f34, RESULTS 59d94b8059216b24.
 
+
+### 2.34 Season review
+- `systems/review.js` builds the review in two steps inside START_NEW_SEASON. `beginReview` runs before the season-end hooks, while this season's player stats still exist: final position vs the board target, W/D/L, position after every league game (replayed from fixtures), month-by-month record, best win and worst defeat, runs, cup result, players of the season (POTS, top scorer, creator, young, signing, most improved, GK, ever-present) and transfers. `finishReview` runs after the hooks: season finances from `money.history`, board confidence, fan mood, manager and club reputation start → end, our league awards, a graded verdict and headlines.
+- `d.reviewStart` (snapshot at season start, refreshed on a club change) supplies the "start" values and squad OVRs for "most improved". `transferPlayer` logs the user's moves in `d.seasonMoves`. Reviews are kept in `d.reviews` (newest first, 12); `d.reviewPending` shows the review once (`CLOSE_REVIEW`), and the awards ceremony waits for it.
+- UI: `ui/screens/Review.jsx` (SeasonReviewModal at season end, ReviewTab archive in Portal > Season Review).
+- No simulation change: FINGERPRINT 0053dc7b1ac3436b, RESULTS 59d94b8059216b24.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
