@@ -1,4 +1,5 @@
 // FM-Lite · game/squadReport.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { knowledgeOf } from './systems/knowledge.js';
 import { CONFIG, FACILITIES, FORMATIONS, POSITIONS, POSITION_NAMES, moraleTier, planSchedule, sharpOf } from './config.js';
 import { autoSelectLineup } from './engine/match.js';
 import { positionFactor } from './engine/tactics.js';
@@ -24,7 +25,7 @@ export const SEVERITY_ORDER = { high: 0, medium: 1, low: 2 };
 /** OVR the user can "see": exact for known players, midpoint of the estimate otherwise. */
 export function visibleOvr(s, p) {
   if (isKnown(s, p)) return p.ovr;
-  const [lo, hi] = estimateRange(p, 'ovr');
+  const [lo, hi] = estimateRange(p, 'ovr', knowledgeOf(s, p));
   return Math.round((lo + hi) / 2);
 }
 

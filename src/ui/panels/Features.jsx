@@ -1,4 +1,6 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { KNOW, knowledgeLabel, knowledgeOf } from '../../game/systems/knowledge.js';
+import { scoutFit, scoutMeta, singleDays } from '../../game/systems/scouting.js';
 import { Activity, ArrowLeftRight, Repeat, ArrowUp, Award, BookmarkPlus, Briefcase, Building2, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Crown, Dumbbell, FileSignature, Flag, Flame, GitCompare, Globe, GraduationCap, Handshake, Heart, HeartPulse, Landmark, Lock, Mail, Medal, MessageSquare, Mic, Newspaper, Plane, RotateCcw, Shield, ShieldCheck, Sparkles, Sprout, Star, Stethoscope, Swords, Tag, Target, Telescope, Timer, TrendingUp, Trophy, UserCog, Users, Wallet, Zap } from 'lucide-react';
 import React, { useState } from 'react';
 import { CONFIG, DIVISIONS, DIVISION_NAMES, activeDivs, nextWindowStart, NATIONS, POSITION_NAMES, STAFF_ROLES, divNation, divShort, posName, sharpOf, sharpTier } from '../../game/config.js';
@@ -812,6 +814,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
     return <Modal title="Player" onClose={onClose}><p className="text-sm text-slate-400">This player has retired or is no longer in the game.</p></Modal>;
   }
   const known = isKnown(state, p);
+  const kn = knowledgeOf(state, p); // 2.25
   const own = p.clubId === state.userClubId;
   const club = p.clubId ? state.clubs[p.clubId] : null;
   const current = {
@@ -870,8 +873,8 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
               <div className="mb-0.5 text-[10px] uppercase tracking-wider text-slate-400">Ability · Potential</div>
               <PlayerStars state={state} p={p} ui={{ prefs: { ratingStyle: 'stars' } }} size="h-5 w-5" />
               <div className="mt-0.5 flex justify-center gap-1.5 text-[11px] text-slate-400">
-                <span className="inline-flex items-center gap-1">OVR <RatingCell player={p} field="ovr" known={known} /></span>
-                <span className="inline-flex items-center gap-1">POT <RatingCell player={p} field="potential" known={known} /></span>
+                <span className="inline-flex items-center gap-1">OVR <RatingCell player={p} field="ovr" known={known} k={kn} /></span>
+                <span className="inline-flex items-center gap-1">POT <RatingCell player={p} field="potential" known={known} k={kn} /></span>
               </div>
             </div>
             {known && (
@@ -883,6 +886,8 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
             )}
           </div>
         </div>
+
+        {!own && <ScoutKnowledgeBar state={state} p={p} k={kn} dispatch={dispatch} ui={ui} />}
 
         {/* ---- action bar ---- */}
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-2">
@@ -986,7 +991,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
         {/* ---- attributes + positions ---- */}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
           <div className="space-y-4">
-            <AttributesPanel p={p} known={known} />
+            <AttributesPanel p={p} known={known} k={kn} />
             <RoleSuitabilityList p={p} known={known} />
           </div>
           <PositionMap p={p} />
@@ -1021,7 +1026,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
             <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400"><Users className="h-3.5 w-3.5" /> Profile</div>
-            <ProfileStat label="Personality"><span title={PERSONALITY_TEXT[personalityLabel(p)]}>{known || own ? personalityLabel(p) : 'Unknown'}</span></ProfileStat>
+            <ProfileStat label="Personality"><span title={PERSONALITY_TEXT[personalityLabel(p)]}>{known || own || kn >= 75 ? personalityLabel(p) : 'Unknown'}</span></ProfileStat>
             {own && <ProfileStat label="Morale"><MoraleBadge value={p.morale} /></ProfileStat>}
             {own && <ProfileStat label="Fitness"><FitnessBar value={p.fitness} /></ProfileStat>}
             {p.clubId && <ProfileStat label="Match sharpness"><span className="inline-flex items-center gap-1.5"><SharpnessBadge value={sharpOf(p)} /><span className={sharpTier(sharpOf(p))[2]}>{sharpTier(sharpOf(p))[0]} ({Math.round(sharpOf(p))}%)</span></span></ProfileStat>}
@@ -1178,13 +1183,50 @@ export function MatchRating({ value, motm = false }) {
   );
 }
 
-export function RatingCell({ player, field, known }) {
+export function RatingCell({ player, field, known, k = 0 }) {
   if (known) return <RatingBadge value={player[field]} />;
-  const [lo, hi] = estimateRange(player, field);
+  const [lo, hi] = estimateRange(player, field, k);
   return (
-    <span title="Estimate — assign a scout to reveal exact ratings"
+    <span title={`Estimate (we know ${k}% about him): scout him to narrow it down`}
       className="inline-flex justify-center rounded border border-dashed border-slate-600 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate-300">
       ~{lo}–{hi}
     </span>
+  );
+}
+
+
+/** 2.25: how much we know about a player, and a button to send a scout. */
+function ScoutKnowledgeBar({ state, p, k, dispatch, ui }) {
+  const sc = state.scouting;
+  const busy = new Set(sc.activeAssignments.map((a) => a.scoutId));
+  const onHim = sc.activeAssignments.find((a) => a.playerId === p.id);
+  const idle = sc.scouts.filter((x) => !busy.has(x.id)).map((x) => scoutMeta(state, x));
+  const [pick, setPick] = useState('');
+  const scout = idle.find((x) => x.id === pick) || idle[0];
+  const fit = scout ? scoutFit(state, scout, p) : null;
+  const tone = k >= 100 ? 'bg-emerald-400' : k >= 60 ? 'bg-sky-400' : k >= 25 ? 'bg-amber-400' : 'bg-slate-500';
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2" data-testid="knowledge-bar">
+      <div className="min-w-[180px] flex-1">
+        <div className="flex items-center justify-between text-[11px]"><span className="uppercase tracking-wider text-slate-400">What we know</span><span className="font-semibold text-slate-200">{k}% · {knowledgeLabel(k)}</span></div>
+        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className={`h-full ${tone}`} style={{ width: `${k}%` }} /></div>
+        <div className="mt-1 text-[10.5px] text-slate-500">{k >= 100 ? 'Every rating and attribute is exact.' : `Ranges narrow as we learn more. Attributes show from ${KNOW.ATTRS_AT}%, personality from 75%.`}</div>
+      </div>
+      {k < 100 && (onHim
+        ? <span className="text-[12px] text-sky-300">{(sc.scouts.find((x) => x.id === onHim.scoutId) || {}).name} is watching him: report in {Math.max(0, onHim.endDay - state.calendar.day)} days</span>
+        : idle.length === 0 ? <span className="text-[12px] text-slate-500">All scouts are busy.</span> : (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {idle.length > 1 && (
+              <select value={scout.id} onChange={(e) => setPick(e.target.value)} className="rounded-md bg-black/30 px-2 py-1 text-[12px] text-white ring-1 ring-inset ring-white/10">
+                {idle.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.spec})</option>)}
+              </select>
+            )}
+            <Btn size="sm" variant="primary" onClick={() => { dispatch({ type: 'ASSIGN_SCOUT', payload: { scoutId: scout.id, playerId: p.id } }); ui.notify(`${scout.name} will report on ${p.name} in ${singleDays(state, scout, p)} days.`, 'success'); }}>
+              <Telescope className="h-4 w-4" /> Scout him ({singleDays(state, scout, p)} days)
+            </Btn>
+            {fit && !fit.home && <span className="text-[11px] text-amber-300">Outside {scout.name.split(' ')[0]}'s region: slower, less sure</span>}
+          </span>
+        ))}
+    </div>
   );
 }

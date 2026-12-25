@@ -1,4 +1,6 @@
 // FM-Lite · ui/screens/Academy.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { SCOUT_SPECS, scoutMeta, scoutableRegions, trackRecord } from '../../game/systems/scouting.js';
+import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { BookmarkPlus, ClipboardList, GraduationCap, Handshake, Hourglass, Sprout, Star, Telescope, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ACADEMY_LEVELS, CONFIG, NATIONS, POSITIONS, POSITION_NAMES, SCOUT_FOCI, academyGrowthChance } from '../../game/config.js';
@@ -180,11 +182,18 @@ export function ScoutBriefModal({ state, scout, initial, dispatch, ui, onClose }
   );
 }
 
-export function ScoutCard({ state, scout, assignment, day, dispatch, ui }) {
+export function ScoutCard({ state, scout: scout0, assignment, day, dispatch, ui }) {
   const [briefOpen, setBriefOpen] = useState(null);
+  const scout = scoutMeta(state, scout0); // 2.25: region and speciality
+  const [watchOpen, setWatchOpen] = useState(false);
+  const regions = scoutableRegions(state);
+  const [region, setRegion] = useState(regions.find((r) => r !== scout.region) || regions[0]);
+  const [weeks, setWeeks] = useState(28);
+  const record = trackRecord(state, scout.id);
+  const fam = Object.entries((state.scouting.familiar || {})[scout.id] || {}).filter(([r]) => r !== scout.region);
   const progress = assignment ? clamp((day - assignment.startDay) / Math.max(1, assignment.endDay - assignment.startDay), 0, 1) : 0;
   const daysLeft = assignment ? Math.max(0, assignment.endDay - day) : 0;
-  const label = assignment ? (assignment.brief ? briefLabel({ ...BRIEF_DEFAULTS, ...assignment.brief }) : (SCOUT_FOCI[assignment.focus] ? SCOUT_FOCI[assignment.focus].label : assignment.focus)) : '';
+  const label = assignment ? assignment.playerId ? `Report on ${(state.players[assignment.playerId] || {}).name || 'a player'}` : assignment.region ? `Watching football in ${(NATIONS[assignment.region] || {}).name || assignment.region}` : (assignment.brief ? briefLabel({ ...BRIEF_DEFAULTS, ...assignment.brief }) : (SCOUT_FOCI[assignment.focus] ? SCOUT_FOCI[assignment.focus].label : assignment.focus)) : '';
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4">
       <div className="flex items-start justify-between gap-2">
@@ -193,6 +202,11 @@ export function ScoutCard({ state, scout, assignment, day, dispatch, ui }) {
           <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
             Judging {Array.from({ length: 5 }, (_, k) => <Star key={k} className={`h-3 w-3 ${k < scout.judging ? 'fill-sky-400 text-sky-400' : 'text-slate-700'}`} />)}
           </div>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="scout-meta">
+            <span className="rounded bg-violet-500/15 px-1.5 py-0.5 font-semibold text-violet-200" title={SCOUT_SPECS[scout.spec]}>{scout.spec}</span>
+            <span className="text-slate-400">Home: {scout.region && NATIONS[scout.region] ? NATIONS[scout.region].name : 'Anywhere'}{fam.map(([r, w]) => (w >= 8 ? `, ${(NATIONS[r] || {}).name || r}` : '')).join('')}</span>
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-500">{record ? `Track record: ${record.ability} off on ability, ${record.potential} on potential (${record.n} player${record.n === 1 ? '' : 's'} we now know fully)` : 'Track record: none yet (judged once we know his players fully)'}</div>
         </div>
         <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${assignment ? 'bg-sky-500/20 text-sky-300' : 'bg-slate-700 text-slate-300'}`}>{assignment ? (assignment.ongoing ? 'Ongoing' : 'On assignment') : 'Available'}</span>
       </div>
@@ -208,6 +222,23 @@ export function ScoutCard({ state, scout, assignment, day, dispatch, ui }) {
       ) : (
         <div className="mt-3 space-y-2">
           <Btn variant="primary" className="w-full" onClick={() => setBriefOpen({})}><Telescope className="h-4 w-4" /> New assignment</Btn>
+          {watchOpen ? (
+            <div className="space-y-1.5 rounded-md border border-slate-800 p-2" data-testid="watch-form">
+              <div className="flex gap-1.5">
+                <select value={region} onChange={(e) => setRegion(e.target.value)} className="min-w-0 flex-1 rounded-md bg-black/30 px-2 py-1 text-[12px] text-white ring-1 ring-inset ring-white/10">
+                  {regions.map((r) => <option key={r} value={r}>{(NATIONS[r] || {}).name || r}{r === scout.region ? ' (home)' : ''}</option>)}
+                </select>
+                <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className="rounded-md bg-black/30 px-2 py-1 text-[12px] text-white ring-1 ring-inset ring-white/10">
+                  {[14, 28, 56].map((n) => <option key={n} value={n}>{n / 7} weeks</option>)}
+                </select>
+              </div>
+              <p className="text-[11px] text-slate-500">Everyone playing there becomes better known each week. After 8 weeks it becomes one of his home regions.</p>
+              <div className="flex gap-1.5">
+                <Btn size="sm" variant="primary" onClick={() => { dispatch({ type: 'ASSIGN_SCOUT', payload: { scoutId: scout.id, region, days: weeks } }); setWatchOpen(false); ui.notify(`${scout.name} is off to watch football in ${(NATIONS[region] || {}).name || region}.`, 'success'); }}>Send him</Btn>
+                <Btn size="sm" variant="ghost" onClick={() => setWatchOpen(false)}>Cancel</Btn>
+              </div>
+            </div>
+          ) : <Btn size="sm" className="w-full" onClick={() => setWatchOpen(true)}>Watch a country</Btn>}
           <div className="flex flex-wrap gap-1">
             {Object.entries(SCOUT_PRESETS).map(([k, l]) => <button key={k} type="button" onClick={() => setBriefOpen(presetBrief(state, k))} className="rounded border border-slate-700 px-1.5 py-0.5 text-[11px] text-slate-300 hover:border-sky-500 hover:text-sky-200">{l}</button>)}
           </div>
@@ -247,6 +278,7 @@ export function ScoutReportCard({ state, r, dispatch, ui }) {
         <span className="text-right"><span className="font-bold text-slate-100">{r.estRating}</span>{r.comp && <span className={`ml-1 font-semibold ${r.diff > 0 ? 'text-emerald-300' : r.diff < 0 ? 'text-rose-300' : 'text-slate-400'}`}>({r.diff > 0 ? '+' : ''}{r.diff} vs {surname(r.comp.name)})</span>}</span>
         <span className="text-slate-400">Potential (scout's view)</span><span className="text-right font-semibold text-slate-200">{r.estPot}</span>
         <span className="text-slate-400">{p.clubId ? 'Asking price' : 'Signing'}</span><span className="text-right font-semibold text-slate-200">{p.clubId ? formatMoney(r.fee) : 'Free'} · {formatMoney(r.wage)}/wk</span>
+        <span className="text-slate-400">Confidence</span><span className={`text-right font-semibold ${r.confidence === 'High' ? 'text-emerald-300' : r.confidence === 'Low' ? 'text-amber-300' : 'text-slate-200'}`}>{r.confidence || 'Medium'}{r.home === false ? ' (away)' : ''}</span>
         <span className="text-slate-400">Interest in joining</span><span className={`text-right font-semibold ${r.interest === 'Keen' ? 'text-emerald-300' : r.interest === 'Hesitant' ? 'text-amber-300' : 'text-rose-300'}`}>{r.interest}</span>
       </div>
       {(r.notes.pros.length > 0 || r.notes.cons.length > 0) && (
@@ -333,11 +365,11 @@ export function ScoutingPanel({ state, dispatch, ui }) {
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate font-medium text-slate-100"><PlayerName p={p} ui={ui} /></span>
                     <PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} />
-                    <RatingCell player={p} field="ovr" known={known} />
+                    <RatingCell player={p} field="ovr" known={known} k={knowledgeOf(state, p)} />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                     <span>Age {p.age}</span>
-                    <span className="inline-flex items-center gap-1">POT <RatingCell player={p} field="potential" known={known} /></span>
+                    <span className="inline-flex items-center gap-1">POT <RatingCell player={p} field="potential" known={known} k={knowledgeOf(state, p)} /></span>
                     <span>{owner ? owner.name : 'Free agent'}</span>
                     <span>Asking <span className="font-semibold text-slate-200">{formatMoney(ask)}</span></span>
                   </div>
@@ -372,8 +404,8 @@ export function ScoutingPanel({ state, dispatch, ui }) {
                     <td className="px-3 py-1.5">{owner ? <span className="flex items-center gap-1.5"><ClubDot color={owner.primary} />{owner.short}</span> : <span className="text-xs font-semibold text-sky-300">Free agent</span>}</td>
                     <td className="px-3 py-1.5"><PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} /></td>
                     <td className="px-3 py-1.5 tabular-nums">{p.age}</td>
-                    <td className="px-3 py-1.5"><RatingCell player={p} field="ovr" known={known} /></td>
-                    <td className="px-3 py-1.5"><RatingCell player={p} field="potential" known={known} /></td>
+                    <td className="px-3 py-1.5"><RatingCell player={p} field="ovr" known={known} k={knowledgeOf(state, p)} /></td>
+                    <td className="px-3 py-1.5"><RatingCell player={p} field="potential" known={known} k={knowledgeOf(state, p)} /></td>
                     <td className="px-3 py-1.5 tabular-nums text-slate-300">{formatMoney(p.value)}</td>
                     <td className="px-3 py-1.5 font-semibold tabular-nums">{formatMoney(ask)}</td>
                     <td className="px-3 py-1.5">

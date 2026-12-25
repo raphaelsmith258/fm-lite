@@ -3,6 +3,7 @@
 // role is a weighted mix of them. A club's staff drive its player development (coaches, goalkeeping coach), injuries
 // and recovery (physio, fitness coach), academy intakes (head of youth), how fast tactics sink in (assistant) and
 // scouting (scouts). Staff have contracts, move between clubs, improve, age and retire.
+import { scoutSpec } from './scouting.js';
 import { book } from './money.js';
 import { STAFF_EFFECTS, STAFF_ROLES, STAFF_WAGES, divNation, nameFor, randomNation } from '../config.js';
 import { clamp, formatMoney, pick, rand, randInt, uid } from '../utils.js';
@@ -203,7 +204,7 @@ export function topUpStaffPool(d) {
 export function syncScouts(d) {
   if (!d.scouting) return;
   const scouts = staffInRole(d, d.userClubId, 'scout');
-  d.scouting.scouts = scouts.map((p) => ({ id: p.id, name: p.name, judging: scoutJudging(p) }));
+  d.scouting.scouts = scouts.map((p) => ({ id: p.id, name: p.name, judging: scoutJudging(p), region: p.nation || null, spec: scoutSpec(p.id) }));
   const ids = new Set(scouts.map((p) => p.id));
   d.scouting.activeAssignments = (d.scouting.activeAssignments || []).filter((a) => ids.has(a.scoutId));
 }

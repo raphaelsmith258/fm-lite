@@ -1,4 +1,5 @@
 // FM-Lite · ui/primitives.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { KNOW, attrRange, knowledgeOf } from '../game/systems/knowledge.js';
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, ChevronsDown, FolderOpen, GitCompare, Upload, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { POSITIONS, moraleTier, sharpTier } from '../game/config.js';
@@ -202,10 +203,11 @@ export function StarRow({ ability, potential, size = 'h-3.5 w-3.5', dim = false 
 export function PlayerStars({ state, p, ui, refLevel, size, showNumbersInline = false }) {
   const known = isKnown(state, p);
   if (ui && ui.prefs && ui.prefs.ratingStyle === 'numbers') {
-    return <span className="inline-flex items-center gap-1"><RatingCell player={p} field="ovr" known={known} /><RatingCell player={p} field="potential" known={known} /></span>;
+    return <span className="inline-flex items-center gap-1"><RatingCell player={p} field="ovr" known={known} k={knowledgeOf(state, p)} /><RatingCell player={p} field="potential" known={known} k={knowledgeOf(state, p)} /></span>;
   }
   const ref = refLevel ?? starReference(state);
-  const mid = (field) => { const [lo, hi] = estimateRange(p, field); return (lo + hi) / 2; };
+  const kn = knowledgeOf(state, p);
+  const mid = (field) => { const [lo, hi] = estimateRange(p, field, kn); return (lo + hi) / 2; };
   const ovr = known ? p.ovr : mid('ovr');
   const pot = Math.max(ovr, known ? p.potential : mid('potential'));
   const a = starsFor(ovr, ref);
@@ -325,16 +327,16 @@ export const hashStr = (str) => { let h = 0; for (let i = 0; i < str.length; i +
 
 /** FM-style attribute columns. Unscouted players show a 3-point range instead of the exact value. */
 /** One attribute value as an FM colour-tier tile (or a scouting range when he hasn't been scouted). */
-export function AttrTile({ v, known, seed = 0 }) {
+export function AttrTile({ v, known, seed = 0, k = KNOW.ATTRS_AT }) {
   if (known) return <span className={`inline-flex w-7 shrink-0 justify-center rounded py-px text-xs font-bold tabular-nums ring-1 ${attrTile(v)}`}>{v}</span>;
-  const off = seed % 3;
-  const lo = clamp(v - off, 1, 20);
-  const hi = clamp(lo + 3, 1, 20);
+  // 2.25: hidden until we know him reasonably well, then a range that narrows with knowledge.
+  if (k < KNOW.ATTRS_AT) return <span title={`Hidden: we need to know ${KNOW.ATTRS_AT}% about him (now ${k}%)`} className="inline-flex w-11 shrink-0 justify-center rounded border border-dashed border-slate-700 py-px text-[11px] font-semibold text-slate-600">?</span>;
+  const [lo, hi] = attrRange(v, k, seed);
   return <span className={`inline-flex w-11 shrink-0 justify-center rounded border border-dashed border-slate-600 py-px text-[11px] font-semibold tabular-nums ${attrTone(Math.round((lo + hi) / 2))}`}>{lo}–{hi}</span>;
 }
 
 /** FM-style 3-column 1–20 attribute grid: Technical (or Goalkeeping), Mental, Physical. */
-export function AttributesPanel({ p, known }) {
+export function AttributesPanel({ p, known, k = KNOW.ATTRS_AT }) {
   if (!p.at) return null;
   const groups = p.position === 'GK' ? ['goalkeeping', 'mental', 'physical'] : ['technical', 'mental', 'physical'];
   const h = hashStr(p.id);
@@ -355,14 +357,14 @@ export function AttributesPanel({ p, known }) {
             {ATTRS.map(([key, label, grp], i) => (grp !== g ? null : (
               <div key={key} className="flex items-center justify-between gap-2 py-[3px] text-sm">
                 <span className={`truncate ${ROLE_WEIGHTS[p.position][key] ? 'font-medium text-slate-100' : 'text-slate-400'}`}>{label}</span>
-                <AttrTile v={p.at[i]} known={known} seed={h + i * 5} />
+                <AttrTile v={p.at[i]} known={known} k={k} seed={h + i * 5} />
               </div>
             )))}
           </div>
         ))}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] text-slate-500">Brighter names are the attributes that count for his position.{known ? '' : ' Scout him for exact values.'}</p>
+        <p className="text-[11px] text-slate-500">Brighter names are the attributes that count for his position.{known ? '' : k < KNOW.ATTRS_AT ? ` Attributes show once we know ${KNOW.ATTRS_AT}% about him.` : ' Scout him again for exact values.'}</p>
         <span className="flex flex-wrap gap-1 text-[11px]">
           {POSITIONS.map((r) => (
             <span key={r} className={`rounded px-1.5 py-0.5 ${r === p.position ? 'bg-emerald-500/20 text-emerald-200' : 'bg-slate-800 text-slate-300'}`}>{r} {known ? roleRating(p, r) : '?'}</span>

@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Club.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { ArrowLeftRight, BookmarkPlus, Building2, Dumbbell, Handshake, Medal, Play, Star, Stethoscope, Ticket, Trophy, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { ACADEMY_LEVELS, CONFIG, FACILITIES, POSITIONS, TICKET_PRICES, isTransferWindow } from '../../game/config.js';
@@ -236,7 +237,7 @@ export function TransfersTab({ state, dispatch, ui }) {
     .filter((l) => l.player && (posFilter === 'ALL' || l.player.position === posFilter))
     .map((l) => {
       const known = isKnown(state, l.player);
-      const [lo, hi] = known ? [l.player.ovr, l.player.ovr] : estimateRange(l.player, 'ovr');
+      const [lo, hi] = known ? [l.player.ovr, l.player.ovr] : estimateRange(l.player, 'ovr', knowledgeOf(state, l.player));
       return { ...l, known, sortOvr: (lo + hi) / 2 };
     })
     .sort((a, b) => b.sortOvr - a.sortOvr);
@@ -278,11 +279,11 @@ export function TransfersTab({ state, dispatch, ui }) {
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-medium text-slate-100"><PlayerName p={p} ui={ui} />{known && <span className="ml-1.5 rounded bg-sky-500/20 px-1 text-[10px] font-bold text-sky-300">SC</span>}</span>
                 <PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} />
-                <RatingCell player={p} field="ovr" known={known} />
+                <RatingCell player={p} field="ovr" known={known} k={knowledgeOf(state, p)} />
               </div>
               <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
                 <span>Age {p.age}</span>
-                <span className="inline-flex items-center gap-1">POT <RatingCell player={p} field="potential" known={known} /></span>
+                <span className="inline-flex items-center gap-1">POT <RatingCell player={p} field="potential" known={known} k={knowledgeOf(state, p)} /></span>
                 <span>{owner ? owner.name : 'Free agent'}</span>
                 <span>Wage ~{formatMoney(Math.round(calcWage(p) * 1.1 / 50) * 50)}/wk</span>
               </div>
@@ -339,8 +340,8 @@ export function TransfersTab({ state, dispatch, ui }) {
                 </td>
                 <td className="px-3 py-1.5"><PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} /></td>
                 <td className="px-3 py-1.5 tabular-nums">{p.age}</td>
-                <td className="px-3 py-1.5"><RatingCell player={p} field="ovr" known={known} /></td>
-                <td className="px-3 py-1.5"><RatingCell player={p} field="potential" known={known} /></td>
+                <td className="px-3 py-1.5"><RatingCell player={p} field="ovr" known={known} k={knowledgeOf(state, p)} /></td>
+                <td className="px-3 py-1.5"><RatingCell player={p} field="potential" known={known} k={knowledgeOf(state, p)} /></td>
                 <td className="px-3 py-1.5">{owner ? <span className="flex items-center gap-1.5"><ClubDot color={owner.primary} />{owner.short}</span> : <span className="text-xs font-semibold text-sky-300">Free agent</span>}</td>
                 <td className="px-3 py-1.5 tabular-nums text-slate-300">{formatMoney(p.value)}</td>
                 <td className={`px-3 py-1.5 font-semibold tabular-nums ${affordable ? 'text-slate-100' : 'text-rose-400'}`}>{formatMoney(askingPrice)}</td>

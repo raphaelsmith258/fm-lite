@@ -1,4 +1,6 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { learnFromMatch } from './knowledge.js';
+import { watchWeek } from './scouting.js';
 import { processNegotiations } from './negotiations.js';
 import { processSales } from './sales.js';
 import { processLoans, seasonEndLoans } from './loans.js';
@@ -1151,6 +1153,8 @@ export const MODULES = [
     },
     onDay(d, ctx) {
       const sc = d.scouting;
+      // 2.25: scouts watching a country report progress weekly.
+      sc.activeAssignments.forEach((a) => { if (a.region && ctx.day > a.startDay && (ctx.day - a.startDay) % 7 === 0) watchWeek(d, a); });
       const done = sc.activeAssignments.filter((a) => ctx.day >= a.endDay);
       if (!done.length) return;
       sc.activeAssignments = sc.activeAssignments.filter((a) => ctx.day < a.endDay);
@@ -1160,6 +1164,10 @@ export const MODULES = [
         if (a.ongoing) sc.activeAssignments.push({ ...a, startDay: ctx.day, endDay: ctx.day + 14, rounds: (a.rounds || 0) + 1 });
       });
     },
+    // 2.25: facing a team teaches you about its players.
+    onMatch(d, ctx) {
+      if (ctx.match && (ctx.match.homeId === d.userClubId || ctx.match.awayId === d.userClubId)) learnFromMatch(d, ctx.match);
+    },
     onSeasonStart(d, ctx) {
       const sc = d.scouting;
       sc.activeAssignments.forEach((a) => {
@@ -1168,6 +1176,10 @@ export const MODULES = [
       });
       sc.shortlist = sc.shortlist.filter((id) => d.players[id] && d.players[id].clubId !== d.userClubId);
       Object.keys(sc.knownPlayers).forEach((id) => { if (!d.players[id]) delete sc.knownPlayers[id]; });
+      Object.keys(sc.knowledge || {}).forEach((id) => { if (!d.players[id]) delete sc.knowledge[id]; });
+      // Reports on players we've since signed go to the archive: they are what scouts' track records are judged on.
+      const signed = (sc.reports || []).filter((r) => d.players[r.playerId] && d.players[r.playerId].clubId === d.userClubId);
+      sc.archive = [...signed, ...(sc.archive || [])].slice(0, 80);
       sc.reports = (sc.reports || []).filter((r) => d.players[r.playerId] && d.players[r.playerId].clubId !== d.userClubId);
     },
   },

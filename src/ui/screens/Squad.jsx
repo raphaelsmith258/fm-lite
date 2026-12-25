@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Squad.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { Activity, BookmarkPlus, Check, ClipboardList, FileSignature, Gauge, Lock, Plane, Shield, Tag, Users, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CONFIG, FORMATIONS, POS_ORDER, SQUAD_ROLES, sharpOf } from '../../game/config.js';
@@ -86,7 +87,7 @@ export function RecommendationCard({ rec, state, dispatch, ui, compact = false }
               <li key={t.player.id} className="flex flex-wrap items-center gap-2 rounded bg-slate-900/80 px-2 py-1.5 text-sm">
                 <span className="flex-1 truncate font-medium text-slate-100"><PlayerName p={t.player} ui={ui} /></span>
                 <span className="text-xs text-slate-500">{t.player.age}y · {owner ? owner.short : 'Free agent'}{t.listed ? ' · listed' : ''}</span>
-                <RatingCell player={t.player} field="ovr" known={t.known} />
+                <RatingCell player={t.player} field="ovr" known={t.known} k={knowledgeOf(state, t.player)} />
                 <span className="w-16 text-right text-xs tabular-nums text-slate-300">{formatMoney(t.fee)}</span>
                 <Btn size="sm" variant="ghost" disabled={shortlisted} title={shortlisted ? 'Already shortlisted' : 'Add to shortlist'}
                   onClick={() => runReportAction({ kind: 'shortlist', payload: t.player.id }, dispatch, ui)}>

@@ -1,4 +1,5 @@
 // FM-Lite · game/selectors.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { knowledgeOf, rangeFor } from './systems/knowledge.js';
 import { clubsInDivision } from './factories.js';
 import { sellerQuote } from './systems/aiSquads.js';
 import { clamp, hashUnit, round1k } from './utils.js';
@@ -62,14 +63,11 @@ export const getRecentResults = (s, clubId, n = 5) => s.fixtures
   .sort((a, b) => b.day - a.day)
   .slice(0, n);
 
-export const isKnown = (s, p) => p.clubId === s.userClubId || !!(s.scouting && s.scouting.knownPlayers[p.id]);
+/** Fully known (2.25: knowledge 100%). Partly known players show ranges; see systems/knowledge.js. */
+export const isKnown = (s, p) => knowledgeOf(s, p) >= 100;
 
-/** Rough rating window for unscouted players — stable per player, always contains the real value. */
-export function estimateRange(p, key) {
-  const width = key === 'ovr' ? 7 : 12;
-  const low = Math.round(p[key] - width * hashUnit(`${p.id}:${key}`));
-  return [clamp(low, 30, 99), clamp(low + width, 30, 99)];
-}
+/** Rating window for players not fully known — stable per player, always contains the real value, narrower with knowledge. */
+export function estimateRange(p, key, k = 0) { return rangeFor(p, key, k); }
 
 export function teamLevel(s) {
   const top = getSquad(s, s.userClubId).map((p) => p.ovr).sort((a, b) => b - a).slice(0, 11);

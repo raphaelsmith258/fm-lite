@@ -1,4 +1,5 @@
 // FM-Lite · ui/shell/App.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { Activity, ArrowLeftRight, Handshake, ArrowUpRight, BookmarkPlus, Building2, Calendar, Check, ChevronLeft, ChevronRight, ChevronsDown, ClipboardList, Dumbbell, FileSignature, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home, Landmark, Mail, MailOpen, Medal, MessageSquare, Play, PlusCircle, Repeat, Search, Shield, Stethoscope, Telescope, Timer, Trophy, UserCog, Users, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { runAutosaves } from '../../game/autosaves.js';
@@ -476,7 +477,7 @@ export function RecruitmentOverview({ state, dispatch, ui }) {
     const p = state.players[l.playerId];
     if (!p) return null;
     const known = isKnown(state, p);
-    const [lo, hi] = known ? [p.ovr, p.ovr] : estimateRange(p, 'ovr');
+    const [lo, hi] = known ? [p.ovr, p.ovr] : estimateRange(p, 'ovr', knowledgeOf(state, p));
     const mid = (lo + hi) / 2;
     const upgrade = mid - groupAvg(p.position);
     const price = l.askingPrice || p.value;

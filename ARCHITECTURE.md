@@ -519,6 +519,33 @@ Playtest (6 clubs × 3 seasons): balances move about +€0.1–1.2M over three s
 are missed about a quarter of the time; the active manager still outperforms the passive one.
 Reference hashes: FINGERPRINT `2f78041d94e8d4c6`, RESULTS `8e1cd19ad1f76859`.
 
+
+## 2.25 Scouting
+
+- **Knowledge** (`systems/knowledge.js`): 0–100 per player. `knowledgeOf(s, p)` = stored `scouting.knowledge[pid]`
+  + 25 if he plays in the user's division (+10 same country); own players and `scouting.knownPlayers` = 100.
+  `isKnown` is now `knowledgeOf ≥ 100`. `rangeFor` / `estimateRange(p, key, k)` narrow with knowledge (OVR 8 wide at
+  0, potential 14) and always contain the truth. Attributes are hidden below 60% (`KNOW.ATTRS_AT`), then ranges
+  (`attrRange`); personality shows from 75%. `addKnowledge(d, pid, amount, cap)`; reaching 100 sets knownPlayers.
+- **Sources**: user matches (+6 for everyone in the opposing matchday squad, up to 60), scout reports
+  (`reportGain` = 35 + 10 × judging, ×0.6 outside the scout's region, ×1.2 youth specialist on 21-and-unders,
+  ×1.1 first-team specialist on older players), region watches (+5 × judging/3 a week, up to 75). Signing,
+  negotiating and loans still make a player fully known.
+- **Scouts** (`scouting.js`): `region` (the staff person's nationality) and `spec` (Youth, First team, Bargains,
+  from a hash of the id), filled by `syncScouts` or `scoutMeta` for older saves. `scoutFit`: home region (or 8+
+  weeks' familiarity from watching) vs away (errors ×1.5). Youth specialists halve potential errors and weigh
+  potential more in briefs; first-team specialists halve ability errors; bargain hunters weigh price heavily and
+  read interest with `playerWouldJoin`.
+- **Assignments**: ASSIGN_SCOUT now also takes `{playerId}` (one player: 7 days home, 10 away → one report) or
+  `{region, days: 14|28|56}` (weekly `watchWeek`, then a "players who caught his eye" summary that shortlists the
+  best). Briefs can re-find a player 60 days after his last report.
+- **Reports** store `scoutId, spec, home, gain, confidence` and a hidden `truth` (rating, potential).
+  `trackRecord(s, scoutId)` = average misses on players now fully known; reports on players the user signs go to
+  `scouting.archive` at the new season so the record survives.
+- **UI**: knowledge bar and "Scout him" on the player profile; scout cards show speciality, home regions, track
+  record and "Watch a country"; report cards show confidence; RatingCell / AttrTile take `k`.
+- Match results are unchanged (RESULTS hash the same); FINGERPRINT `15f5b016e9eb8fd1`.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

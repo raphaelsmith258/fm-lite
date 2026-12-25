@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { scoutableRegions, singleDays } from './systems/scouting.js';
 import { book } from './systems/money.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf, INTENSITY, PREP_FOCI, TRAINING_SESSIONS } from './config.js';
 import { ATTRS, autoSelectLineup, minutesPlayed, ovrFromAttrs, simulateFullMatch, tidyUserLineup } from './engine/match.js';
@@ -967,9 +968,21 @@ export const ACTIONS = {
   }),
 
   /** Send a scout out: either a quick focus (older saves / presets) or a full brief { pos, dpos, role, ageMin, ageMax, maxFee, maxWage, level, nation, freeOnly, days }. */
-  ASSIGN_SCOUT: (s, { scoutId, focus, brief }) => {
+  ASSIGN_SCOUT: (s, { scoutId, focus, brief, playerId, region, days: watchDays }) => {
     const sc = s.scouting;
     if (!sc.scouts.some((x) => x.id === scoutId) || sc.activeAssignments.some((a) => a.scoutId === scoutId)) return s;
+    // 2.25: scout one player, or watch a country.
+    if (playerId) {
+      const p = s.players[playerId];
+      if (!p || p.clubId === s.userClubId) return s;
+      const n = singleDays(s, sc.scouts.find((x) => x.id === scoutId), p);
+      return produce(s, (d) => { d.scouting.activeAssignments.push({ id: uid('asg'), scoutId, playerId, startDay: d.calendar.day, endDay: d.calendar.day + n }); });
+    }
+    if (region) {
+      if (!scoutableRegions(s).includes(region)) return s;
+      const n = [14, 28, 56].includes(Number(watchDays)) ? Number(watchDays) : 28;
+      return produce(s, (d) => { d.scouting.activeAssignments.push({ id: uid('asg'), scoutId, region, days: n, startDay: d.calendar.day, endDay: d.calendar.day + n }); });
+    }
     if (!brief) {
       if (!SCOUT_FOCI[focus]) return s;
       return produce(s, (d) => {

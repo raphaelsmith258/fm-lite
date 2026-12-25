@@ -1,4 +1,5 @@
 // FM-Lite · ui/shell/TopBar.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { ArrowLeftRight, Bookmark, BookmarkPlus, Calendar, Gauge, Check, ChevronRight, ClipboardList, Download, Dumbbell, Flame, FolderOpen, Globe, GraduationCap, HandCoins, HeartPulse, Hourglass, Landmark, Mail, Medal, Menu, Pencil, Play, PlusCircle, Repeat, Rows3, Rows4, Save, Search, Shield, Star, Telescope, Timer, Trophy, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG, DIVISION_NAMES, NATIONS, POSITIONS, STAFF_ROLES, divNation } from '../../game/config.js';
@@ -211,7 +212,7 @@ export function ClubQuickView({ state, clubId, ui, onClose }) {
                   <td className="px-2 py-1.5"><PlayerName p={p} ui={{ ...ui, openPlayer: (id) => { onClose(); ui.openPlayer(id); } }} /></td>
                   <td className="px-2 py-1.5 tabular-nums">{p.age}</td>
                   <td className="px-2 py-1.5">{p.nation ? <NationTag code={p.nation} /> : null}</td>
-                  <td className="px-2 py-1.5"><RatingCell player={p} field="ovr" known={isKnown(state, p)} /></td>
+                  <td className="px-2 py-1.5"><RatingCell player={p} field="ovr" known={isKnown(state, p)} k={knowledgeOf(state, p)} /></td>
                   <td className="px-2 py-1.5 tabular-nums text-slate-300">{formatMoney(p.value)}</td>
                 </tr>
               ))}

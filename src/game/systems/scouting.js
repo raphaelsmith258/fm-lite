@@ -8,7 +8,8 @@ import { calcMarketValue, calcWage, clubBaseRating, generatePlayer, generatePros
 import { askingPriceFor, getSquad, getUserClub, teamLevel } from '../selectors.js';
 import { aiSurplus } from './aiSquads.js';
 import { changeGrudge, isDeadlineDay, unlockAchievement } from './fun.js';
-import { clamp, formatMoney, pick, rand, randInt, round1k, surname, uid } from '../utils.js';
+import { clamp, formatMoney, hashUnit, pick, rand, randInt, round1k, surname, uid } from '../utils.js';
+import { KNOW, addKnowledge, knowledgeOf, playerRegion } from './knowledge.js';
 
 
 
@@ -280,7 +281,7 @@ export function briefRating(p, b) {
 export function briefPool(s, b) {
   const listed = new Set(s.market.listings.map((l) => l.playerId));
   const lv = teamLevel(s);
-  const reported = new Set((s.scouting.reports || []).map((r) => r.playerId));
+  const reported = new Set((s.scouting.reports || []).filter((r) => r.season === s.calendar.season && s.calendar.day - r.day < 60).map((r) => r.playerId)); // 2.25: re-scout after 60 days
   return Object.values(s.players).filter((p) => {
     if (p.clubId === s.userClubId || (!p.clubId && !listed.has(p.id)) || p.loan || reported.has(p.id)) return false;
     if (b.freeOnly && p.clubId) return false;
@@ -314,11 +315,16 @@ export function scoutNotes(p, dp) {
 }
 
 /** A scout's report on one player. Poor judges misjudge ability, so their grades can be off. */
-export function buildScoutReport(d, scout, b, p, briefText) {
+export function buildScoutReport(d, scout0, b, p, briefText) {
   const lv = teamLevel(d);
-  const err = (6 - scout.judging) * 1.6;
-  const estRating = Math.round(briefRating(p, b) + rand(-err, err));
-  const estPot = Math.round(Math.max(p.ovr, p.potential + rand(-err, err)));
+  const scout = scoutMeta(d, scout0);
+  const fit = scoutFit(d, scout, p);
+  // 2.25: errors grow outside the scout's region; specialists read their speciality better.
+  const err = (6 - scout.judging) * 1.6 * fit.errMult;
+  const trueRating = briefRating(p, b);
+  const estRating = Math.round(trueRating + rand(-err, err) * (scout.spec === 'First team' ? 0.5 : 1));
+  const estPot = Math.round(Math.max(p.ovr, p.potential + rand(-err, err) * (scout.spec === 'Youth' ? 0.5 : 1)));
+  const gain = reportGain(scout, fit, p);
   const comp = briefComparison(d, b, p);
   const diff = comp ? estRating - comp.rating : estRating - lv;
   // Graded on what he is now; young players can also earn a grade for what he could become.
@@ -330,9 +336,12 @@ export function buildScoutReport(d, scout, b, p, briefText) {
   const dp = briefDpos(b, p);
   const club = p.clubId ? d.clubs[p.clubId] : null;
   // Would he come? Big-club players are reluctant to move down.
-  const interest = !club ? 'Keen' : (club.reputation || 60) > (getUserClub(d).reputation || 60) + 8 ? 'Unlikely' : (club.reputation || 60) > (getUserClub(d).reputation || 60) ? 'Hesitant' : 'Keen';
+  let interest = !club ? 'Keen' : (club.reputation || 60) > (getUserClub(d).reputation || 60) + 8 ? 'Unlikely' : (club.reputation || 60) > (getUserClub(d).reputation || 60) ? 'Hesitant' : 'Keen';
+  if (scout.spec === 'Bargains' && club) interest = playerWouldJoin(d, p, getUserClub(d)).ok ? (interest === 'Unlikely' ? 'Hesitant' : interest) : 'Unlikely'; // reads the player's mood properly
   return {
-    id: uid('rep'), playerId: p.id, scoutName: scout.name, judging: scout.judging, season: d.calendar.season, day: d.calendar.day,
+    id: uid('rep'), playerId: p.id, scoutId: scout.id, scoutName: scout.name, judging: scout.judging, season: d.calendar.season, day: d.calendar.day,
+    spec: scout.spec, home: fit.home, region: fit.region, gain, confidence: gain >= 70 ? 'High' : gain >= 45 ? 'Medium' : 'Low',
+    truth: { rating: Math.round(trueRating), pot: p.potential }, // hidden: for the scout's track record
     brief: briefText, dpos: dp, grade, estRating, estPot, comp, diff,
     notes: scoutNotes(p, dp), fee: p.clubId ? askingPriceFor(d, p) : 0, wage: Math.round(calcWage(p) * 1.1 / 50) * 50, interest,
   };
@@ -350,8 +359,10 @@ export function completeBrief(d, a) {
   const noise = (6 - scout.judging) * 0.03 * (days <= 7 ? 1.3 : 1);
   const count = Math.min(6, (days <= 7 ? 2 : days <= 14 ? 3 : 5) + (scout.judging >= 5 ? 1 : 0));
   const lv = teamLevel(d);
-  const score = (p) => briefRating(p, b) + (b.level === 'prospect' ? (p.potential - lv) * 0.8 : (p.potential - p.ovr) * 0.15)
-    - (b.maxFee ? 0 : Math.log10(Math.max(1, askingPriceFor(d, p))) * 0.5);
+  const meta = scoutMeta(d, scout);
+  const priceW = meta.spec === 'Bargains' ? 2.5 : b.maxFee ? 0 : 0.5; // bargain hunters weigh the price
+  const score = (p) => briefRating(p, b) + (b.level === 'prospect' ? (p.potential - lv) * (meta.spec === 'Youth' ? 1 : 0.8) : (p.potential - p.ovr) * 0.15)
+    - Math.log10(Math.max(1, askingPriceFor(d, p))) * priceW;
   const found = pool.map((p) => ({ p, sc: score(p) * rand(1 - noise, 1 + noise) })).sort((x, y) => y.sc - x.sc).slice(0, count).map((x) => x.p);
   if (!found.length) {
     pushInbox(d, { category: 'scouting', title: `Scout report: nobody found`, body: `${scout.name} couldn't find anyone matching your brief:\n${text}\n\nTry widening the age range, fee or level.` });
@@ -360,7 +371,7 @@ export function completeBrief(d, a) {
   const reports = found.map((p) => buildScoutReport(d, scout, b, p, text)).sort((x, y) => x.grade.localeCompare(y.grade) || y.estRating - x.estRating);
   sc.reports = [...reports, ...(sc.reports || [])].slice(0, 60);
   reports.forEach((r) => {
-    sc.knownPlayers[r.playerId] = true;
+    addKnowledge(d, r.playerId, r.gain); // 2.25: a report teaches you a lot, not everything
     if ((r.grade === 'A' || r.grade === 'B') && !sc.shortlist.includes(r.playerId)) sc.shortlist.push(r.playerId);
   });
   const best = reports[0];
@@ -398,6 +409,8 @@ export const SCOUT_PRESETS = { weakest: 'Replace my weakest starter', wonderkids
 
 export function completeAssignment(d, a) {
   if (a.brief) { completeBrief(d, a); return; }
+  if (a.playerId) { completeSingle(d, a); return; }
+  if (a.region) { finishWatch(d, a); return; }
   const sc = d.scouting;
   const scout = sc.scouts.find((x) => x.id === a.scoutId);
   const focus = SCOUT_FOCI[a.focus];
@@ -417,7 +430,7 @@ export function completeAssignment(d, a) {
     return;
   }
   found.forEach((p) => {
-    sc.knownPlayers[p.id] = true;
+    addKnowledge(d, p.id, reportGain(scoutMeta(d, scout), scoutFit(d, scoutMeta(d, scout), p), p));
     if (!sc.shortlist.includes(p.id)) sc.shortlist.push(p.id);
   });
   const lines = found.map((p) => `• ${p.name} (${p.clubId ? d.clubs[p.clubId].name : 'Free agent'}) — ${p.position}, age ${p.age}, ${p.ovr} OVR / ${p.potential} POT, asking ${formatMoney(askingPriceFor(d, p))}`);
@@ -520,4 +533,107 @@ export function playerWouldJoin(d, p, buyer) {
   const listed = d.market.listings.some((l) => l.playerId === p.id);
   if (listed || (p.contract && p.contract.status === 'transferRequest') || p.age >= 31 || !isRegular(d, p)) return { ok: true };
   return { ok: false, reason: `${p.name} is a regular at ${from.name} and doesn't want to drop to a smaller club.` };
+}
+
+
+/* ---------- 2.25: scouts' regions, specialities, single players, region watches, track records ---------- */
+
+export const SCOUT_SPECS = {
+  Youth: 'Reads young players\' potential well and finds more of them.',
+  'First team': 'Judges current ability precisely.',
+  Bargains: 'Finds good value and reads whether a player would really come.',
+};
+const SPEC_LIST = Object.keys(SCOUT_SPECS);
+export const scoutSpec = (id) => SPEC_LIST[Math.floor(hashUnit(`${id}:spec`) * SPEC_LIST.length) % SPEC_LIST.length];
+
+/** The scout with his region (his nationality) and speciality filled in (older saves don't store them). */
+export function scoutMeta(s, scout) {
+  if (!scout) return scout;
+  const person = s.people && s.people[scout.id];
+  return { ...scout, region: scout.region || (person && person.nation) || null, spec: scout.spec || scoutSpec(scout.id) };
+}
+export const familiarity = (s, scoutId, region) => (s.scouting.familiar && s.scouting.familiar[scoutId] && s.scouting.familiar[scoutId][region]) || 0;
+/** Home region (his country, or one he has watched for 8+ weeks) or away: away is slower and less accurate. */
+export function scoutFit(s, scout, p) {
+  const region = playerRegion(s, p);
+  const home = !region || region === scout.region || familiarity(s, scout.id, region) >= 8;
+  return { home, region, errMult: home ? 1 : 1.5, gainMult: home ? 1 : 0.6 };
+}
+export function reportGain(scout, fit, p) {
+  const spec = scout.spec === 'Youth' && p.age <= 21 ? 1.2 : scout.spec === 'First team' && p.age > 21 ? 1.1 : 1;
+  return Math.round((35 + scout.judging * 10) * fit.gainMult * spec);
+}
+
+/** Countries that have leagues in this game (where a scout can be sent to watch). */
+export function scoutableRegions(s) {
+  const seen = new Set();
+  Object.values(s.clubs).forEach((c) => seen.add(divNation(c.division || 1)));
+  return [...seen].filter(Boolean).sort((a, b) => ((NATIONS[a] && NATIONS[a].name) || a).localeCompare((NATIONS[b] && NATIONS[b].name) || b));
+}
+
+/** Days a single-player report takes: a week at home, ten days away. */
+export const singleDays = (s, scout, p) => (scoutFit(s, scoutMeta(s, scout), p).home ? 7 : 10);
+
+function completeSingle(d, a) {
+  const sc = d.scouting;
+  const scout = sc.scouts.find((x) => x.id === a.scoutId);
+  const p = d.players[a.playerId];
+  if (!scout || !p || p.clubId === d.userClubId) return;
+  const b = { ...BRIEF_DEFAULTS, pos: p.position, dpos: p.dpos || null };
+  const r = buildScoutReport(d, scout, b, p, `Report on ${p.name}`);
+  sc.reports = [r, ...(sc.reports || [])].slice(0, 60);
+  const before = knowledgeOf(d, p);
+  addKnowledge(d, p.id, r.gain);
+  const after = knowledgeOf(d, p);
+  if ((r.grade === 'A' || r.grade === 'B') && !sc.shortlist.includes(p.id)) sc.shortlist.push(p.id);
+  pushInbox(d, {
+    category: 'scouting', title: `Scout report: ${p.name} [${r.grade}]`,
+    body: `${scout.name} has watched ${p.name} (${p.clubId ? d.clubs[p.clubId].name : 'Free agent'}).\n\nVerdict: ${GRADE_STYLE[r.grade][1]}. He rates him ${r.estRating} in his position${r.comp ? ` (your ${surname(r.comp.name)}: ${r.comp.rating})` : ''}, potential around ${r.estPot}. Confidence: ${r.confidence.toLowerCase()}${r.home ? '' : ' (outside his usual region)'}.\n\nWhat we know about him: ${before}% → ${after}%.`,
+    ref: { playerId: p.id },
+  });
+}
+
+/** A week of watching a country: everyone playing there becomes better known; the scout learns the region. */
+export function watchWeek(d, a) {
+  const sc = d.scouting;
+  const scout = scoutMeta(d, sc.scouts.find((x) => x.id === a.scoutId));
+  if (!scout) return;
+  const home = a.region === scout.region || familiarity(d, scout.id, a.region) >= 8;
+  const amount = KNOW.WATCH * (scout.judging / 3) * (home ? 1 : 0.7);
+  Object.values(d.players).forEach((p) => {
+    if (p.clubId && p.clubId !== d.userClubId && playerRegion(d, p) === a.region) addKnowledge(d, p.id, amount, KNOW.WATCH_CAP);
+  });
+  sc.familiar = sc.familiar || {};
+  sc.familiar[scout.id] = sc.familiar[scout.id] || {};
+  sc.familiar[scout.id][a.region] = (sc.familiar[scout.id][a.region] || 0) + 1;
+}
+
+function finishWatch(d, a) {
+  const sc = d.scouting;
+  const scout = sc.scouts.find((x) => x.id === a.scoutId);
+  if (!scout) return;
+  const lv = teamLevel(d);
+  const meta = scoutMeta(d, scout);
+  const err = (6 - meta.judging) * 1.6;
+  // The players who caught his eye: strong now, or (for a youth specialist especially) strong later.
+  const pool = Object.values(d.players).filter((p) => p.clubId && p.clubId !== d.userClubId && playerRegion(d, p) === a.region && !p.loan);
+  const view = (p) => p.ovr + rand(-err, err) + (p.age <= 21 ? (p.potential - p.ovr) * (meta.spec === 'Youth' ? 0.5 : 0.3) : 0) - (meta.spec === 'Bargains' ? Math.log10(Math.max(1, askingPriceFor(d, p))) * 2 : 0);
+  const top = pool.map((p) => ({ p, v: view(p) })).sort((x, y) => y.v - x.v).slice(0, 5).map((x) => x.p);
+  top.forEach((p) => { if (p.ovr + err >= lv - 2 && !sc.shortlist.includes(p.id)) sc.shortlist.push(p.id); });
+  const name = (NATIONS[a.region] && NATIONS[a.region].name) || a.region;
+  pushInbox(d, {
+    category: 'scouting', title: `Scouting trip: ${name}`,
+    body: `${scout.name} has finished watching football in ${name}. Everyone playing there is better known now, and he knows the region better (${familiarity(d, scout.id, a.region)} weeks there; 8 makes it one of his home regions).\n\nThe players who caught his eye:\n${top.map((p) => `• ${p.name} (${d.clubs[p.clubId].name}), ${p.position}, age ${p.age}`).join('\n')}\n\nThe best of them are on your shortlist.`,
+  });
+}
+
+/**
+ * A scout's track record: how far his past reports were from the truth, for players you now know fully.
+ * Returns { n, ability, potential } (average misses) or null when there is nothing to judge yet.
+ */
+export function trackRecord(s, scoutId) {
+  const reps = [...(s.scouting.reports || []), ...(s.scouting.archive || [])].filter((r) => r.scoutId === scoutId && r.truth && s.players[r.playerId] && knowledgeOf(s, s.players[r.playerId]) >= 100);
+  if (!reps.length) return null;
+  const avg = (f) => Math.round((reps.reduce((t, r) => t + f(r), 0) / reps.length) * 10) / 10;
+  return { n: reps.length, ability: avg((r) => Math.abs(r.estRating - r.truth.rating)), potential: avg((r) => Math.abs(r.estPot - r.truth.pot)) };
 }
