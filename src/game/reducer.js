@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { answerNatJob, resignNatJob, setNatPicks } from './systems/intl.js';
 import { answerRetirement } from './systems/lifecycle.js';
 import { answerStaffApproach, traitFx } from './systems/staffplus.js';
 import { FORUM_OPTIONS, answerForum, bumpFanMood, mediaAfterAnswer, mediaSkipped } from './systems/fans.js';
@@ -1025,6 +1026,13 @@ export const ACTIONS = {
   // 2.29: answering a rival club's approach for one of your staff.
   STAFF_APPROACH: (s, { messageId, choice }) => produce(s, (d) => { answerStaffApproach(d, messageId, choice); }),
   // 2.28: answering a fan forum.
+  NAT_JOB: (s, { messageId, accept }) => produce(s, (d) => { // 2.31
+    const text = answerNatJob(d, messageId, accept);
+    const msg = d.inbox.find((m) => m.id === messageId);
+    if (text && msg) { msg.read = true; msg.body += `\n\n${text}`; }
+  }),
+  NAT_RESIGN: (s) => produce(s, (d) => { resignNatJob(d, pushInbox); }),
+  NAT_PICKS: (s, { ids }) => produce(s, (d) => { const err = setNatPicks(d, ids || []); if (err) d.intl.pickError = err; else delete d.intl.pickError; }),
   RETIREMENT_CHOICE: (s, { messageId, choice }) => produce(s, (d) => { // 2.30
     const text = answerRetirement(d, messageId, choice, { trustOf, fanMoodBump: bumpFanMood });
     const msg = d.inbox.find((m) => m.id === messageId);

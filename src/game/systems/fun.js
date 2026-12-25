@@ -2,6 +2,7 @@
 import { expireStaffApproaches, traitFx, weeklyStaffApproaches } from './staffplus.js';
 import { FORUM_OPTIONS, ensureFans, maybeFanForum, rivalryAfterMatch, rivalrySeasonEnd, weeklyHeadline } from './fans.js';
 import { checkPromises, trustOf, wantsAWord } from './talks.js';
+import { natBreakReminder, natJobOffers, runTournament } from './intl.js';
 import { decideRetirement, lifeState, reassessPotential, recordRetirement, veteransThinking } from './lifecycle.js';
 import { learnFromMatch } from './knowledge.js';
 import { watchWeek } from './scouting.js';
@@ -628,6 +629,12 @@ export const MODULES = [
     onDay(d, ctx) {
       if (d.intl.breakSeason !== d.calendar.season) { d.intl.breaks = pickBreakDays(d); d.intl.breakSeason = d.calendar.season; }
       if (d.intl.breaks.includes(ctx.day)) runInternationalBreak(d);
+      if (ctx.day % 7 === 1) natBreakReminder(d, pushInbox); // 2.31
+      d.inbox.forEach((m) => { if (m.action && m.action.kind === 'natJob' && m.action.status === 'pending' && ctx.day > m.action.expiresDay) m.action.status = 'expired'; });
+    },
+    onSeasonEnd(d) { // 2.31: the summer tournament, then national team vacancies
+      runTournament(d, pushInbox, logNews);
+      natJobOffers(d, pushInbox);
     },
   },
   {

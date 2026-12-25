@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/career.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { jobBreakMatch, jobSackCheck, jobSquad, recordLeagueMatch } from './intl.js';
 import { CONFIG, DIVISION_NAMES, NATIONS, NATION_CODES, divNation, isTransferWindow, nextWindowStart, sharpOf } from '../config.js';
 import { syncScouts } from './staff.js';
 import { AI, autoSelectLineup, tidyUserLineup } from '../engine/match.js';
@@ -109,7 +110,7 @@ export function pickBreakDays(d) {
 
 export function runInternationalBreak(d) {
   const codes = NATION_CODES.slice();
-  const squads = Object.fromEntries(codes.map((c) => [c, nationalSquad(d, c)]));
+  const squads = Object.fromEntries(codes.map((c) => [c, d.intl.job && d.intl.job.nation === c ? jobSquad(d, c) : nationalSquad(d, c)])); // 2.31: the manager's own picks
   const str = Object.fromEntries(codes.map((c) => [c, nationStrength(squads[c])]));
   const ours = new Set(getSquad(d, d.userClubId).map((p) => p.id));
   const report = { day: d.calendar.day, season: d.calendar.season, results: [], called: [], scorers: [], injured: [], debuts: [] };
@@ -144,6 +145,8 @@ export function runInternationalBreak(d) {
           }
         });
       });
+      recordLeagueMatch(d, res); // 2.31: Nations League
+      jobBreakMatch(d, res);
       // Elo-style world ranking points.
       const ra = d.intl.rankings[a];
       const rb = d.intl.rankings[b];
@@ -155,6 +158,7 @@ export function runInternationalBreak(d) {
     }
   }
   report.called.forEach((x) => { const p = d.players[x.id]; if (p) p.morale = clamp(p.morale + 4, 1, 100); });
+  jobSackCheck(d, pushInbox); // 2.31
   d.intl.reports = [report, ...(d.intl.reports || [])].slice(0, 6);
   d.intl.lastSquads = Object.fromEntries(codes.map((c) => [c, squads[c].filter((x) => x.real).map((x) => x.id)]));
   if (report.called.length) {

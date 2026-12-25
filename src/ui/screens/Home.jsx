@@ -338,6 +338,16 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
             )}
           </div>
         )}
+        {a && a.kind === 'natJob' && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3" data-testid="natjob-choice">
+            {a.status === 'pending' ? (
+              <>
+                <Btn variant="primary" onClick={() => dispatch({ type: 'NAT_JOB', payload: { messageId: msg.id, accept: true } })}>Accept the job</Btn>
+                <Btn variant="ghost" onClick={() => dispatch({ type: 'NAT_JOB', payload: { messageId: msg.id, accept: false } })}>Decline</Btn>
+              </>
+            ) : <span className="text-sm text-slate-400">{a.status === 'accepted' ? 'Accepted: manage the squad in Competitions → International.' : a.status === 'expired' ? 'The offer has lapsed.' : 'Declined.'}</span>}
+          </div>
+        )}
         {a && a.kind === 'retirement' && (
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3" data-testid="retirement-choice">
             {a.status === 'pending' && state.players[a.playerId] ? (

@@ -634,6 +634,15 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - The profile Career tab has a career arc: curve, outlook and a 4-season projection calibrated against simulated seasons.
 - Fingerprint FINGERPRINT 6dd5ff37b29c7009, RESULTS 95d2468e7ab77732.
 
+
+### 2.31 International football
+- `systems/intl.js`. The Nations League records every international break match in a season table (`d.intl.league`).
+- The summer tournament (`runTournament`, season end) alternates Nations Cup (odd seasons) and World Cup (even). Format: 3 groups of 4 seeded by the Nations League, then world ranking; the top two plus the two best thirds go to the QF. Hash-based simulation, so it never touches Math.random. Real players get caps, goals and honours (winner, Golden Boot), and the user's players get morale. Stored in `d.intl.tournaments`, last 8.
+- National team job: vacancies are hash-based (30% per nation per summer) and offered when manager reputation is 50+ and the nation's base is at most rep + 25 (inbox `natJob`). The coach picks 23 (`NAT_PICKS`, at least 2 GK; the assistant fills gaps and replaces injured players) used for breaks and the tournament. Each result moves reputation by (score - Elo expectation) x 2 (x1.5 at tournaments), plus tournament bonuses from -2 to +6. Sacked when the last 8 results total -2.2 or worse against expectation, or for a group exit as a top-4 seed. `NAT_RESIGN` resigns.
+- UI: `ui/panels/Intl.jsx` (NationalJobPanel, SquadPicker, NationsLeaguePanel, TournamentPanel) in Competitions > International, plus natJob inbox buttons.
+- Fix: `Modal` now renders through a portal on `<body>`. Pop-ups opened inside a page (e.g. Staff search) were partly hidden under the sticky header.
+- Fingerprint FINGERPRINT 599bb77069260ff6, RESULTS 59d94b8059216b24. The RESULTS change comes only from tournament morale (verified: with the tournament off, RESULTS returns to 95d2468e7ab77732).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

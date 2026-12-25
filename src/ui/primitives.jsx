@@ -2,6 +2,7 @@
 import { KNOW, attrRange, knowledgeOf } from '../game/systems/knowledge.js';
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, ChevronsDown, FolderOpen, GitCompare, Upload, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { POSITIONS, moraleTier, sharpTier } from '../game/config.js';
 import { ATTRS, ATTR_GROUPS, ROLE_WEIGHTS, attrTile, attrTone, roleRating } from '../game/engine/match.js';
 import { DEFAULT_ROLE, DPOS, ROLES, ROLE_META, dposFamiliarity, roleSlotValue, rolesForDpos } from '../game/engine/tactics.js';
@@ -88,7 +89,8 @@ export function Modal({ title, onClose, children, wide = false }) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  return (
+  // 2.31: rendered on <body> so a pop-up opened inside a page is never trapped under the sticky header.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-md sm:items-center sm:p-4">
       <div className={`flex max-h-[92vh] w-full flex-col ${wide === 'xl' ? 'sm:max-w-6xl' : wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} rounded-t-2xl bg-slate-900/95 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 sm:rounded-2xl`}>
         <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-3 sm:px-5">
@@ -98,7 +100,7 @@ export function Modal({ title, onClose, children, wide = false }) {
         <div className="overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">{children}</div>
       </div>
     </div>
-  );
+  , document.body);
 }
 
 export function Toast({ toast }) {

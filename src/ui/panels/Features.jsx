@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { NationalJobPanel, NationsLeaguePanel, TournamentPanel } from './Intl.jsx';
 import { CareerArc, RetirementsPanel } from './Lifecycle.jsx';
 import { NeedsAWordPanel, TeamMeetingPanel, TrustOverview } from './Talks.jsx';
 import { trustLabel, trustOf } from '../../game/systems/talks.js';
@@ -91,7 +92,7 @@ export function DressingRoomView({ state, dispatch, ui }) {
 
 /* ---------- internationals ---------- */
 
-export function InternationalsTab({ state, ui }) {
+export function InternationalsTab({ state, dispatch, ui }) {
   const intl = state.intl;
   const [nation, setNation] = useState(() => divNation(userDivision(state)));
   const rankings = Object.entries(intl.rankings).sort((a, b) => b[1] - a[1]);
@@ -118,6 +119,11 @@ export function InternationalsTab({ state, ui }) {
         <p className="mt-2 text-[11px] text-slate-500">{nextBreak ? `Next international break: ${gameDate(state.calendar.season, nextBreak)}.` : 'No more international breaks this season.'} Called-up players come back tired, and occasionally injured, but proud.</p>
       </Panel>
       <div className="space-y-4">
+        <NationalJobPanel state={state} dispatch={dispatch} ui={ui} />
+        <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <NationsLeaguePanel state={state} />
+          <TournamentPanel state={state} ui={ui} />
+        </div>
         <Panel title={report ? `Latest results · ${gameDate(report.season, report.day)}` : 'Latest results'} icon={Flag}>
           {!report ? <p className="text-sm text-slate-400">The first international break is coming up. Results appear here.</p> : (
             <div className="grid gap-1 text-sm sm:grid-cols-2">
