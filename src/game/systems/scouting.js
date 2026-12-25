@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/scouting.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { transferReaction } from './fans.js';
 import { book } from './money.js';
 import { CONFIG, FORMATIONS, NATIONS, POSITIONS, POSITION_NAMES, ROLE_WAGE_FACTOR, SCOUT_FOCI, divNation, isTransferWindow } from '../config.js';
 import { staffEffectFor } from './staff.js';
@@ -65,6 +66,9 @@ export function addPlayerToClub(d, pid, clubId) {
 export function transferPlayer(d, pid, toClubId, fee, opts = {}) {
   const p = d.players[pid];
   const fromName = p.clubId && d.clubs[p.clubId] ? d.clubs[p.clubId].name : 'Free agent';
+  // 2.28: supporters react to your deals (an id of its own keeps uid()'s counter, and so results, unchanged).
+  const fanMsg = transferReaction(d, p, toClubId, fee);
+  if (fanMsg) pushInbox(d, { id: `msg_fans_${d.calendar.season}_${d.calendar.day}_${p.id}`, category: 'news', title: fanMsg.title, body: fanMsg.body });
   // Sell-on clause: a previous club takes its cut of the fee.
   if (p.sellOn && fee > 0 && p.clubId && p.sellOn.clubId !== toClubId && d.clubs[p.sellOn.clubId]) {
     const cut = round1k(fee * p.sellOn.pct / 100);

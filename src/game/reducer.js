@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { FORUM_OPTIONS, answerForum, mediaAfterAnswer, mediaSkipped } from './systems/fans.js';
 import { FK_ROUTINES, OI_DEFS, PLAN_DO, PLAN_WHEN, STYLES, TACTIC_SLOTS } from './engine/tactics.js';
 import { talkTo, teamMeeting } from './systems/talks.js';
 import { scoutableRegions, singleDays } from './systems/scouting.js';
@@ -319,6 +320,7 @@ export const ACTIONS = {
       if (!ans) return;
       dq.answered = answerId;
       applyPressEffects(d, ans.effects, d.press.pending.fixtureId);
+      mediaAfterAnswer(d, ans.tone); // 2.28: the press remember how you treat them
     });
   },
 
@@ -328,6 +330,7 @@ export const ACTIONS = {
       const pend = d.press.pending;
       const answered = pend.questions.filter((x) => x.answered);
       if (skipped && pend.phase === 'post' && !answered.length) changeBoard(d, -1, 'skipped press conference');
+      if (skipped && !answered.length) mediaSkipped(d, pend.phase); // 2.28
       if (answered.length) {
         const lines = answered.map((x) => `“${x.answers.find((a) => a.id === x.answered).label}”`);
         pushInbox(d, { category: 'press', title: `Press conference: ${pend.phase === 'pre' ? 'pre-match' : 'post-match'}`, body: `Your quotes in today's papers:\n\n${lines.join('\n')}` });
@@ -1015,6 +1018,15 @@ export const ACTIONS = {
   SET_MENTOR: (s, { prospectId, playerId }) => produce(s, (d) => { setMentor(d, prospectId, playerId); }),
 
   // 2.26: talking to players and team meetings (systems/talks.js). The answer is kept for the UI to show.
+  // 2.28: answering a fan forum.
+  FAN_FORUM: (s, { messageId, choice }) => produce(s, (d) => {
+    const msg = d.inbox.find((m) => m.id === messageId);
+    if (!msg || !msg.action || msg.action.kind !== 'fanForum' || msg.action.status !== 'pending') return;
+    const text = answerForum(d, choice);
+    if (!text) return;
+    msg.action.status = 'answered'; msg.action.choice = choice; msg.read = true;
+    msg.body += `\n\nYou: ${(FORUM_OPTIONS.find((o) => o.id === choice) || {}).label}. ${text}`;
+  }),
   TALK_TO_PLAYER: (s, { playerId, kind }) => produce(s, (d) => {
     const res = talkTo(d, playerId, kind);
     d.talks = d.talks || {};

@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { FORUM_OPTIONS, ensureFans, maybeFanForum, rivalryAfterMatch, rivalrySeasonEnd, weeklyHeadline } from './fans.js';
 import { checkPromises, wantsAWord } from './talks.js';
 import { learnFromMatch } from './knowledge.js';
 import { watchWeek } from './scouting.js';
@@ -1261,6 +1262,21 @@ export const MODULES = [
     onSeasonStart(d) {
       d.assistant.keep = d.assistant.keep.filter((id) => d.players[id] && d.players[id].clubId === d.userClubId);
     },
+  },
+  {
+    // 2.28: supporters, rivalries and the media (systems/fans.js).
+    id: 'fans',
+    onDay(d, ctx) {
+      ensureFans(d);
+      if (ctx.day % 7 === 2) weeklyHeadline(d);
+      if (ctx.day % 7 === 3) {
+        const m = maybeFanForum(d);
+        if (m) pushInbox(d, { id: `msg_forum_${d.calendar.season}_${d.calendar.day}`, category: 'news', title: m.title, body: m.body, ...(m.forum ? { action: { kind: 'fanForum', status: 'pending', options: FORUM_OPTIONS, expiresDay: d.calendar.day + 10 } } : {}) });
+      }
+      d.inbox.forEach((x) => { if (x.action && x.action.kind === 'fanForum' && x.action.status === 'pending' && ctx.day > x.action.expiresDay) x.action.status = 'expired'; });
+    },
+    onMatch(d, ctx) { if (ctx.match) rivalryAfterMatch(d, ctx.match, ctx); },
+    onSeasonEnd(d, ctx) { rivalrySeasonEnd(d, ctx); },
   },
   {
     id: 'contractsMorale',

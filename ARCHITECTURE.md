@@ -594,6 +594,31 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
   "all-out when losing at 60'" raises late goals for (0.42 → 0.46) and against (0.85 → 1.00).
 - **UI**: `ui/panels/TacticsExtras.jsx` (StylesPanel, TacticSlotsPanel, MatchPlansPanel, OppositionInstructions).
 
+
+## 2.28 Media and fans
+
+- **`systems/fans.js`** with a new `fans` module in fun.js (weekly headline, fan forum, rivalry after matches and
+  at season end). State: `fans { rivalries: {clubId: {heat, history}}, reactions, forum }`, `media { rel, headlines }`,
+  created lazily by `ensureFans` (the fixed derby rival starts at heat 10 and never drops below 8).
+- **Fan views** `fanViews(s)`: results (table vs board target), transfers (this season's reactions), entertainment
+  (goals a game vs the league; attacking clubs expect more), against rivals, the board/owner, ticket prices. The
+  headline figure `fanScore` is the existing `board.fanMood` (−0.15…0.25) shown as 0–100.
+- **Fan favourites** `favouriteScore` from all-time club records (apps, goals, MOTM, seasons) + 15 if homegrown.
+- **Transfer reactions** `transferReaction` (called at the top of `transferPlayer` for the user's deals): selling a
+  favourite −0.06 fan mood (×1.5 − 0.04 to a rival; a fee of 2.5× value softens it by 0.02), a statement signing
+  (OVR 4+ above the team) +0.05, from a rival +0.02. Message ids are built, not from `uid()`.
+- **Rivalry heat** `addHeat`: derby +1, red cards +1/+2, 3-goal margins +1, late winners +1, cup knockouts +2,
+  title race within 3 points in the top 4 +3, transfers between the clubs +1/+2. ×0.75 each summer. Levels:
+  Respect < 4 ≤ Tension < 8 ≤ Rivalry < 14 ≤ Bitter. Results against non-derby clubs at heat 8+ move fan mood ±0.02.
+- **Media** `media.rel` (−50…50) from press-answer tones (`TONE_REL`: gracious/honest/witty +2, calm/respectful +1,
+  evasive/blunt −1, shrug −2; skipping −2/−3). `weeklyHeadline` picks one story by situation (ultimatum, losing run,
+  rivalry week, fan reaction, top of the table, winning run, pressure, or rotating features) with a kind/plain/harsh
+  tone from the relationship. Headlines live on the Supporters page, not the inbox.
+- **Fan forum** when fan score < 38 (at most every 60 days): listen (+0.02), promise a signing within 30 days (+0.05 if
+  kept by a good signing, −0.06 if not), defend the club (−0.02, board +2). Inbox action `fanForum`; FAN_FORUM.
+- **UI**: `ui/screens/Supporters.jsx` (tab `fans`, Club → Supporters); fan forum buttons in the inbox.
+- RESULTS unchanged in the reference game (`8e1cd19ad1f76859`); FINGERPRINT `1e523004f32f6c81`.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

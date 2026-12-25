@@ -338,6 +338,17 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
             )}
           </div>
         )}
+        {a && a.kind === 'fanForum' && (
+          <div className="space-y-1.5 border-t border-slate-800 pt-3" data-testid="fan-forum">
+            {a.status === 'pending' ? a.options.map((o) => (
+              <button key={o.id} type="button" onClick={() => dispatch({ type: 'FAN_FORUM', payload: { messageId: msg.id, choice: o.id } })}
+                className="flex w-full items-center gap-3 rounded-lg border border-slate-700 px-3 py-2 text-left text-sm hover:border-sky-400 hover:bg-sky-500/10">
+                <span className="min-w-0 flex-1"><span className="font-semibold text-slate-100">{o.label}</span><span className="block text-[11px] text-slate-400">{o.hint}</span></span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+              </button>
+            )) : <div className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-300">{a.status === 'expired' ? 'You never met them. The forum went ahead without you.' : 'You met the supporters.'}</div>}
+          </div>
+        )}
         {a && a.kind === 'jobOffer' && (
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3">
             {a.status === 'pending' ? (

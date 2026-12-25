@@ -6,6 +6,7 @@ import { runAutosaves } from '../../game/autosaves.js';
 import { TransferCentreTab } from '../screens/TransferCentre.jsx';
 import { FinancesTab } from '../screens/Finances.jsx';
 import { BoardTab } from '../screens/Board.jsx';
+import { SupportersTab } from '../screens/Supporters.jsx';
 import { PersonalTermsModal } from '../panels/PersonalTerms.jsx';
 import { SaleCounterModal } from '../panels/Sales.jsx';
 import { LoanModal } from '../panels/Loans.jsx';
@@ -946,6 +947,7 @@ export const NAV_SECTIONS = [
   { id: 'club', label: 'Club', items: [
     { id: 'club.overview', label: 'Overview', tab: 'club' },
     { id: 'club.board', label: 'Board', tab: 'board' },
+    { id: 'club.fans', label: 'Supporters', tab: 'fans' },
     { id: 'club.facilities', label: 'Facilities', tab: 'facilities' },
     { id: 'club.finances', label: 'Finances', tab: 'finances' },
     { id: 'club.staff', label: 'Staff', tab: 'facilities', anchor: 'staff' },
@@ -1430,6 +1432,7 @@ export const TABS = [
   { id: 'internationals', label: 'International', icon: Globe, Component: InternationalsTab },
   { id: 'club', label: 'Club', icon: Landmark, Component: ClubTab },
   { id: 'board', label: 'Board', icon: Landmark, Component: BoardTab },
+  { id: 'fans', label: 'Supporters', icon: Landmark, Component: SupportersTab },
 ];
 
 export default function FootballManagerGame() {
