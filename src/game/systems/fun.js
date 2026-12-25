@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { checkPromises, wantsAWord } from './talks.js';
 import { learnFromMatch } from './knowledge.js';
 import { watchWeek } from './scouting.js';
 import { processNegotiations } from './negotiations.js';
@@ -1265,6 +1266,8 @@ export const MODULES = [
     id: 'contractsMorale',
     slice: { key: 'contracts', defaults: () => ({ lastResult: null }) },
     onDay(d, ctx) {
+      checkPromises(d); // 2.26: promises coming due (nothing happens without promises)
+      if (ctx.day % 7 === 4) wantsAWord(d); // 2.26: a note from the unhappiest player, at most monthly each
       if (ctx.day % 7 !== 0) return;
       Object.values(d.players).forEach((p) => {
         if (!p.clubId) return;

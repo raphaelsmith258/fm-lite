@@ -24,9 +24,19 @@ import { KNOW, addKnowledge, knowledgeOf, playerRegion } from './knowledge.js';
    ========================================================================== */
 
 /** ref (optional): ids the inbox card can link to — { playerId, clubId, fixtureId, homeId, awayId, score, days }. */
-export function pushInbox(d, { title, body, category = 'general', action = null, ref = null }) {
-  d.inbox.unshift({ id: uid('msg'), season: d.calendar.season, day: d.calendar.day, title, body, category, action, read: false, ...(ref ? { ref } : {}) });
-  if (d.inbox.length > CONFIG.INBOX_LIMIT) d.inbox.length = CONFIG.INBOX_LIMIT;
+export function pushInbox(d, { title, body, category = 'general', action = null, ref = null, id = null }) {
+  // 2.26: a given id leaves uid()'s counter (and so every later id) untouched
+  d.inbox.unshift({ id: id || uid('msg'), season: d.calendar.season, day: d.calendar.day, title, body, category, action, read: false, ...(ref ? { ref } : {}) });
+  trimInbox(d);
+}
+
+/** 2.26: over the limit, drop the oldest messages that need nothing from you; never a bid, offer or decision still waiting. */
+export function trimInbox(d) {
+  if (d.inbox.length <= CONFIG.INBOX_LIMIT) return;
+  const live = (m) => m.action && ['pending', 'awaiting', 'agreed', 'countered', 'negotiating', 'open'].includes(m.action.status);
+  let over = d.inbox.length - CONFIG.INBOX_LIMIT;
+  for (let i = d.inbox.length - 1; i >= 0 && over > 0; i -= 1) if (!live(d.inbox[i])) { d.inbox.splice(i, 1); over -= 1; }
+  if (d.inbox.length > CONFIG.INBOX_LIMIT * 1.5) d.inbox.length = Math.round(CONFIG.INBOX_LIMIT * 1.5); // a hard ceiling
 }
 
 export function removePlayerFromClub(d, pid) {

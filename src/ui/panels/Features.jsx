@@ -1,4 +1,6 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { NeedsAWordPanel, TeamMeetingPanel, TrustOverview } from './Talks.jsx';
+import { trustLabel, trustOf } from '../../game/systems/talks.js';
 import { KNOW, knowledgeLabel, knowledgeOf } from '../../game/systems/knowledge.js';
 import { scoutFit, scoutMeta, singleDays } from '../../game/systems/scouting.js';
 import { Activity, ArrowLeftRight, Repeat, ArrowUp, Award, BookmarkPlus, Briefcase, Building2, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Crown, Dumbbell, FileSignature, Flag, Flame, GitCompare, Globe, GraduationCap, Handshake, Heart, HeartPulse, Landmark, Lock, Mail, Medal, MessageSquare, Mic, Newspaper, Plane, RotateCcw, Shield, ShieldCheck, Sparkles, Sprout, Star, Stethoscope, Swords, Tag, Target, Telescope, Timer, TrendingUp, Trophy, UserCog, Users, Wallet, Zap } from 'lucide-react';
@@ -32,6 +34,8 @@ export function DressingRoomView({ state, dispatch, ui }) {
   const sel = 'w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm';
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <NeedsAWordPanel state={state} ui={ui} />
+      <TeamMeetingPanel state={state} dispatch={dispatch} ui={ui} />
       <Panel title="Captaincy" icon={Crown}>
         <div className="space-y-3 text-sm">
           <label className="block"><span className="mb-1 block text-xs uppercase tracking-wider text-slate-400">Captain</span>
@@ -58,11 +62,13 @@ export function DressingRoomView({ state, dispatch, ui }) {
               <li key={p.id} className="flex items-center gap-2">
                 {club.tactics.captain === p.id ? <Crown className="h-3.5 w-3.5 text-amber-300" /> : <Star className="h-3.5 w-3.5 text-slate-500" />}
                 <span className="min-w-0 flex-1 truncate"><PlayerName p={p} ui={ui} /> <span className="text-xs text-slate-500">{personalityLabel(p)}</span></span>
+                <span className="text-[11px] text-slate-400" title="Trust in you">{trustLabel(trustOf(p))}</span>
                 <MoraleBadge value={p.morale} />
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] text-slate-500">Leaders' moods spread. If a leader is unhappy, the players around him suffer too.</p>
+          <p className="mt-2 text-[11px] text-slate-500">Leaders' moods spread. If a leader is unhappy, the players around him suffer too. A call for unity only works if the leaders trust you.</p>
+          <div className="mt-1"><TrustOverview state={state} ui={ui} /></div>
         </div>
       </Panel>
       <Panel title="Social groups" icon={Users} className="lg:col-span-2">
@@ -895,7 +901,10 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
             <GitCompare className="h-4 w-4" /> Compare
           </Btn>
           {own ? (
-            <Btn size="sm" variant={p.contract.status !== 'content' ? 'warn' : 'primary'} onClick={() => { onClose(); ui.openNegotiation(p.id); }}><FileSignature className="h-4 w-4" /> Offer contract</Btn>
+            <>
+              <Btn size="sm" variant={p.contract.status !== 'content' ? 'warn' : 'primary'} onClick={() => { onClose(); ui.openNegotiation(p.id); }}><FileSignature className="h-4 w-4" /> Offer contract</Btn>
+              {ui.openTalk && <Btn size="sm" onClick={() => { onClose(); ui.openTalk(p.id); }}><MessageSquare className="h-4 w-4" /> Talk</Btn>}
+            </>
           ) : p.loanIn ? (
             <span className="flex flex-wrap items-center gap-2 rounded-lg bg-sky-400/10 px-2.5 py-1 text-xs text-sky-200 ring-1 ring-inset ring-sky-400/20" data-testid="loan-in-banner">
               On loan from {state.clubs[p.loanIn.fromClubId] ? state.clubs[p.loanIn.fromClubId].name : 'his club'}

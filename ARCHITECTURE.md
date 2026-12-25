@@ -546,6 +546,32 @@ Reference hashes: FINGERPRINT `2f78041d94e8d4c6`, RESULTS `8e1cd19ad1f76859`.
   record and "Watch a country"; report cards show confidence; RatingCell / AttrTile take `k`.
 - Match results are unchanged (RESULTS hash the same); FINGERPRINT `15f5b016e9eb8fd1`.
 
+
+## 2.26 Player interactions and the dressing room
+
+- **`systems/talks.js`**, all rule-based (no dice). `p.trust` (0–100, default 50 via `trustOf`).
+  `talkOptions(s, p)` / `talkTo(d, pid, kind)`: praise, criticise (judged against the squad's average form via
+  `bar()`: in a strong side 6.8 can be poor), promise regular football (5 starts in the next 8 league games),
+  promise a squad role (4 appearances in 8), promise a new contract (offer one within 30 days; pauses the
+  contract complaint by setting status `promised`), reassure (works if trust ≥ 50), encourage (21 and under).
+  Professionals respond to fair criticism; hotheads (temperament ≤ 6) sulk and drag their social group down.
+  Players with trust < 30 don't believe promises. One talk per player every 14 days; `p.talkLog` keeps the last 6.
+- **Promises** `p.promise`: `checkPromises` (daily, contractsMorale module) — kept: morale +6, trust +10;
+  broken: morale −15, trust −20, and a transfer request if ambition ≥ 13 or trust < 25. Playing-time promises
+  lapse at a new season; a contract promise is kept when his contract is extended or his wage rises.
+- **Team meetings** `teamMeeting(d, kind)` every 14 days: praise (earned after 3+ wins in 5), demand (fair after
+  ≤ 1 win in 5), calm (low morale lifts towards 60, very high comes down a touch), unity (works when morale is poor
+  and the leaders' trust ≥ 45). `talks.lastMeeting`, `talks.last` (answer for the UI toast).
+- **Wants a word** `wantsAWord` weekly: the unhappiest player (morale < 40) leaves a note, at most monthly each.
+  Its message id is built (`msg_word_…`), not from `uid()`: a `uid()` call shifts every later id, which changes
+  results. `pushInbox` now accepts `{ id }` for that.
+- **Inbox trimming** `trimInbox` (used by `pushInbox` and finance's `quietInbox`): over the limit it drops the
+  oldest messages that need nothing, never a live bid, offer, story or decision.
+- **Actions**: TALK_TO_PLAYER {playerId, kind}, TEAM_MEETING {kind}.
+- **UI**: `ui/panels/Talks.jsx` (TalkModal via `ui.openTalk`, TeamMeetingPanel, NeedsAWordPanel, TrustOverview);
+  Squad → Dynamics shows them; leaders show their trust; "Talk" on your own players' profiles.
+- Results unchanged (RESULTS `8e1cd19ad1f76859`); FINGERPRINT `6913a39b87f25e1e`.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

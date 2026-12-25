@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { talkTo, teamMeeting } from './systems/talks.js';
 import { scoutableRegions, singleDays } from './systems/scouting.js';
 import { book } from './systems/money.js';
 import { ACADEMY_LEVELS, CONFIG, DIVISIONS, divNation, DIVISION_NAMES, DIV_IDS, activeDivs, divBelow, nationDivs, LEAGUE_NATIONS, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, POSITIONS, PROMOTION_PLACES, SCOUT_FOCI, applySeasonCalendar, isTransferWindow, promotionPlaces, SHARP, SQUAD_ROLES, STAFF_ROLES, TICKET_PRICES, TRAINING_SCHEDULES, divTier, pairedDiv, posName, sharpOf, INTENSITY, PREP_FOCI, TRAINING_SESSIONS } from './config.js';
@@ -960,6 +961,18 @@ export const ACTIONS = {
     }
   }),
   SET_MENTOR: (s, { prospectId, playerId }) => produce(s, (d) => { setMentor(d, prospectId, playerId); }),
+
+  // 2.26: talking to players and team meetings (systems/talks.js). The answer is kept for the UI to show.
+  TALK_TO_PLAYER: (s, { playerId, kind }) => produce(s, (d) => {
+    const res = talkTo(d, playerId, kind);
+    d.talks = d.talks || {};
+    d.talks.last = { ...res, playerId, kind, n: ((d.talks.last && d.talks.last.n) || 0) + 1 };
+  }),
+  TEAM_MEETING: (s, { kind }) => produce(s, (d) => {
+    const res = teamMeeting(d, kind);
+    d.talks = d.talks || {};
+    d.talks.last = { ...res, kind: `meeting:${kind}`, n: ((d.talks.last && d.talks.last.n) || 0) + 1 };
+  }),
 
   // 2.23: requests to the board (systems/board.js). The answer is kept for the UI to show.
   BOARD_REQUEST: (s, { kind, facility, visionId }) => produce(s, (d) => {

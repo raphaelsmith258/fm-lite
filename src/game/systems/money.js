@@ -6,6 +6,7 @@
 // transfer market is unchanged), and it never rolls dice. Every figure comes from a formula or a hash of the
 // season and club, so the game's random sequence, and therefore every match result, stays exactly the same
 // (tools/fingerprint.js prints a RESULTS hash to check that).
+import { trimInbox } from './scouting.js';
 import { CONFIG, DIVISION_NAMES, divTier } from '../config.js';
 import { allFixtures, getSquad, getUserClub } from '../selectors.js';
 import { clamp, formatMoney, gameDate, round1k } from '../utils.js';
@@ -15,7 +16,7 @@ import { CONFIG as _C } from '../config.js';
 function quietInbox(d, msg) {
   d.money.seq = (d.money.seq || 0) + 1;
   d.inbox.unshift({ id: `msg_fin${d.calendar.season}_${d.calendar.day}_${d.money.seq}`, season: d.calendar.season, day: d.calendar.day, read: false, action: null, category: 'finance', ...msg });
-  if (d.inbox.length > _C.INBOX_LIMIT) d.inbox.length = _C.INBOX_LIMIT;
+  trimInbox(d); // 2.26: keeps live bids and decisions
 }
 const qid = (d, prefix) => { d.money.seq = (d.money.seq || 0) + 1; return `${prefix}_${d.calendar.season}_${d.calendar.day}_${d.money.seq}`; };
 
