@@ -910,6 +910,9 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
           <Btn size="sm" variant={comparing ? 'primary' : 'default'} onClick={() => setComparing((c) => !c)} disabled={!compareWith.length} title={compareWith.length ? 'Compare attributes side by side' : 'Nobody to compare with yet'}>
             <GitCompare className="h-4 w-4" /> Compare
           </Btn>
+          <Btn size="sm" variant={(state.scouting.compare || []).includes(p.id) ? 'primary' : 'default'} onClick={() => dispatch({ type: 'COMPARE_TOGGLE', payload: { playerId: p.id } })} disabled={!(state.scouting.compare || []).includes(p.id) && (state.scouting.compare || []).length >= 4} title="Add to the comparison tray (up to 4 players)">
+            {(state.scouting.compare || []).includes(p.id) ? 'In comparison' : '+ Comparison'}
+          </Btn>
           {own ? (
             <>
               <Btn size="sm" variant={p.contract.status !== 'content' ? 'warn' : 'primary'} onClick={() => { onClose(); ui.openNegotiation(p.id); }}><FileSignature className="h-4 w-4" /> Offer contract</Btn>

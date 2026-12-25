@@ -654,6 +654,13 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - UI: `ui/screens/Manager.jsx` (Portal > Manager); interim badge in ManagerLine.
 - Fingerprint FINGERPRINT 6f1fd85f7dd07f34, RESULTS 59d94b8059216b24 (club results unchanged).
 
+
+### 2.33 Player comparison & search
+- `systems/search.js`. `playerView` shows exactly what the user can see (exact values when known; OVR/POT ranges otherwise; attributes hidden below KNOW.ATTRS_AT, ranges above, with the same seeds as AttrTile). `searchPlayers(s, filters)` searches every player in the world with filters for name, position or dpos, age, min ability, min potential, availability (market / free / contract ending / shortlist), nation, league, max value, max wage, up to 3 attribute minimums, fully scouted only, and include own players. Unknown players are judged on range midpoints; players whose attributes can't be checked are counted in `hidden`. Results sort by any column, capped at 400. About 22 ms for 3,600 players.
+- Comparison: `compareRows` (attribute rows with the best value per row), `radarOf` (6 axes, outfield or GK), up to 4 players in `scouting.compare` (`COMPARE_TOGGLE` / `COMPARE_CLEAR`). Saved searches go in `scouting.savedSearches` (`SEARCH_SAVE` / `SEARCH_DELETE`, max 12).
+- UI: `ui/screens/Search.jsx` (Recruitment > Player Database, and the top-bar button, now open this instead of the market list). `ui/panels/Compare.jsx` has a CompareTray (fixed, shown everywhere except live matches) and a CompareModal (cards, radar, key facts, season stats, all attributes). The profile has a "+ Comparison" button.
+- No game-logic change: FINGERPRINT 6f1fd85f7dd07f34, RESULTS 59d94b8059216b24.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

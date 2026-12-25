@@ -8,6 +8,8 @@ import { FinancesTab } from '../screens/Finances.jsx';
 import { BoardTab } from '../screens/Board.jsx';
 import { SupportersTab } from '../screens/Supporters.jsx';
 import { ManagerTab } from '../screens/Manager.jsx';
+import { SearchTab } from '../screens/Search.jsx';
+import { CompareTray } from '../panels/Compare.jsx';
 import { PersonalTermsModal } from '../panels/PersonalTerms.jsx';
 import { SaleCounterModal } from '../panels/Sales.jsx';
 import { LoanModal } from '../panels/Loans.jsx';
@@ -933,7 +935,7 @@ export const NAV_SECTIONS = [
   ] },
   { id: 'recruitment', label: 'Recruitment', items: [
     { id: 'rec.overview', label: 'Overview', tab: 'recruitment' },
-    { id: 'rec.database', label: 'Player Database', tab: 'transfers', transferView: 'Buy' },
+    { id: 'rec.database', label: 'Player Database', tab: 'search' }, // 2.33: every player in the game
     { id: 'rec.scouting', label: 'Scouting', tab: 'academy', academyView: 'Scouting Network' },
     { id: 'rec.shortlist', label: 'Shortlist', tab: 'academy', academyView: 'Scouting Network', anchor: 'shortlist' },
     { id: 'rec.transfers', label: 'Transfers', children: [
@@ -1436,6 +1438,7 @@ export const TABS = [
   { id: 'board', label: 'Board', icon: Landmark, Component: BoardTab },
   { id: 'fans', label: 'Supporters', icon: Landmark, Component: SupportersTab },
   { id: 'manager', label: 'Manager', icon: Landmark, Component: ManagerTab },
+  { id: 'search', label: 'Player Database', icon: Telescope, Component: SearchTab },
 ];
 
 export default function FootballManagerGame() {
@@ -1643,6 +1646,7 @@ export default function FootballManagerGame() {
           onFinish={(m) => { dispatch({ type: 'COMMIT_MATCH', payload: { match: m } }); setLiveMatch(null); setTab('home'); }}
         />
       )}
+      {!liveMatch && <CompareTray state={state} dispatch={dispatch} ui={ui} />}
       <Toast toast={toast} />
       {busy && <ProcessingOverlay state={state} />}
     </div>

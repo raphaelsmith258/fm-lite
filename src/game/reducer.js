@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { MAX_COMPARE } from './systems/search.js';
 import { applyForJob, ensureMgr, startCourse } from './systems/mgr.js';
 import { answerNatJob, resignNatJob, setNatPicks } from './systems/intl.js';
 import { answerRetirement } from './systems/lifecycle.js';
@@ -1163,6 +1164,17 @@ export const ACTIONS = {
     else if (status !== 'listed') delete p.askingPrice;
   }),
 
+  COMPARE_TOGGLE: (s, { playerId }) => produce(s, (d) => { // 2.33
+    const list = d.scouting.compare || [];
+    if (list.includes(playerId)) d.scouting.compare = list.filter((id) => id !== playerId);
+    else if (d.players[playerId]) d.scouting.compare = [...list, playerId].slice(-MAX_COMPARE);
+  }),
+  COMPARE_CLEAR: (s) => produce(s, (d) => { d.scouting.compare = []; }),
+  SEARCH_SAVE: (s, { name, filters }) => produce(s, (d) => {
+    const list = (d.scouting.savedSearches || []).filter((x) => x.name !== name);
+    d.scouting.savedSearches = [...list, { name: String(name || 'Search').slice(0, 30), filters }].slice(-12);
+  }),
+  SEARCH_DELETE: (s, { name }) => produce(s, (d) => { d.scouting.savedSearches = (d.scouting.savedSearches || []).filter((x) => x.name !== name); }),
   SHORTLIST_REMOVE: (s, { playerId }) => produce(s, (d) => {
     d.scouting.shortlist = d.scouting.shortlist.filter((id) => id !== playerId);
   }),
