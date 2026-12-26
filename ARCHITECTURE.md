@@ -668,6 +668,14 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - UI: `ui/screens/Review.jsx` (SeasonReviewModal at season end, ReviewTab archive in Portal > Season Review).
 - No simulation change: FINGERPRINT 0053dc7b1ac3436b, RESULTS 59d94b8059216b24.
 
+
+### 2.34.1 Real competition names
+- `DIVISIONS` use the real league names. South Africa: Premiership, Motsepe Foundation Championship. England: Premier League, Championship, League One. Spain: LaLiga, Segunda División. Germany: Bundesliga, 2. Bundesliga. Italy: Serie A, Serie B. France: Ligue 1, Ligue 2. Also Eredivisie, Primeira Liga, Brasileirão Série A/B and Liga Profesional. Short names are updated too.
+- `CUP_NAMES` / `cupNameFor(nation)` in config and `cupName(s)` in selectors (from `d.cup.nation`, set by `startCup`, falling back to the user's nation): Nedbank Cup, FA Cup, Copa del Rey, DFB-Pokal, Coppa Italia, Coupe de France, KNVB Cup, Taça de Portugal, Copa do Brasil, Copa Argentina. Used in inbox/news text, honours, board objectives, match reports, `fixtureLabel(f, s)`, the Cup page and draw titles, the nav item and `match.cupName` (set in createMatch for the live match header).
+- The odd-season international tournament is now the Confederations Cup.
+- Fix: the cup-final news line shows the winner's score first (it was home-away, e.g. "beating X 0-1").
+- Text only: RESULTS 59d94b8059216b24 unchanged; FINGERPRINT 1d149646e7975043.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

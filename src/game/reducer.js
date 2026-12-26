@@ -22,7 +22,7 @@ import { acceptCounter, canBid, completeUserSigning, evaluateDeal, medicalDecisi
 import { addToClub, removeFromClub, roleRating, ratingStars, staffCompensation, staffDemand, staffEffectFor, staffEffectText, staffInRole, staffPayoff, staffWouldJoin, starText, syncScouts } from './systems/staff.js';
 import { CORNER_ROUTINES, DEFAULT_INSTR, DPOS, INSTRUCTIONS, PERS, PI_DEFS, ROLES, ROLE_META, SP_FORWARD, SP_MARKING, SP_TAKER_KEY, expectedPoints, initFamMap, matchShots, recomputeFam, slotDpos, slotRole, spOf } from './engine/tactics.js';
 import { boardExpectation, calcMarketValue, calcWage, clubBaseRating, createNewGame, createSeasonFixtures, defaultContract, emptyStats, ensureSecondDivision, generatePlayer, newPlayerFields, squadStrength, youthWage } from './factories.js';
-import { allFixtures, askingPriceFor, computeTable, getSquad, getTodayUserFixture, getTopScorers, getUserClub, involves, isSeasonOver, userDivision } from './selectors.js';
+import { allFixtures, askingPriceFor, computeTable, getSquad, getTodayUserFixture, getTopScorers, getUserClub, involves, isSeasonOver, userDivision, cupName } from './selectors.js';
 import { logNews, userFacility } from './systems/aiSquads.js';
 import { loanDestinations, loanEligibility, returnFromLoan, switchClub } from './systems/career.js';
 import { applyPressEffects, buildPressQuestions, changeBoard } from './systems/competitions.js';
@@ -75,7 +75,7 @@ export function pushMatchReport(d, match, ctx) {
   const ours = match.appeared[us].map((pid) => ({ pid, r: match.ratings[pid] })).sort((a, b) => b.r - a.r);
   if (ours.length) lines.push(`Our best: ${match.playerInfo[ours[0].pid].short} (${ours[0].r.toFixed(1)}) · Our worst: ${match.playerInfo[ours[ours.length - 1].pid].short} (${ours[ours.length - 1].r.toFixed(1)})`);
   if (us === 'home' && ctx.gate) lines.push(`Gate receipts: ${formatMoney(ctx.gate)}`);
-  const prefix = match.competition === 'cup' ? `Cup ${match.roundName}: ` : '';
+  const prefix = match.competition === 'cup' ? `${cupName(d)} ${match.roundName}: ` : '';
   let resultWord = outcome;
   if (match.shootout) resultWord = match.winner === us ? 'Won on penalties' : 'Lost on penalties';
   else if (match.endMinute === 120) resultWord = `${outcome} (a.e.t.)`;

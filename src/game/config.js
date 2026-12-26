@@ -443,28 +443,32 @@ export const CLUB_SEEDS_ARG1 = [
 ];
 /** Leagues. 1–2 South Africa, 3–4 and 5 England, then the 2.2 nations. A nation can have any number of tiers. */
 export const DIVISIONS = [
-  { id: 1, nation: 'RSA', tier: 1, name: 'Premier Division', short: 'Prem' },
-  { id: 2, nation: 'RSA', tier: 2, name: 'Division Two', short: 'D2' },
-  { id: 3, nation: 'ENG', tier: 1, name: 'English First Division', short: 'ENG 1' },
-  { id: 4, nation: 'ENG', tier: 2, name: 'English Second Division', short: 'ENG 2' },
-  { id: 5, nation: 'ENG', tier: 3, name: "English Third Division", short: 'ENG 3' },
-  { id: 6, nation: 'ESP', tier: 1, name: "Primera Liga", short: 'ESP 1' },
-  { id: 7, nation: 'ESP', tier: 2, name: "Segunda Liga", short: 'ESP 2' },
-  { id: 8, nation: 'GER', tier: 1, name: "Erste Liga", short: 'GER 1' },
-  { id: 9, nation: 'GER', tier: 2, name: "Zweite Liga", short: 'GER 2' },
-  { id: 10, nation: 'ITA', tier: 1, name: "Prima Divisione", short: 'ITA 1' },
-  { id: 11, nation: 'ITA', tier: 2, name: "Seconda Divisione", short: 'ITA 2' },
-  { id: 12, nation: 'FRA', tier: 1, name: "Première Division", short: 'FRA 1' },
-  { id: 13, nation: 'FRA', tier: 2, name: "Deuxième Division", short: 'FRA 2' },
-  { id: 14, nation: 'NED', tier: 1, name: "Dutch First Division", short: 'NED 1' },
-  { id: 15, nation: 'POR', tier: 1, name: "Primeira Divisão", short: 'POR 1' },
-  { id: 16, nation: 'BRA', tier: 1, name: "Brasileiro Primeira", short: 'BRA 1' },
-  { id: 17, nation: 'BRA', tier: 2, name: "Brasileiro Segunda", short: 'BRA 2' },
-  { id: 18, nation: 'ARG', tier: 1, name: "Primera Argentina", short: 'ARG 1' },
+  // 2.34.1: the real competition names.
+  { id: 1, nation: 'RSA', tier: 1, name: 'Premiership', short: 'PSL' },
+  { id: 2, nation: 'RSA', tier: 2, name: 'Motsepe Foundation Championship', short: 'MFC' },
+  { id: 3, nation: 'ENG', tier: 1, name: 'Premier League', short: 'PL' },
+  { id: 4, nation: 'ENG', tier: 2, name: 'Championship', short: 'Champ' },
+  { id: 5, nation: 'ENG', tier: 3, name: 'League One', short: 'L1' },
+  { id: 6, nation: 'ESP', tier: 1, name: 'LaLiga', short: 'LaLiga' },
+  { id: 7, nation: 'ESP', tier: 2, name: 'Segunda División', short: 'Segunda' },
+  { id: 8, nation: 'GER', tier: 1, name: 'Bundesliga', short: 'BL' },
+  { id: 9, nation: 'GER', tier: 2, name: '2. Bundesliga', short: '2. BL' },
+  { id: 10, nation: 'ITA', tier: 1, name: 'Serie A', short: 'Serie A' },
+  { id: 11, nation: 'ITA', tier: 2, name: 'Serie B', short: 'Serie B' },
+  { id: 12, nation: 'FRA', tier: 1, name: 'Ligue 1', short: 'Ligue 1' },
+  { id: 13, nation: 'FRA', tier: 2, name: 'Ligue 2', short: 'Ligue 2' },
+  { id: 14, nation: 'NED', tier: 1, name: 'Eredivisie', short: 'Ere' },
+  { id: 15, nation: 'POR', tier: 1, name: 'Primeira Liga', short: 'Liga' },
+  { id: 16, nation: 'BRA', tier: 1, name: 'Brasileirão Série A', short: 'BRA A' },
+  { id: 17, nation: 'BRA', tier: 2, name: 'Brasileirão Série B', short: 'BRA B' },
+  { id: 18, nation: 'ARG', tier: 1, name: 'Liga Profesional', short: 'LPF' },
 ];
 export const DIV_IDS = DIVISIONS.map((x) => x.id);
 export const DIV = Object.fromEntries(DIVISIONS.map((x) => [x.id, x]));
 export const DIVISION_NAMES = Object.fromEntries(DIVISIONS.map((x) => [x.id, x.name]));
+/** 2.34.1: each nation's domestic cup (the game's single cup is played in the user's nation). */
+export const CUP_NAMES = { RSA: 'Nedbank Cup', ENG: 'FA Cup', ESP: 'Copa del Rey', GER: 'DFB-Pokal', ITA: 'Coppa Italia', FRA: 'Coupe de France', NED: 'KNVB Cup', POR: 'Taça de Portugal', BRA: 'Copa do Brasil', ARG: 'Copa Argentina' };
+export const cupNameFor = (nation) => CUP_NAMES[nation] || 'Cup';
 export const divTier = (div) => (DIV[div] ? DIV[div].tier : 1);
 export const divNation = (div) => (DIV[div] ? DIV[div].nation : 'RSA');
 export const divShort = (div) => (DIV[div] ? DIV[div].short : 'Prem');

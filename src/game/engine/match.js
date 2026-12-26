@@ -1,6 +1,6 @@
 // FM-Lite · game/engine/match.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { traitFx } from '../systems/staffplus.js';
-import { CONFIG, FORMATIONS, GOAL_LINES, MENTALITY, MISS_LINES, PLAY_LINES, PRESSING, ROLE_ASSIST_WEIGHT, ROLE_SHOT_WEIGHT, SAVE_LINES, moraleTier, sharpFactor, sharpOf, matchPrepFor } from '../config.js';
+import { CONFIG, cupNameFor, divNation, FORMATIONS, GOAL_LINES, MENTALITY, MISS_LINES, PLAY_LINES, PRESSING, ROLE_ASSIST_WEIGHT, ROLE_SHOT_WEIGHT, SAVE_LINES, moraleTier, sharpFactor, sharpOf, matchPrepFor } from '../config.js';
 import { DEFAULT_INSTR, OI_DEFS, userMatchPlans, DPOS_STYLE, DUTY_FX, INSTRUCTIONS, ROLES, SET_PIECE_DEFAULTS, aiInGameTactics, aiPlan, aiPlayerInstructions, aiSetPieces, chanceQuality, dposFamiliarity, instrOf, makeShot, matchProfile, piOf, piShotWeight, positionFactor, resolveCorner, resolveFreeKick, roleSlotValue, sideMods, slotDpos, slotDuty, slotRatingFor, slotRole, spOf, spTaker, transitionFactor, turnoverRate } from './tactics.js';
 import { getSquad, isAvailable, loaneesAt } from '../selectors.js';
 import { isDerby, personaAdjust } from '../systems/fun.js';
@@ -272,6 +272,7 @@ export function createMatch(state, fixture) {
     knockout: fixture.competition === 'cup',
     neutral: !!fixture.neutral,
     roundName: fixture.competition === 'cup' ? fixture.roundName : `Round ${fixture.round}`,
+    cupName: fixture.competition === 'cup' ? cupNameFor((state.cup && state.cup.nation) || divNation((state.clubs[state.userClubId] && state.clubs[state.userClubId].division) || 1)) : null, // 2.34.1
     endMinute: 90, // becomes 120 when a knockout tie goes to extra time
     shootout: null,
     winner: null,

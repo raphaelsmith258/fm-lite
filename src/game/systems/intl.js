@@ -1,7 +1,7 @@
 // FM-Lite · game/systems/intl.js (2.31: international football)
 // Builds on career.js's international breaks (friendlies + Elo rankings):
 // - Nations League: every break match counts towards a season table.
-// - A summer tournament at each season end (Nations Cup in odd seasons, World Cup in even): three groups of four,
+// - A summer tournament at each season end (Confederations Cup in odd seasons, World Cup in even): three groups of four,
 //   top two plus the two best thirds go to the quarter-finals. Caps, goals, honours and a Golden Boot for real players.
 //   Simulated with hash-based randomness so it never shifts the club game's random stream.
 // - The national team job: rival nations offer the manager their job (alongside the club job). He picks the
@@ -12,7 +12,7 @@ import { clamp, hashUnit } from '../utils.js';
 // ---------- shared helpers ----------
 
 export const TOURNEY_SIZE = { groups: 3, perGroup: 4 };
-export const tourneyName = (season) => (season % 2 === 0 ? 'World Cup' : 'Nations Cup');
+export const tourneyName = (season) => (season % 2 === 0 ? 'World Cup' : 'Confederations Cup'); // 2.34.1: real names
 
 /** Poisson draw from a hash key (no Math.random). */
 export function hashPoisson(lam, key) {

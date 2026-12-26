@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { DIVISION_NAMES, NATIONS, SQUAD_ROLES, divShort } from '../../game/config.js';
 import { boardExpectation } from '../../game/factories.js';
 import { instantSaleFee, sellOnPctFor } from '../../game/reducer.js';
-import { allFixtures, clubDivision, computeTable, fixtureLabel, getNextUserFixture, getRecentResults, getSquad, getTodayUserFixture, getUserClub, getWageBill, isKnown, isSeasonOver, resultLetter } from '../../game/selectors.js';
+import { allFixtures, clubDivision, computeTable, fixtureLabel, getNextUserFixture, getRecentResults, getSquad, getTodayUserFixture, getUserClub, getWageBill, isKnown, isSeasonOver, resultLetter, cupName } from '../../game/selectors.js';
 import { buildSquadReport } from '../../game/squadReport.js';
 import { boardMood } from '../../game/systems/competitions.js';
 import { isDerby } from '../../game/systems/fun.js';
@@ -90,7 +90,7 @@ export function messageEntities(state, msg) {
       const byName = (n) => Object.values(state.clubs).find((c) => c.name === n.trim());
       const home = byName(m[1]);
       const away = byName(m[4]);
-      if (home && away) score = { home, away, hg: Number(m[2]), ag: Number(m[3]), cup: msg.title.startsWith('Cup'), pens: null };
+      if (home && away) score = { home, away, hg: Number(m[2]), ag: Number(m[3]), cup: msg.title.startsWith('Cup') || msg.title.includes(cupName(state)), pens: null };
     }
   }
   if (score && !club) club = score.home && score.home.id !== state.userClubId ? score.home : score.away;
@@ -127,7 +127,7 @@ export function ScorelineCard({ score, state, ui }) {
   const tone = ourGoals > theirGoals ? 'text-emerald-300' : ourGoals < theirGoals ? 'text-rose-300' : 'text-slate-200';
   return (
     <div className="rounded-lg border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 p-3">
-      <div className="mb-1 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">{score.cup ? 'Cup' : 'League'}</div>
+      <div className="mb-1 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">{score.cup ? cupName(state) : 'League'}</div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <div className="flex min-w-0 flex-col items-center gap-1">
           <ClubBadge club={score.home} ui={ui} />
@@ -613,7 +613,7 @@ export function HomeTab({ state, dispatch, ui }) {
                 <span className="flex h-12 w-12 items-center justify-center rounded-lg text-sm font-black" style={{ backgroundColor: opponent.primary, color: opponent.secondary }}>{opponent.short}</span>
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-lg font-semibold">{next.homeId === club.id ? 'vs' : '@'} {opponent.name}{isDerby(state, club.id, opponent.id) && <DerbyTag />}</div>
-                  <div className="text-xs text-slate-400">{fixtureLabel(next)} · {gameDate(state.calendar.season, next.day)} · Opponent {ordinal(oppPos)}{oppDiv !== (club.division || 1) ? ` in ${DIVISION_NAMES[oppDiv]}` : ''}</div>
+                  <div className="text-xs text-slate-400">{fixtureLabel(next, state)} · {gameDate(state.calendar.season, next.day)} · Opponent {ordinal(oppPos)}{oppDiv !== (club.division || 1) ? ` in ${DIVISION_NAMES[oppDiv]}` : ''}</div>
                 </div>
               </div>
               <div className="mt-4">
@@ -718,7 +718,7 @@ export function HomeTab({ state, dispatch, ui }) {
                     <li key={f.id} className="flex items-center gap-2 text-[13px]">
                       <FormChip r={r} />
                       <span className="min-w-0 flex-1 truncate">{home.name} <span className="font-bold tabular-nums text-white">{f.result.home}-{f.result.away}</span> {away.name}</span>
-                      <span className="shrink-0 text-[11px] text-slate-500">{f.competition === 'cup' ? 'Cup' : `R${f.round}`}</span>
+                      <span className="shrink-0 text-[11px] text-slate-500">{f.competition === 'cup' ? cupName(state) : `R${f.round}`}</span>
                     </li>
                   );
                 })}

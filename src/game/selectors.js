@@ -3,6 +3,7 @@ import { knowledgeOf, rangeFor } from './systems/knowledge.js';
 import { clubsInDivision } from './factories.js';
 import { sellerQuote } from './systems/aiSquads.js';
 import { clamp, hashUnit, round1k } from './utils.js';
+import { cupNameFor, divNation } from './config.js';
 
 
 
@@ -22,10 +23,12 @@ export const allFixtures = (s) => [...s.fixtures, ...cupTies(s)];
 export const getTodayUserFixture = (s) => allFixtures(s).find((f) => f.day === s.calendar.day && !f.result && involves(f, s.userClubId)) || null;
 export const getNextUserFixture = (s) => allFixtures(s).filter((f) => !f.result && involves(f, s.userClubId)).sort((a, b) => a.day - b.day)[0] || null;
 export const isSeasonOver = (s) => s.fixtures.length > 0 && s.fixtures.every((f) => f.result) && (!cupActive(s) || !!s.cup.winnerId);
-export const fixtureLabel = (f) => (f.competition === 'cup' ? `Cup ${f.roundName}` : `League · Round ${f.round}`);
+export const fixtureLabel = (f, s) => (f.competition === 'cup' ? `${s ? cupName(s) : 'Cup'} ${f.roundName}` : `League · Round ${f.round}`);
 
 export const clubDivision = (s, clubId) => (s.clubs[clubId] && s.clubs[clubId].division) || 1;
 export const userDivision = (s) => clubDivision(s, s.userClubId);
+/** 2.34.1: the real name of the domestic cup being played (the user's nation). */
+export const cupName = (s) => cupNameFor((s.cup && s.cup.nation) || divNation(userDivision(s)));
 
 /** League table for one division (defaults to the user's division). */
 export function computeTable(s, division = userDivision(s)) {

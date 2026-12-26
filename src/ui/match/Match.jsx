@@ -7,7 +7,7 @@ import { CONFIG, DIVISION_NAMES, FORMATIONS, MENTALITY, PRESSING, SHOUT, TEAM_TA
 import { AI, activeSlots, beginPeriod, makeSubstitution, setMatchTactics, simulateToEnd, stepMatchMinute } from '../../game/engine/match.js';
 import { INSTRUCTIONS, XG_KIND_LABEL, instrOf, likelyXI, matchShots, piOf, predictAiPlan, spOf } from '../../game/engine/tactics.js';
 import { revealedView } from '../../game/matchDirector.js';
-import { clubDivision, computeTable, fixtureLabel, getUserClub } from '../../game/selectors.js';
+import { clubDivision, computeTable, fixtureLabel, getUserClub, cupName } from '../../game/selectors.js';
 import { isDerby } from '../../game/systems/fun.js';
 import { SIDES, ordinal, surname } from '../../game/utils.js';
 import { PitchCanvas } from './PitchCanvas.jsx';
@@ -147,7 +147,7 @@ export function PreMatchModal({ state, fixture, onClose, onPlayLive, onQuickSim,
   const away = state.clubs[fixture.awayId];
   const checks = prematchChecks(state);
   return (
-    <Modal title={`${fixtureLabel(fixture)} · Matchday`} onClose={onClose} wide>
+    <Modal title={`${fixtureLabel(fixture, state)} · Matchday`} onClose={onClose} wide>
       <div className="flex items-center justify-between gap-3">
         {[home, away].map((c, k) => (
           <React.Fragment key={c.id}>
@@ -621,7 +621,7 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
 
   const ftLabel = match.shootout && view.pens ? 'FT · PENS' : match.endMinute === 120 ? 'AET' : 'FT';
   const minuteLabel = match.phase === 'pre' ? "0'" : match.phase === 'ht' ? 'HT' : match.phase === 'ft' ? ftLabel : `${match.minute}'${match.minute > 90 ? ' ET' : ''}`;
-  const compLabel = match.competition === 'cup' ? `Cup · ${match.roundName}${match.neutral ? ' · Neutral venue' : ''}` : `League · ${match.roundName}`;
+  const compLabel = match.competition === 'cup' ? `${match.cupName || 'Cup'} · ${match.roundName}${match.neutral ? ' · Neutral venue' : ''}` : `League · ${match.roundName}`;
 
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-slate-950 pb-[env(safe-area-inset-bottom)] text-slate-100">

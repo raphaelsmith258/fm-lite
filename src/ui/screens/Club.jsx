@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ACADEMY_LEVELS, CONFIG, FACILITIES, POSITIONS, TICKET_PRICES, isTransferWindow } from '../../game/config.js';
 import { calcWage } from '../../game/factories.js';
 import { canBuy, canSell, instantSaleFee } from '../../game/reducer.js';
-import { cupActive, estimateRange, getSquad, getUserClub, involves, isKnown } from '../../game/selectors.js';
+import { cupActive, estimateRange, getSquad, getUserClub, involves, isKnown, cupName } from '../../game/selectors.js';
 import { clamp, formatMoney, gameDate, sortByPosition } from '../../game/utils.js';
 import { PlayerName, RatingCell } from '../panels/Features.jsx';
 import { StaffPanel } from '../panels/Staff.jsx';
@@ -69,7 +69,7 @@ export function CupTab({ state, ui }) {
           <Play className="h-4 w-4 text-fuchsia-300" />
         </button>
       )}
-      <Panel title={`The Cup · Season ${state.calendar.season}`} icon={Medal}
+      <Panel title={`${cupName(state)} · Season ${state.calendar.season}`} icon={Medal}
         right={active ? (
           cup.winnerId
             ? <span className="rounded bg-amber-400 px-2 py-0.5 text-[11px] font-black text-slate-950">WINNERS: {state.clubs[cup.winnerId].name}</span>
@@ -77,7 +77,7 @@ export function CupTab({ state, ui }) {
         ) : null}
         bodyClass="overflow-x-auto p-4">
         {!active ? (
-          <p className="py-6 text-center text-sm text-slate-400">The Cup wasn't running when this save was created. It starts with next season's draw.</p>
+          <p className="py-6 text-center text-sm text-slate-400">The {cupName(state)} wasn't running when this save was created. It starts with next season's draw.</p>
         ) : (
           <div className="grid gap-5 md:min-w-[960px] md:gap-4 md:[grid-template-columns:repeat(var(--cup-cols),minmax(0,1fr))]" style={{ '--cup-cols': cup.rounds.length }}>
             {cup.rounds.map((round, i) => (

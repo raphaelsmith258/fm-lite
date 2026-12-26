@@ -5,7 +5,7 @@
 // Stored in d.reviews (newest first, last 12) and shown once as a full-screen review, then in the archive.
 // Pure bookkeeping: no randomness, no ids, nothing the simulation reads.
 import { CONFIG, DIVISION_NAMES } from '../config.js';
-import { allFixtures, computeTable, getSquad, getUserClub, userDivision } from '../selectors.js';
+import { allFixtures, computeTable, getSquad, getUserClub, userDivision, cupName } from '../selectors.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const monthOf = (season, day) => { const d = new Date(Date.UTC(CONFIG.START_YEAR + season - 1, 7, 1)); d.setUTCDate(d.getUTCDate() + day - 1); return MONTHS[d.getUTCMonth()]; };
@@ -111,7 +111,7 @@ export function beginReview(d, { table, userPos, expectation }) {
     season, club: name, clubId: club.id, division: div, divisionName: DIVISION_NAMES[div], pos: userPos, teams: table.length, target,
     record: { p: row.p, w: row.w, d: row.d, l: row.l, gf: row.gf, ga: row.ga, pts: row.pts },
     champion: table[0] ? table[0].name : '', path: positionPath(d, div), months, form: league.slice(-10).map((x) => x.out),
-    bestWin, worst, unbeaten: best, winStreak: bestW, cup,
+    bestWin, worst, unbeaten: best, winStreak: bestW, cup, cupName: cupName(d),
     players: {
       pots: entry(pots, pots && `${pots.avgRating.toFixed(2)} average rating, ${pots.stats.goals} goals, ${pots.stats.assists} assists`),
       young: entry(young, young && `${young.avgRating.toFixed(2)} average rating in ${young.stats.apps} games`),
@@ -164,7 +164,7 @@ export function verdictOf(r) {
 
 export function headlinesOf(r) {
   const h = [];
-  if (r.cup === 'Winners') h.push('Cup winners');
+  if (r.cup === 'Winners') h.push(`${r.cupName || 'Cup'} winners`);
   if (r.unbeaten >= 8) h.push(`${r.unbeaten} league games unbeaten`);
   if (r.winStreak >= 5) h.push(`${r.winStreak} league wins in a row`);
   if (r.bestWin && r.bestWin.gf - r.bestWin.ga >= 4) h.push(`Biggest win: ${r.bestWin.gf}-${r.bestWin.ga} vs ${r.bestWin.opp}`);

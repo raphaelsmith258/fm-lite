@@ -2,7 +2,7 @@
 import { book } from './money.js';
 import { CONFIG, DIVISION_NAMES, FACILITIES, TICKET_PRICES, divBelow, divNation, divTier, isTransferWindow, pairedDiv, promotionPlaces, seasonCupDays } from '../config.js';
 import { clubsInDivision } from '../factories.js';
-import { clubDivision, computeTable, cupActive, getNextUserFixture, getRecentResults, getSquad, getUserClub, involves, playingClubId, resultLetter, userDivision, userLoanees } from '../selectors.js';
+import { clubDivision, computeTable, cupActive, getNextUserFixture, getRecentResults, getSquad, getUserClub, involves, playingClubId, resultLetter, userDivision, userLoanees, cupName } from '../selectors.js';
 import { changeGrudge } from './fun.js';
 import { pushInbox } from './scouting.js';
 import { clamp, formatMoney, gameDate, ordinal, pick, rand, round1k, uid } from '../utils.js';
@@ -39,6 +39,7 @@ export function cupStructure(n) {
 export function startCup(d) {
   // The cup is played in the nation the user manages in.
   const nat = divNation(userDivision(d));
+  d.cup.nation = nat; // 2.34.1: names the cup
   const ids = Object.keys(d.clubs).filter((id) => divNation(d.clubs[id].division || 1) === nat);
   const idSet = new Set(ids);
   const order = d.cup.seedOrder && d.cup.seedOrder.length === ids.length && d.cup.seedOrder.every((id) => idSet.has(id))
@@ -58,7 +59,7 @@ export function startCup(d) {
   const body = userTie
     ? `We've been drawn ${userTie.homeId === d.userClubId ? 'at home to' : 'away at'} ${d.clubs[userTie.homeId === d.userClubId ? userTie.awayId : userTie.homeId].name} in the First Round on ${gameDate(d.calendar.season, userTie.day)}.`
     : `As one of the top ${byes.length} seeds we have a bye straight into the ${d.cup.rounds[1] ? d.cup.rounds[1].name : 'next round'}.`;
-  pushInbox(d, { category: 'cup', title: `Cup draw: Season ${d.calendar.season}`, body: `${body}\n\nCup ties are played midweek. Watch your players' fitness and rotate where needed.` });
+  pushInbox(d, { category: 'cup', title: `${cupName(d)} draw: Season ${d.calendar.season}`, body: `${body}\n\n${cupName(d)} ties are played midweek. Watch your players' fitness and rotate where needed.` });
 }
 
 /** Draw a round as soon as the previous one is complete. */
@@ -75,7 +76,7 @@ export function drawNextCupRound(d) {
     if (userTie) {
       const opp = d.clubs[userTie.homeId === d.userClubId ? userTie.awayId : userTie.homeId];
       const venue = userTie.neutral ? 'at a neutral venue' : userTie.homeId === d.userClubId ? 'at home' : 'away';
-      pushInbox(d, { category: 'cup', title: `Cup ${rounds[i].name} draw: ${opp.name}`, body: `We face ${opp.name} ${venue} on ${gameDate(d.calendar.season, userTie.day)}.` });
+      pushInbox(d, { category: 'cup', title: `${cupName(d)} ${rounds[i].name} draw: ${opp.name}`, body: `We face ${opp.name} ${venue} on ${gameDate(d.calendar.season, userTie.day)}.` });
     }
     return;
   }
@@ -84,7 +85,7 @@ export function drawNextCupRound(d) {
 export function cupPrize(d, clubId, amount, reason) {
   d.clubs[clubId].budget += amount;
   if (clubId === d.userClubId) book(d, 'prize', amount);
-  if (clubId === d.userClubId) pushInbox(d, { category: 'cup', title: `Cup prize money: ${formatMoney(amount)}`, body: reason });
+  if (clubId === d.userClubId) pushInbox(d, { category: 'cup', title: `${cupName(d)} prize money: ${formatMoney(amount)}`, body: reason });
 }
 
 /* ---------- facilities ---------- */
@@ -434,7 +435,7 @@ export function buildPressQuestions(d, phase, fixture) {
   const next = getNextUserFixture(d);
   if (next && next.id !== fixture.id) {
     const nOpp = d.clubs[next.homeId === club.id ? next.awayId : next.homeId];
-    addExtra(1, () => q(`Next up is ${nOpp.name}${next.competition === 'cup' ? ' in the Cup' : ''}. Thinking about that yet?`, [
+    addExtra(1, () => q(`Next up is ${nOpp.name}${next.competition === 'cup' ? ` in the ${cupName(d)}` : ''}. Thinking about that yet?`, [
       A("We'll enjoy tonight, then switch on tomorrow.", 'Relaxed', 'Small squad boost', { squad: 1 }),
       A("Already. Preparation started the moment the whistle went.", 'Driven', 'Board impressed', { board: 1 }),
       A(`${nOpp.name} will be tough. We respect them.`, 'Respectful', 'No real effect'),

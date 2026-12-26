@@ -19,7 +19,7 @@ import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userS
 import { ensureAttrs, generateAttrs, syncAttrs, tidyUserLineup } from '../engine/match.js';
 import { aiChooseFormations, ensurePlayerExtras, matchShots, persVal, trainFamiliarity } from '../engine/tactics.js';
 import { boardExpectation, calcMarketValue, calcWage, clubBaseRating, computeBoardExpectation, defaultContract, defaultScouts, generatePlayer, newPlayerFields } from '../factories.js';
-import { allFixtures, clubDivision, computeTable, cupActive, fixtureLabel, getRecentResults, getSquad, getTodayUserFixture, getTopScorers, getUserClub, getWageBill, involves, playingClubId, resultLetter, teamLevel, userDivision, userLoanees } from '../selectors.js';
+import { allFixtures, clubDivision, computeTable, cupActive, fixtureLabel, getRecentResults, getSquad, getTodayUserFixture, getTopScorers, getUserClub, getWageBill, involves, playingClubId, resultLetter, teamLevel, userDivision, userLoanees, cupName } from '../selectors.js';
 import { logNews, runAiTransferWeek, runWeeklyTraining, tryAiSigning, userFacility } from './aiSquads.js';
 import { currentStint, loanLine, offerJobs, pickBreakDays, returnFromLoan, runInternationalBreak, sackManager, weeklyDressingRoom } from './career.js';
 import { backfillClubRecords, boardMood, changeBoard, computeAwards, computeUserGate, cupPrize, drawNextCupRound, firstName, isHallOfFamer, shuffled, squadPlayers, startCup } from './competitions.js';
@@ -459,8 +459,8 @@ export const ACHIEVEMENTS = [
   { id: 'brickWall', title: 'Brick Wall', desc: 'Keep ten clean sheets in one season.', icon: 'Shield' },
   { id: 'title', title: 'Champions!', desc: 'Win a league title.', icon: 'Trophy' },
   { id: 'promotion', title: 'Going Up', desc: 'Win promotion.', icon: 'ArrowUp' },
-  { id: 'cupWin', title: 'Cup Kings', desc: 'Win the Cup.', icon: 'Medal' },
-  { id: 'double', title: 'The Double', desc: 'Win the league and the Cup in the same season.', icon: 'Crown' },
+  { id: 'cupWin', title: 'Cup Kings', desc: 'Win your domestic cup.', icon: 'Medal' },
+  { id: 'double', title: 'The Double', desc: 'Win the league and the domestic cup in the same season.', icon: 'Crown' },
   { id: 'invincibles', title: 'Invincibles', desc: 'Go a whole league season unbeaten.', icon: 'Star' },
   { id: 'bargain', title: 'Bargain Hunter', desc: 'Sign a first-team-level player for €100K or less.', icon: 'Tag' },
   { id: 'wonderkid', title: 'Wonderkid Spotter', desc: 'Sign a player aged 19 or under with 80+ potential.', icon: 'Sparkles' },
@@ -543,7 +543,7 @@ export const MODULES = [
       const award = (clubId, text) => { if (clubId) (honour[clubId] = honour[clubId] || []).push(text); };
       activeDivs(d).forEach((div) => { const t = ctx.tables[div]; if (t && t[0] && t[0].p > 0) award(t[0].clubId, `${DIVISION_NAMES[div]} champion (S${season})`); });
       (ctx.promoted || []).forEach((id) => award(id, `Promoted (S${season})`));
-      if (cupActive(d) && d.cup.winnerId) award(d.cup.winnerId, `Cup winner (S${season})`);
+      if (cupActive(d) && d.cup.winnerId) award(d.cup.winnerId, `${cupName(d)} winner (S${season})`);
       const boots = activeDivs(d).map((div) => getTopScorers(d, 1, div)[0]).filter(Boolean);
       Object.values(d.players).forEach((p) => {
         if (!p.clubId || !Array.isArray(p.career)) return;
@@ -688,7 +688,7 @@ export const MODULES = [
       if (pos === 1) { delta += divTier(div) === 1 ? 8 : 4; st.honours.push(`${DIVISION_NAMES[div]} champions (S${d.calendar.season})`); }
       if ((ctx.promoted || []).includes(d.userClubId)) { delta += 4; if (pos !== 1) st.honours.push(`Promoted (S${d.calendar.season})`); }
       if ((ctx.relegated || []).includes(d.userClubId)) delta -= 6;
-      if (cupActive(d) && d.cup.winnerId === d.userClubId) { delta += 4; st.honours.push(`Cup winners (S${d.calendar.season})`); }
+      if (cupActive(d) && d.cup.winnerId === d.userClubId) { delta += 4; st.honours.push(`${cupName(d)} winners (S${d.calendar.season})`); }
       const club = getUserClub(d);
       delta += (club.reputation - 60) * 0.03; // managing a big club raises your profile
       d.manager.reputation = clamp(Math.round(d.manager.reputation + delta), 1, 99);
@@ -1084,7 +1084,7 @@ export const MODULES = [
       const opp = d.clubs[home ? f.awayId : f.homeId];
       const oppDiv = clubDivision(d, opp.id);
       const pos = computeTable(d, oppDiv).findIndex((r) => r.clubId === opp.id) + 1;
-      pushInbox(d, { category: 'match', title: `Matchday: ${home ? 'vs' : '@'} ${opp.name}`, body: `${fixtureLabel(f)} — ${home ? 'home' : 'away'} against ${opp.name} (currently ${ordinal(pos)} in ${DIVISION_NAMES[oppDiv]}).\n\nCheck fitness and set your lineup in Tactics before kick-off.` });
+      pushInbox(d, { category: 'match', title: `Matchday: ${home ? 'vs' : '@'} ${opp.name}`, body: `${fixtureLabel(f, d)} — ${home ? 'home' : 'away'} against ${opp.name} (currently ${ordinal(pos)} in ${DIVISION_NAMES[oppDiv]}).\n\nCheck fitness and set your lineup in Tactics before kick-off.` });
     },
   },
   {
@@ -1250,17 +1250,19 @@ export const MODULES = [
       const loserId = tie.winnerId === tie.homeId ? tie.awayId : tie.homeId;
       const P = CONFIG.CUP_PRIZES;
       const lastRound = d.cup.rounds.length - 1;
+      // Winner's score first (it used to read home-away, e.g. "beating X 0-1").
+      const finalScore = (t) => { const hw = t.winnerId === t.homeId; const a = hw ? t.result.home : t.result.away; const b = hw ? t.result.away : t.result.home; const pens = t.result.pens ? ` (${hw ? t.result.pens.home : t.result.pens.away}-${hw ? t.result.pens.away : t.result.pens.home} pens)` : ''; return `${a}-${b}${pens}`; };
       if (tie.roundIndex === lastRound) {
         d.cup.winnerId = tie.winnerId;
-        cupPrize(d, tie.winnerId, P.winner, `Cup winners! ${formatMoney(P.winner)} added to the budget.`);
-        cupPrize(d, loserId, P.runnerUp, `Cup runners-up prize: ${formatMoney(P.runnerUp)}.`);
+        cupPrize(d, tie.winnerId, P.winner, `${cupName(d)} winners! ${formatMoney(P.winner)} added to the budget.`);
+        cupPrize(d, loserId, P.runnerUp, `${cupName(d)} runners-up prize: ${formatMoney(P.runnerUp)}.`);
         const w = d.clubs[tie.winnerId];
-        logNews(d, { type: 'cup', clubId: w.id, text: `${w.name} win the Cup, beating ${d.clubs[loserId].name} ${tie.result.home}-${tie.result.away}${tie.result.pens ? ` (${tie.result.pens.home}-${tie.result.pens.away} pens)` : ''} in the final.` });
-        if (w.id === d.userClubId) pushInbox(d, { category: 'cup', title: '🏆 We have won the Cup!', body: `What a day! ${w.name} are Cup winners after beating ${d.clubs[loserId].name} in the final.` });
+        logNews(d, { type: 'cup', clubId: w.id, text: `${w.name} win the ${cupName(d)}, beating ${d.clubs[loserId].name} ${finalScore(tie)} in the final.` });
+        if (w.id === d.userClubId) pushInbox(d, { category: 'cup', title: `🏆 We have won the ${cupName(d)}!`, body: `What a day! ${w.name} are ${cupName(d)} winners after beating ${d.clubs[loserId].name} in the final.` });
       } else {
         const fromFinal = lastRound - tie.roundIndex; // 1 = semi-final, 2 = quarter-final
         const exit = fromFinal === 1 ? P.exitSF : fromFinal === 2 ? P.exitQF : P.exitEarly;
-        cupPrize(d, loserId, exit, `We went out of the Cup in the ${tie.roundName} and receive ${formatMoney(exit)}.`);
+        cupPrize(d, loserId, exit, `We went out of the ${cupName(d)} in the ${tie.roundName} and receive ${formatMoney(exit)}.`);
       }
     },
     onSeasonEnd(d, ctx) {

@@ -15,7 +15,7 @@
 // Randomness (owner generation, takeovers) runs on the board's own stream (state.board.rng), like the academy.
 import { ACADEMY_LEVELS, CLASSIC_LAST_DAY, DIVISION_NAMES, FACILITIES, divTier, seasonWeekScale } from '../config.js';
 import { boardExpectation, clubsInDivision, computeBoardExpectation } from '../factories.js';
-import { computeTable, cupActive, getUserClub, userDivision } from '../selectors.js';
+import { computeTable, cupActive, getUserClub, userDivision, cupName } from '../selectors.js';
 import { clamp, formatMoney, ordinal, round1k } from '../utils.js';
 import { book } from './money.js';
 import { pushInbox } from './scouting.js';
@@ -118,7 +118,7 @@ export function buildObjectives(d) {
   const rank = peers.findIndex((c) => c.id === club.id);
   // Cups are lotteries: win a round, or two for top clubs that want trophies (2.23.1, from playtests).
   const cupTarget = phil.includes('win') && rank < 3 && divTier(club.division || 1) === 1 ? 2 : 1;
-  list.push({ id: 'cup', kind: 'cup', weight: phil.includes('win') ? 2 : 1, wins: cupTarget, label: `Cup: ${['', 'win a round', 'win two rounds', 'reach the semi-finals', 'reach the final'][Math.min(cupTarget, 4)]}` });
+  list.push({ id: 'cup', kind: 'cup', weight: phil.includes('win') ? 2 : 1, wins: cupTarget, label: `${cupName(d)}: ${['', 'win a round', 'win two rounds', 'reach the semi-finals', 'reach the final'][Math.min(cupTarget, 4)]}` });
   // 2.23.1: targets scale with the wage bill (clubs usually trade at a profit, so "don't lose money" was too easy).
   const annualWages = squadOf(d).reduce((t, p) => t + (p.wage || 0), 0) * Math.round(CLASSIC_LAST_DAY / seasonWeekScale() / 7); // the season's wage bill (2.24: was 52 weeks)
   const slack = round1k(annualWages * 0.6);

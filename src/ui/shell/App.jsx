@@ -27,7 +27,7 @@ import { Persistence, useCloudSave } from '../../game/persistence.js';
 import { listAutosaves, loadAutosave } from '../../game/autosaves.js';
 import { prematchChecks } from '../match/prematchChecks.js';
 import { gameReducer } from '../../game/reducer.js';
-import { allFixtures, computeTable, cupActive, cupTies, estimateRange, fixtureLabel, getNextUserFixture, getRecentResults, getSquad, getTodayUserFixture, getUserClub, getWageBill, involves, isKnown, isSeasonOver, resultLetter } from '../../game/selectors.js';
+import { allFixtures, computeTable, cupActive, cupTies, estimateRange, fixtureLabel, getNextUserFixture, getRecentResults, getSquad, getTodayUserFixture, getUserClub, getWageBill, involves, isKnown, isSeasonOver, resultLetter, cupName } from '../../game/selectors.js';
 import { buildSquadReport } from '../../game/squadReport.js';
 import { boardMood } from '../../game/systems/competitions.js';
 import { ACH, DEADLINE_CLOSE } from '../../game/systems/fun.js';
@@ -434,7 +434,7 @@ export function TrainingCalendar({ state, ui }) {
           {opp ? (
             <button type="button" onClick={() => ui.navigate('tactics.opposition')} className="flex w-full items-center gap-2 text-left">
               <ClubBadge club={opp} ui={ui} size="h-9 w-9 text-[10px]" />
-              <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{opp.name}</span><span className="text-[11px] text-slate-400">{fixtureLabel(next)} · {gameDate(state.calendar.season, next.day)}</span></span>
+              <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{opp.name}</span><span className="text-[11px] text-slate-400">{fixtureLabel(next, state)} · {gameDate(state.calendar.season, next.day)}</span></span>
             </button>
           ) : <p className="text-sm text-slate-500">No fixtures left.</p>}
         </div>
@@ -767,10 +767,10 @@ export function CupDrawModal({ state, ui, onClose }) {
   const lastId = drawn > 0 ? order[drawn - 1] : null;
   const userId = state.userClubId;
   const host = 'Host';
-  if (!found) return <Modal title="Cup draw" onClose={onClose}><p className="text-sm text-slate-400">No draw has been made yet.</p></Modal>;
+  if (!found) return <Modal title={`${cupName(state)} draw`} onClose={onClose}><p className="text-sm text-slate-400">No draw has been made yet.</p></Modal>;
   const club = (id) => state.clubs[id];
   return (
-    <Modal title={`The Cup · ${found.round.name} draw`} onClose={onClose} wide="xl">
+    <Modal title={`${cupName(state)} · ${found.round.name} draw`} onClose={onClose} wide="xl">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="relative overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-indigo-950 via-slate-900 to-fuchsia-950 p-5">
           <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-fuchsia-300">Live draw</div>
@@ -1194,7 +1194,9 @@ export function AutosavesModal({ dispatch, notify, onClose }) {
 export function FMNav({ state, dispatch, ui, nav, unread }) {
   const club = getUserClub(state);
   const page = pageForRoute(nav.route);
-  const section = NAV_SECTIONS.find((s) => s.id === page.section) || NAV_SECTIONS[0];
+  // 2.34.1: the Cup menu item carries the real cup's name (FA Cup, Copa del Rey…)
+  const sections = NAV_SECTIONS.map((s) => ({ ...s, items: s.items.map((it) => (it.children ? { ...it, children: it.children.map((c) => (c.id === 'comp.cup' ? { ...c, label: cupName(state) } : c)) } : it)) }));
+  const section = sections.find((s) => s.id === page.section) || sections[0];
   const today = getTodayUserFixture(state);
   const seasonOver = isSeasonOver(state);
   let primary;
@@ -1216,7 +1218,7 @@ export function FMNav({ state, dispatch, ui, nav, unread }) {
             className="ml-1.5 mr-2 flex h-8 w-8 items-center justify-center rounded-lg text-[10.5px] font-extrabold shadow-[0_4px_14px_-4px_rgba(0,0,0,0.7)] ring-1 ring-white/20 transition hover:scale-105" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</button>
         </div>
         <nav className="relative flex items-stretch">
-          {NAV_SECTIONS.map((s) => (
+          {sections.map((s) => (
             <NavDropdown key={s.id} big label={s.label} active={s.id === section.id} items={s.items} current={page.id}
               onPick={(it) => ui.navigate(it.children ? it.children[0].id : it.id)} />
           ))}
