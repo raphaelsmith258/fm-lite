@@ -731,6 +731,15 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - UI: `SummerPanel` (this summer's tournaments and their qualifiers on current rankings; job nation in green, our players' nations in blue). `TournamentPanel` handles any size (12-group grids, 5 knockout columns) and lists recent tournaments by name. The Nations League panel is UEFA only. Break results show the 16 most relevant with "Show all". The Confederations Cup is retired.
 - Hash-based breaks change results: FINGERPRINT 9571548f2e7516a6, RESULTS 9b75a60fa6efef65 (batch PASS; a 2.31 save upgrades and plays on).
 
+
+### 2.39 Real player data
+- Database players keep their real detailed position (Position accepts GK, CB, LB, RB, CDM, CM, CAM, LM, RM, LW, RW, ST, plus LWB/RWB/CF aliases via `DPOS_ALIASES`), an **Other positions** column (up to 3, → `p.dalt`) and a **Nation** column (country name or code, → `nationCode()`). Before, only the group (GK/DEF/MID/FWD) survived and `assignDpos` picked a random detailed position. With no Position detail given, the detailed position is read from the attributes.
+- The database OVR is used exactly (`playerFromDb` no longer recalculates it from attributes). OVR only moves by ±1 steps afterwards, so it stays faithful.
+- `nations.js`: `OTHER_NATIONS` (106 more nationalities, players only) and `NATION_ALIASES` (Holland, Korea Republic, Côte d'Ivoire…). NATIONS now has 165 entries; `NATION_CODES` (generated players) and `INTL_CODES` (national teams) are unchanged.
+- `dposFamiliarity`: same position 1, other position 0.97, neighbouring position (DPOS_ADJ) 0.92, same unit 0.89, other unit 0.78. Before, another unit scored 0.97, above the same unit (0.93), so the assistant suggested wingers at full-back.
+- `dposLabel`: AM shows as CAM everywhere. Database export writes the new columns.
+- Familiarity changes AI selection: FINGERPRINT 6b5b5837053a508c, RESULTS 59235b37a93d34e9 (batch PASS).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

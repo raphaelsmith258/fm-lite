@@ -1,4 +1,5 @@
 // FM-Lite · ui/shell/TopBar.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { dposLabel } from '../../game/engine/tactics.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { ArrowLeftRight, Bookmark, BookmarkPlus, Calendar, Gauge, Check, ChevronRight, ClipboardList, Download, Dumbbell, Flame, FolderOpen, Globe, GraduationCap, HandCoins, HeartPulse, Hourglass, Landmark, Mail, Medal, Menu, Pencil, Play, PlusCircle, Repeat, Rows3, Rows4, Save, Search, Shield, Star, Telescope, Timer, Trophy, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -116,7 +117,7 @@ export function GlobalSearch({ state, ui }) {
       .slice(0, 8)
       .map((p) => {
         const c = state.clubs[p.clubId];
-        return { kind: 'player', id: p.id, title: p.name, sub: `${p.dpos || p.position} · ${p.age} · ${c ? c.name : 'Free agent'}${p.nation && NATIONS[p.nation] ? ` · ${NATIONS[p.nation].name}` : ''}`, badge: p.dpos || p.position, group: p.position, mine: p.clubId === state.userClubId };
+        return { kind: 'player', id: p.id, title: p.name, sub: `${(p.dpos ? dposLabel(p.dpos) : p.position)} · ${p.age} · ${c ? c.name : 'Free agent'}${p.nation && NATIONS[p.nation] ? ` · ${NATIONS[p.nation].name}` : ''}`, badge: (p.dpos ? dposLabel(p.dpos) : p.position), group: p.position, mine: p.clubId === state.userClubId };
       });
     const clubs = Object.values(state.clubs).filter((c) => hit(`${c.name} ${c.short}`)).slice(0, 5)
       .map((c) => ({ kind: 'club', id: c.id, title: c.name, sub: `${DIVISION_NAMES[c.division || 1]} · reputation ${c.reputation}`, colours: [c.primary, c.secondary], short: c.short, mine: c.id === state.userClubId }));

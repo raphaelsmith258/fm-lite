@@ -2,6 +2,7 @@
 import { CONFED, EXTRA_CUP_NAMES, EXTRA_DIVISIONS, EXTRA_NAME_POOLS, EXTRA_NATIONS, EXTRA_SEEDS, INTL_NAME_POOLS, INTL_NATIONS, WORLD_SLOT_BASE } from './worldLeagues.js';
 import { pushEvent } from './engine/match.js';
 import { DPOS } from './engine/tactics.js';
+import { NATION_ALIASES, OTHER_NATIONS } from './nations.js';
 import { clamp, deepClone, other, pick, rand, randInt, uid } from './utils.js';
 
 /* =============================================================================
@@ -174,7 +175,18 @@ export const NATIONS = { // 2.37: plus the World's nations (EXTRA_NATIONS) below
   NED: { name: 'Netherlands', flag: '🇳🇱', base: 80 },
   ITA: { name: 'Italy', flag: '🇮🇹', base: 81 },
 };
-Object.assign(NATIONS, EXTRA_NATIONS, INTL_NATIONS);
+Object.assign(NATIONS, EXTRA_NATIONS, INTL_NATIONS, OTHER_NATIONS); // 2.39: + every nationality in the real database
+/** 2.39: a nation code from a code or a country name ("Holland", "Korea Republic", "Spain"), or null. */
+export function nationCode(v) {
+  if (v == null) return null;
+  const t = String(v).trim();
+  if (!t) return null;
+  if (NATIONS[t.toUpperCase()]) return t.toUpperCase();
+  if (NATION_ALIASES[t]) return NATION_ALIASES[t];
+  const low = t.toLowerCase();
+  const hit = Object.keys(NATIONS).find((k) => NATIONS[k].name.toLowerCase() === low) || Object.keys(NATION_ALIASES).find((k) => k.toLowerCase() === low);
+  return hit ? (NATIONS[hit] ? hit : NATION_ALIASES[hit]) : null;
+}
 /** The original 12 nations: where generated players' foreign nationalities come from (keeps squads as they were). */
 export const NATION_CODES = ['RSA', 'ENG', 'NGA', 'GHA', 'BRA', 'ARG', 'ESP', 'FRA', 'GER', 'POR', 'NED', 'ITA'];
 /** 2.38: every national team in international football (59), and its confederation. */

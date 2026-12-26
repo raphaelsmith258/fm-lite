@@ -1,7 +1,8 @@
 // FM-Lite · game/systems/database.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import readExcelFile from 'read-excel-file/universal-single-thread';
 import writeExcelFile from 'write-excel-file/universal-single-thread';
-import { ALL_CLUB_SEEDS, WORLD_SEEDS, isWorldSlot, CONFIG, DIVISIONS, DIVISION_NAMES, DIV_IDS, MAX_CLUB_SLOTS, MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, NATIONS, POSITIONS, divNation } from '../config.js';
+import { ALL_CLUB_SEEDS, WORLD_SEEDS, isWorldSlot, CONFIG, DIVISIONS, DIVISION_NAMES, DIV_IDS, MAX_CLUB_SLOTS, MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, NATIONS, POSITIONS, divNation, nationCode } from '../config.js';
+import { DPOS_ALIASES, assignDpos, dposLabel } from '../engine/tactics.js';
 import { AI, ATTRS, ATTR_KEYS, autoSelectLineup, generateAttrs, ovrFromAttrs, tidyUserLineup } from '../engine/match.js';
 import { calcMarketValue, calcWage, clubBaseRating, generatePlayer } from '../factories.js';
 import { getSquad, userLoanees } from '../selectors.js';
@@ -32,7 +33,7 @@ export function exportDatabase(s) {
     note: 'Edit names, colours, reputation and squads, then import this file from the Editor or the new-game screen. Attributes are 1-20. Positions: GK, DEF, MID, FWD.',
     clubs: Object.values(s.clubs).sort((a, b) => clubSlot(a.id) - clubSlot(b.id)).map((c) => ({
       slot: clubSlot(c.id), name: c.name, short: c.short, primary: c.primary, secondary: c.secondary, reputation: c.reputation, division: c.division || 1,
-      players: getSquad(s, c.id).map((p) => ({ name: p.name, age: p.age, position: p.position, ovr: p.ovr, potential: p.potential, attributes: Object.fromEntries(ATTR_KEYS.map((k, i) => [k, p.at ? p.at[i] : 10])) })),
+      players: getSquad(s, c.id).map((p) => ({ name: p.name, age: p.age, position: p.position, dpos: p.dpos || null, alt: p.dalt || [], nation: p.nation || null, ovr: p.ovr, potential: p.potential, attributes: Object.fromEntries(ATTR_KEYS.map((k, i) => [k, p.at ? p.at[i] : 10])) })),
     })),
   };
 }
@@ -53,8 +54,12 @@ export function parseDatabase(text) {
     const players = Array.isArray(c.players) ? c.players.slice(0, CONFIG.MAX_SQUAD).map((p) => {
       if (!p || typeof p !== 'object') return null;
       const name = cleanText(p.name, 40);
-      const position = POSITION_ALIASES[String(p.position || '').toUpperCase().trim()];
+      const posText = String(p.position || '').toUpperCase().trim();
+      const position = POSITION_ALIASES[posText];
       if (!name || !position) return null;
+      const dpos = DPOS_ALIASES[posText] || (p.dpos && DPOS_ALIASES[String(p.dpos).toUpperCase()]) || null; // 2.39: keep CB/LB/CAM… not just DEF/MID
+      const altSrc = Array.isArray(p.alt) ? p.alt : String(p.alt || '').split(/[\s,/;]+/);
+      const dalt = [...new Set(altSrc.map((x) => DPOS_ALIASES[String(x).toUpperCase().trim()]).filter((x) => x && x !== dpos))].slice(0, 3);
       const attrs = {};
       if (p.attributes && typeof p.attributes === 'object') ATTR_KEYS.forEach((k) => { const v = Number(p.attributes[k]); if (Number.isFinite(v)) attrs[k] = clamp(Math.round(v), 1, 20); });
       return {
@@ -63,6 +68,8 @@ export function parseDatabase(text) {
         ovr: Number.isFinite(Number(p.ovr)) ? clamp(Math.round(Number(p.ovr)), 30, 95) : null,
         potential: Number.isFinite(Number(p.potential)) ? clamp(Math.round(Number(p.potential)), 30, 96) : null,
         attributes: Object.keys(attrs).length ? attrs : null,
+        dpos, dalt: dpos ? dalt : [],
+        nation: nationCode(p.nation),
       };
     }).filter(Boolean) : null;
     clubs.push({
@@ -101,7 +108,7 @@ export function checkLeagueSizes(clubs) {
    A spreadsheet is turned into the same database object as a JSON file, then checked by parseDatabase(),
    so both routes accept and reject exactly the same things. */
 export const SHEET_CLUB_COLS = [['slot', 'Slot'], ['name', 'Club'], ['short', 'Short'], ['primary', 'Primary colour'], ['secondary', 'Secondary colour'], ['reputation', 'Reputation'], ['division', 'Division']];
-export const SHEET_PLAYER_COLS = [['club', 'Club'], ['name', 'Name'], ['age', 'Age'], ['position', 'Position'], ['ovr', 'OVR'], ['potential', 'Potential']];
+export const SHEET_PLAYER_COLS = [['club', 'Club'], ['name', 'Name'], ['age', 'Age'], ['position', 'Position'], ['alt', 'Other positions'], ['nation', 'Nation'], ['ovr', 'OVR'], ['potential', 'Potential']];
 export const normHead = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
 /** Header text -> field key, for clubs, players and every attribute (by label or key). */
 export let headerMapCache = null;
@@ -111,7 +118,7 @@ export const headerMap = () => headerMapCache || (headerMapCache = (() => {
   SHEET_CLUB_COLS.forEach(([k, label]) => { m[`club:${normHead(label)}`] = k; m[`club:${normHead(k)}`] = k; });
   m['club:name'] = 'name'; m['club:clubname'] = 'name'; m['club:colour1'] = 'primary'; m['club:colour2'] = 'secondary'; m['club:primary'] = 'primary'; m['club:secondary'] = 'secondary';
   SHEET_PLAYER_COLS.forEach(([k, label]) => { m[`player:${normHead(label)}`] = k; m[`player:${normHead(k)}`] = k; });
-  m['player:player'] = 'name'; m['player:playername'] = 'name'; m['player:pos'] = 'position'; m['player:clubslot'] = 'club'; m['player:team'] = 'club'; m['player:pot'] = 'potential'; m['player:ability'] = 'ovr'; m['player:rating'] = 'ovr';
+  m['player:player'] = 'name'; m['player:playername'] = 'name'; m['player:pos'] = 'position'; m['player:clubslot'] = 'club'; m['player:team'] = 'club'; m['player:pot'] = 'potential'; m['player:altpositions'] = 'alt'; m['player:alternatepositions'] = 'alt'; m['player:nationality'] = 'nation'; m['player:country'] = 'nation'; m['player:ability'] = 'ovr'; m['player:rating'] = 'ovr';
   ATTRS.forEach(([key, label]) => { m[`player:${normHead(label)}`] = `at.${key}`; m[`player:${normHead(key)}`] = `at.${key}`; });
   return m;
 })());
@@ -191,7 +198,7 @@ export function sheetsToDatabase(clubRows, playerRows) {
     if (slot === undefined || slot < 0 || slot >= MAX_CLUB_SLOTS) { unknown.push(`row ${o._row} (${o.club == null ? 'no club' : `"${o.club}"`})`); return; }
     if (!clubs.has(slot)) clubs.set(slot, { slot });
     const c = clubs.get(slot);
-    const p = { name: o.name, position: o.position, age: o.age, ovr: o.ovr, potential: o.potential };
+    const p = { name: o.name, position: o.position, age: o.age, ovr: o.ovr, potential: o.potential, alt: o.alt, nation: o.nation };
     const at = {};
     Object.keys(o).forEach((k) => { if (k.startsWith('at.')) at[k.slice(3)] = o[k]; });
     if (Object.keys(at).length) p.attributes = at;
@@ -234,7 +241,7 @@ export async function exportDatabaseXlsx(state) {
   const attrLabels = ATTRS.map((a) => a[1]);
   const playerRows = [head([...SHEET_PLAYER_COLS.map((c) => c[1]), ...attrLabels])];
   db.clubs.forEach((c) => c.players.forEach((p) => {
-    playerRows.push([c.name, p.name, p.age, p.position, p.ovr, p.potential, ...ATTRS.map(([k]) => p.attributes[k])].map((v) => ({ value: v })));
+    playerRows.push([c.name, p.name, p.age, p.dpos ? dposLabel(p.dpos) : p.position, (p.alt || []).map(dposLabel).join(' '), p.nation && NATIONS[p.nation] ? NATIONS[p.nation].name : '', p.ovr, p.potential, ...ATTRS.map(([k]) => p.attributes[k])].map((v) => ({ value: v })));
   }));
   const readme = [
     ['FM-Lite database'], [''],
@@ -253,7 +260,7 @@ export async function exportDatabaseXlsx(state) {
     { sheet: 'Read me', data: readme, columns: [{ width: 120 }] },
     { sheet: 'Leagues', data: leagueRows, columns: [{ width: 9 }, { width: 16 }, { width: 6 }, { width: 26 }] },
     { sheet: 'Clubs', data: clubRows, columns: [{ width: 6 }, { width: 26 }, { width: 7 }, { width: 14 }, { width: 16 }, { width: 11 }, { width: 9 }] },
-    { sheet: 'Players', data: playerRows, columns: [{ width: 24 }, { width: 24 }, { width: 6 }, { width: 9 }, { width: 6 }, { width: 9 }, ...attrLabels.map(() => ({ width: 12 }))] },
+    { sheet: 'Players', data: playerRows, columns: [{ width: 24 }, { width: 24 }, { width: 6 }, { width: 9 }, { width: 14 }, { width: 16 }, { width: 6 }, { width: 9 }, ...attrLabels.map(() => ({ width: 12 }))] },
   ]).toBlob();
 }
 
@@ -291,18 +298,21 @@ export function mergedSeeds(db) {
 /** Builds a player from a database entry: given attributes win, missing ones are filled to fit the profile. */
 export function playerFromDb(entry, clubId) {
   const base = entry.ovr || (entry.attributes ? 60 : 62);
-  const p = generatePlayer({ position: entry.position, base, clubId, ageRange: [entry.age, entry.age] });
+  const p = generatePlayer({ position: entry.position, base, clubId, ageRange: [entry.age, entry.age], nation: entry.nation || null });
   p.name = entry.name;
   p.age = entry.age;
+  // 2.39: the database's own detailed position, other positions and nationality win over random ones.
+  if (entry.dpos) { p.dpos = entry.dpos; p.dalt = (entry.dalt || []).slice(); }
   if (entry.attributes) {
-    const at = entry.ovr ? generateAttrs(entry.position, entry.ovr, entry.age) : p.at;
+    const at = generateAttrs(entry.position, entry.ovr || base, entry.age, p.dpos);
     Object.entries(entry.attributes).forEach(([k, v]) => { at[AI[k]] = v; });
     p.at = at;
-    p.ovr = ovrFromAttrs(at, entry.position);
+    p.ovr = entry.ovr || ovrFromAttrs(at, entry.position); // 2.39: the database's rating is the rating
   } else if (entry.ovr) {
     p.ovr = entry.ovr;
-    p.at = generateAttrs(entry.position, entry.ovr, entry.age);
+    p.at = generateAttrs(entry.position, entry.ovr, entry.age, p.dpos);
   }
+  if (!entry.dpos && entry.attributes) assignDpos(p); // no detailed position given: read it from his attributes
   const headroom = p.age <= 20 ? 14 : p.age <= 23 ? 8 : p.age <= 27 ? 3 : 0;
   p.potential = Math.max(p.ovr, entry.potential || p.ovr + headroom);
   p.value = calcMarketValue(p);

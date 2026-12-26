@@ -1,7 +1,7 @@
 // FM-Lite · ui/screens/Tactics.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { AssistantPanel } from '../panels/Assistant.jsx';
 import { MatchPlansPanel, StylesPanel, TacticSlotsPanel } from '../panels/TacticsExtras.jsx';
-import { FK_ROUTINES } from '../../game/engine/tactics.js';
+import { FK_ROUTINES, dposLabel } from '../../game/engine/tactics.js';
 import { AlertTriangle, Flag, Gauge, Repeat, Shield, Target, Telescope, Users, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CONFIG, FORMATIONS, MENTALITY, PRESSING, sharpOf } from '../../game/config.js';
@@ -30,7 +30,7 @@ export function PlayerSelect({ value, squad, onChange, lineupSet, benchSet, role
           const f = dposFamiliarity(p, slotDpos(slot));
           fit = ` → ${Math.round(slotRatingFor(p, slot, roleId))} here${f < 0.97 ? ' ⚠' : ''}`;
         }
-        return <option key={p.id} value={p.id}>{`${p.number}. ${p.name} — ${p.dpos || p.position}${p.dalt && p.dalt.length ? `/${p.dalt.join('/')}` : ''} ${p.ovr} (fit ${Math.round(p.fitness)})${tag}${fit}`}</option>;
+        return <option key={p.id} value={p.id}>{`${p.number}. ${p.name} — ${(p.dpos ? dposLabel(p.dpos) : p.position)}${p.dalt && p.dalt.length ? `/${p.dalt.map(dposLabel).join('/')}` : ''} ${p.ovr} (fit ${Math.round(p.fitness)})${tag}${fit}`}</option>;
       })}
     </select>
   );
@@ -132,7 +132,7 @@ export function TacticsPitch({ t, club, byId, selected, onSelect, onDropTo }) {
         const p = byId[lineup[i]];
         const pos = pitchPos(slot);
         const fam = p ? dposFamiliarity(p, slotDpos(slot)) : 0;
-        const ring = !p || p.injuryDays > 0 ? 'ring-rose-500' : fam >= 0.97 ? 'ring-emerald-300' : fam >= 0.93 ? 'ring-amber-400' : 'ring-orange-500';
+        const ring = !p || p.injuryDays > 0 ? 'ring-rose-500' : fam >= 0.97 ? 'ring-emerald-300' : fam >= 0.89 ? 'ring-amber-400' : 'ring-orange-500';
         const isSel = selected && selected.kind === 'slot' && selected.index === i;
         const fit = p ? Math.round(p.fitness) : 0;
         return (
@@ -376,7 +376,7 @@ export function TacticsTab({ state, dispatch, ui }) {
     const p = byId[pid];
     if (!p) warnings.push(`${slots[i].label} slot is empty.`);
     else if (p.injuryDays > 0) warnings.push(`${p.name} is injured (${p.injuryDays}d) — he'll be replaced at kick-off.`);
-    else if (dposFamiliarity(p, slotDpos(slots[i])) < 0.97) warnings.push(`${p.name} (${p.dpos || p.position}) is ${famLabel(dposFamiliarity(p, slotDpos(slots[i]))).toLowerCase()} at ${slots[i].label}.`);
+    else if (dposFamiliarity(p, slotDpos(slots[i])) < 0.97) warnings.push(`${p.name} (${(p.dpos ? dposLabel(p.dpos) : p.position)}) is ${famLabel(dposFamiliarity(p, slotDpos(slots[i]))).toLowerCase()} at ${slots[i].label}.`);
     else if (p.fitness < 70) warnings.push(`${p.name} is tired (${Math.round(p.fitness)}% fitness).`);
     if (p && p.injuryDays <= 0 && sharpOf(p) < 55) warnings.push(`${p.name} is rusty (${Math.round(sharpOf(p))}% match sharpness) — he'll play below his best and tire sooner.`);
   });

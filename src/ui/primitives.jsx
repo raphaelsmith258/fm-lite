@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { POSITIONS, moraleTier, sharpTier } from '../game/config.js';
 import { ATTRS, ATTR_GROUPS, ROLE_WEIGHTS, attrTile, attrTone, roleRating } from '../game/engine/match.js';
-import { DEFAULT_ROLE, DPOS, ROLES, ROLE_META, dposFamiliarity, roleSlotValue, rolesForDpos } from '../game/engine/tactics.js';
+import { DEFAULT_ROLE, DPOS, ROLES, ROLE_META, dposFamiliarity, roleSlotValue, rolesForDpos, dposLabel } from '../game/engine/tactics.js';
 import { estimateRange, getSquad, getUserClub, isKnown } from '../game/selectors.js';
 import { clamp, surname } from '../game/utils.js';
 import { RatingCell } from './panels/Features.jsx';
@@ -122,9 +122,9 @@ export const RatingBadge = ({ value }) => (
 export const POS_STYLE = { GK: 'bg-amber-400/10 text-amber-300 ring-1 ring-inset ring-amber-400/20', DEF: 'bg-sky-400/10 text-sky-300 ring-1 ring-inset ring-sky-400/20', MID: 'bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/20', FWD: 'bg-rose-400/10 text-rose-300 ring-1 ring-inset ring-rose-400/20' };
 /** Position badge: shows the detailed position (CB, LW, DM…) when known, coloured by its group. Hover shows second positions. */
 export const PosBadge = ({ pos, dpos, alt }) => (
-  <span title={dpos && DPOS[dpos] ? `${DPOS[dpos].name}${alt && alt.length ? ` · also ${alt.join(', ')}` : ''}` : undefined}
+  <span title={dpos && DPOS[dpos] ? `${DPOS[dpos].name}${alt && alt.length ? ` · also ${alt.map(dposLabel).join(', ')}` : ''}` : undefined}
     className={`inline-block w-10 rounded-md px-1 py-0.5 text-center text-[11px] font-semibold ${POS_STYLE[pos]}`}>
-    {dpos || pos}{alt && alt.length ? <span className="opacity-60">+</span> : null}
+    {dpos ? dposLabel(dpos) : pos}{alt && alt.length ? <span className="opacity-60">+</span> : null}
   </span>
 );
 
@@ -407,7 +407,7 @@ export function PositionMap({ p }) {
           return (
             <span key={dp} title={`${DPOS[dp].name}: ${tier === 'nat' ? 'Natural' : tier === 'acc' ? 'Accomplished' : tier === 'comp' ? 'Competent' : 'Unfamiliar'}`}
               className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[8px] font-black ${cls}`} style={{ left: `${x}%`, top: `${y}%` }}>
-              {tier === 'none' ? '' : dp}
+              {tier === 'none' ? '' : dposLabel(dp)}
             </span>
           );
         })}
@@ -456,7 +456,7 @@ export function ComparePanel({ state, p, others, onClose }) {
         <GitCompare className="h-4 w-4 text-cyan-300" />
         <span className="text-sm font-semibold">Compare {surname(p.name)} with</span>
         <select value={otherId} onChange={(e) => setOtherId(e.target.value)} className="min-w-0 flex-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100">
-          {others.map((o) => <option key={o.id} value={o.id}>{o.name} — {o.dpos || o.position}, {o.age}{o.clubId === state.userClubId ? ' (your squad)' : ' (shortlist)'}</option>)}
+          {others.map((o) => <option key={o.id} value={o.id}>{o.name} — {(o.dpos ? dposLabel(o.dpos) : o.position)}, {o.age}{o.clubId === state.userClubId ? ' (your squad)' : ' (shortlist)'}</option>)}
         </select>
         <button type="button" className="text-xs text-slate-400 hover:text-slate-200" onClick={onClose}>Close</button>
       </div>
@@ -466,9 +466,9 @@ export function ComparePanel({ state, p, others, onClose }) {
             <div className="truncate text-right font-semibold">{p.name}</div>
             <span className="text-xs text-slate-500">vs</span>
             <div className="truncate font-semibold">{q.name}</div>
-            <div className="text-right text-xs text-slate-400">{p.dpos || p.position} · {p.age} · {knownP ? `${p.ovr}/${p.potential}` : 'not scouted'}</div>
+            <div className="text-right text-xs text-slate-400">{(p.dpos ? dposLabel(p.dpos) : p.position)} · {p.age} · {knownP ? `${p.ovr}/${p.potential}` : 'not scouted'}</div>
             <span />
-            <div className="text-xs text-slate-400">{q.dpos || q.position} · {q.age} · {knownQ ? `${q.ovr}/${q.potential}` : 'not scouted'}</div>
+            <div className="text-xs text-slate-400">{(q.dpos ? dposLabel(q.dpos) : q.position)} · {q.age} · {knownQ ? `${q.ovr}/${q.potential}` : 'not scouted'}</div>
           </div>
           <div className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
             {groups.map((g) => (

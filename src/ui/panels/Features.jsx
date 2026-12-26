@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import { CONFIG, DIVISIONS, DIVISION_NAMES, activeDivs, nextWindowStart, NATIONS, POSITION_NAMES, STAFF_ROLES, divNation, divShort, posName, sharpOf, sharpTier } from '../../game/config.js';
 import { PlayerStatsTab } from './Stats.jsx';
 import { AI } from '../../game/engine/match.js';
-import { DPOS, PERSONALITY_TEXT, ROLES, ROLE_META, personalityLabel } from '../../game/engine/tactics.js';
+import { DPOS, PERSONALITY_TEXT, ROLES, ROLE_META, personalityLabel, dposLabel } from '../../game/engine/tactics.js';
 import { evaluateDeal } from '../../game/reducer.js';
 import { AskingPriceBox } from './Sales.jsx';
 import { NEG, bidOutlook, canBid, describeDeal, negotiationFor, talksBlocked, windowEndFor } from '../../game/systems/negotiations.js';
@@ -886,7 +886,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
               {p.nation && NATIONS[p.nation] && <span className="inline-flex items-center gap-1"><NationTag code={p.nation} />{NATIONS[p.nation].name}</span>}
-              <span>{p.dpos && DPOS[p.dpos] ? DPOS[p.dpos].name : posName(p)}{p.dalt && p.dalt.length ? ` (also ${p.dalt.join(', ')})` : ''}</span>
+              <span>{p.dpos && DPOS[p.dpos] ? DPOS[p.dpos].name : posName(p)}{p.dalt && p.dalt.length ? ` (also ${p.dalt.map(dposLabel).join(', ')})` : ''}</span>
               <span>· Age {p.age}</span>
               <span>· {club ? `${club.name} (${DIVISION_NAMES[club.division || 1]})` : 'Free agent'}{loanClub ? ` · on loan at ${loanClub.name}` : ''}</span>
             </div>

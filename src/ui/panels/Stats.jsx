@@ -1,6 +1,7 @@
 // FM-Lite · ui/panels/Stats.jsx
 // Detailed stats screens (2.4): the player Stats tab (per 90, with percentiles against players in the same
 // position), the league Player stats table, and the box score in your match reports.
+import { dposLabel } from '../../game/engine/tactics.js';
 import { BarChart3 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { DIVISION_NAMES, POSITIONS, activeDivs } from '../../game/config.js';
@@ -193,7 +194,7 @@ export function PlayerStatsTable({ state, ui, division }) {
             return (
               <tr key={p.id} className={`border-b border-slate-800/60 ${mine ? 'bg-emerald-500/10' : 'hover:bg-slate-800/40'}`}>
                 <td className="px-2 py-1.5 text-right tabular-nums text-slate-500">{i + 1}</td>
-                <td className="px-2 py-1.5"><button type="button" onClick={() => ui.openPlayer(p.id)} className={`text-left hover:text-emerald-300 ${mine ? 'font-semibold text-emerald-200' : 'text-slate-100'}`}>{p.name}</button> <span className="text-[11px] text-slate-500">{p.dpos || p.position}</span></td>
+                <td className="px-2 py-1.5"><button type="button" onClick={() => ui.openPlayer(p.id)} className={`text-left hover:text-emerald-300 ${mine ? 'font-semibold text-emerald-200' : 'text-slate-100'}`}>{p.name}</button> <span className="text-[11px] text-slate-500">{(p.dpos ? dposLabel(p.dpos) : p.position)}</span></td>
                 <td className="px-2 py-1.5 text-xs text-slate-400">{club ? club.short : ''}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums text-slate-400">{p.stats.min}</td>
                 {cols.map((k) => <td key={k} className={`px-2 py-1.5 text-right tabular-nums ${k === sortKey ? 'font-semibold text-slate-100' : 'text-slate-300'}`}>{fmtStat(k, statValue(p, k, per90), per90)}</td>)}

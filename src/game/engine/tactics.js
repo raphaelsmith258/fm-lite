@@ -121,13 +121,18 @@ export function roleSlotValue(at, group, roleId) {
 }
 /** How familiar a player is with a detailed position. */
 export function dposFamiliarity(p, dp) {
-  if (!p.dpos) return p.position === DPOS[dp].group ? 1 : 0.97;
+  if (!p.dpos) return p.position === DPOS[dp].group ? 1 : 0.78;
   if (p.dpos === dp) return 1;
   if ((p.dalt || []).includes(dp)) return 0.97;
-  if (DPOS[p.dpos].group === DPOS[dp].group) return 0.93;
-  return 0.97; // a different group: attributes already account for most of the gap
+  if ((DPOS_ADJ[p.dpos] || []).includes(dp)) return 0.92; // 2.39: next door (LB-LM, CB-DM) beats the far side of the unit
+  if (DPOS[p.dpos].group === DPOS[dp].group) return 0.89;
+  return 0.78; // 2.39: out of his unit (a winger at full-back) is a real drop, so nobody prefers it to a defender
 }
-export const famLabel = (f) => (f >= 1 ? 'Natural' : f >= 0.97 ? 'Accomplished' : f >= 0.93 ? 'Unconvincing' : 'Awkward');
+/** 2.39: short label for a detailed position (AM shows as CAM). */
+export const dposLabel = (dp) => (dp === 'AM' ? 'CAM' : dp);
+/** 2.39: position names as databases write them -> detailed position. */
+export const DPOS_ALIASES = { GK: 'GK', CB: 'CB', LB: 'LB', RB: 'RB', LWB: 'LB', RWB: 'RB', DM: 'DM', CDM: 'DM', CM: 'CM', AM: 'AM', CAM: 'AM', LM: 'LM', RM: 'RM', LW: 'LW', RW: 'RW', ST: 'ST', CF: 'ST', LF: 'LW', RF: 'RW' };
+export const famLabel = (f) => (f >= 1 ? 'Natural' : f >= 0.97 ? 'Accomplished' : f >= 0.89 ? 'Unconvincing' : 'Awkward');
 /** A player's rating in a given slot and role (used in the tactics screen and the match engine). */
 export function slotRatingFor(p, slot, roleId) {
   const dp = slotDpos(slot);
