@@ -33,7 +33,55 @@ export function useMediaQuery(query) {
   return matches;
 }
 
-export function Panel({ title, icon: Icon, right, children, className = '', bodyClass = 'p-3 sm:p-4' }) {
+/**
+ * 2.41: a small (i) that explains a setting. Hover (or tap) to open: a title, a short explanation and, if given,
+ * what each option does, with the current one highlighted.
+ */
+export function InfoTip({ title, text, options, labels = null, current = null, wide = false }) {
+  const [pos, setPos] = useState(null); // null = closed; otherwise where to draw the box (fixed, above everything)
+  const btn = useRef(null);
+  const width = wide ? 384 : 288;
+  const show = () => {
+    const r = btn.current && btn.current.getBoundingClientRect();
+    if (!r) return;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    const below = window.innerHeight - r.bottom;
+    setPos(below > 260 || below > r.top ? { left, top: r.bottom + 6 } : { left, bottom: window.innerHeight - r.top + 6 });
+  };
+  useEffect(() => {
+    if (!pos) return undefined;
+    const close = () => setPos(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+  }, [pos]);
+  const box = pos && (
+    <span role="tooltip" data-testid="infotip" style={{ position: 'fixed', left: pos.left, top: pos.top, bottom: pos.bottom, width, maxWidth: 'calc(100vw - 16px)', zIndex: 1000 }}
+      className="pointer-events-none block rounded-xl border border-white/10 bg-slate-900/[0.97] p-3 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-slate-300 shadow-2xl backdrop-blur">
+      <span className="mb-1 block text-[12.5px] font-semibold text-white">{title}</span>
+      <span className="block">{text}</span>
+      {options && (
+        <span className="mt-2 block space-y-1.5">
+          {Object.entries(options).map(([k, v]) => (
+            <span key={k} className={`block rounded-md px-2 py-1 ${k === current ? 'bg-emerald-500/15 ring-1 ring-emerald-500/40' : 'bg-white/[0.03]'}`}>
+              <span className={`font-semibold ${k === current ? 'text-emerald-300' : 'text-slate-100'}`}>{(labels && labels[k]) || k}</span>
+              <span className="text-slate-400">: {v}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+  return (
+    <span className="inline-flex align-middle normal-case tracking-normal" onMouseEnter={show} onMouseLeave={() => setPos(null)}>
+      <button ref={btn} type="button" aria-label={`What is ${title}?`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (pos) setPos(null); else show(); }}
+        className={`ml-1 inline-flex h-[15px] w-[15px] items-center justify-center rounded-full border text-[9px] font-bold leading-none transition ${pos ? 'border-emerald-400 text-emerald-300' : 'border-slate-600 text-slate-400 hover:border-emerald-400 hover:text-emerald-300'}`}>i</button>
+      {box && createPortal(box, document.body)}
+    </span>
+  );
+}
+
+export function Panel({ title, icon: Icon, right, info, children, className = '', bodyClass = 'p-3 sm:p-4' }) {
   return (
     <section className={`rounded-2xl bg-gradient-to-b from-white/[0.045] to-white/[0.02] shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset,0_10px_30px_-12px_rgba(0,0,0,0.6)] ring-1 ring-white/[0.06] backdrop-blur-sm ${className}`}>
       {title && (
@@ -41,7 +89,7 @@ export function Panel({ title, icon: Icon, right, children, className = '', body
           <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
             {Icon && <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/15"><Icon className="h-3.5 w-3.5" /></span>}
             {title}
-          </h3>
+          {info && <InfoTip {...info} />}</h3>
           {right}
         </header>
       )}

@@ -749,6 +749,14 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Database: Clubs sheet gains Stadium, Capacity and Budget; the World clubs without squads have rows for their grounds. All ~450 real clubs have their ground (capacities rounded).
 - Results change (wealth curve): FINGERPRINT 12fd697ed7e0c283, RESULTS ada7539637d7a88a (batch PASS). Autopilot check, two seasons: Man Utd +€10–16M a season with Old Trafford sold out (€3.9M a game); Millwall breaks even; Walsall €4.1M → €2.8M in season 1.
 
+
+### 2.41 More formations and tactics help
+- 15 new formations in `FORMATION_DATA` (19 in all): 4-4-2 (Diamond), 4-4-1-1, 4-1-4-1, 4-5-1, 4-3-3 (Attack), 4-2-2-2, 4-3-2-1, 4-3-1-2, 4-2-4, 3-4-3, 3-4-1-2, 3-4-2-1, 5-3-2, 5-4-1, 5-2-3. In a back five, wing-backs are LWB/RWB with role DEF. AI clubs pick among all of them at season start (`aiChooseFormations`).
+- `FORMATION_FX` (tactics.js, applied in `sideMods`): each new shape's character (chance / concede / cross / counter). The original four stay neutral. Check, 700 matches against a 4-4-2: 5-4-1 1.35 for / 1.26 against, 4-4-2 1.43 / 1.36, 4-2-4 1.60 / 1.45. No shape is broken or dominant (19-formation sweep).
+- `tacticsHelp.js`: `FORMATION_HELP` (shown under the formation picker) and `TACTIC_HELP` (title, text, what each option does). The option texts quote the real effects, so keep them in step with MENTALITY / PRESSING / INSTRUCTIONS.
+- `InfoTip` (primitives): an (i) that opens on hover or tap. It is drawn in a portal with fixed position, so no panel can cover it, and flips above near the bottom of the screen. It highlights the current option. `Panel` takes `info`. Marks on: formation, mentality, the six instructions, pressing, familiarity, role, duty, player instructions (each with every option's hint), set pieces, tactical style, saved tactics, in-game plans, opposition instructions.
+- Results change (new formation choices and characters): FINGERPRINT 845a66eb6ace15e1, RESULTS d1b9f3e408056d47 (batch PASS).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

@@ -1,11 +1,12 @@
 // FM-Lite · ui/panels/TacticsExtras.jsx (2.27: styles, tactic slots, match plans, opposition instructions)
+import { TACTIC_HELP } from '../../game/tacticsHelp.js';
 import { useState } from 'react';
 import { Crosshair, Layers, ListChecks, Palette, Plus, Trash2 } from 'lucide-react';
 import { getUserClub } from '../../game/selectors.js';
 import { OI_DEFS, PLAN_DO, PLAN_WHEN, STYLES, TACTIC_SLOTS, styleOf } from '../../game/engine/tactics.js';
 import { gameDate } from '../../game/utils.js';
 import { PlayerName } from './Features.jsx';
-import { Btn, Panel } from '../primitives.jsx';
+import { Btn, InfoTip, Panel } from '../primitives.jsx';
 
 const sel = 'rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[12.5px] text-slate-100';
 
@@ -13,7 +14,7 @@ export function StylesPanel({ state, dispatch, ui }) {
   const t = getUserClub(state).tactics;
   const cur = styleOf(t);
   return (
-    <Panel title="Tactical style" icon={Palette} right={<span className="text-xs text-slate-400">{cur || 'Custom'}</span>}>
+    <Panel title="Tactical style" icon={Palette} info={TACTIC_HELP.style} right={<span className="text-xs text-slate-400">{cur || 'Custom'}</span>}>
       <div className="grid grid-cols-2 gap-1.5" data-testid="styles">
         {Object.entries(STYLES).map(([k, st]) => (
           <button key={k} type="button" title={st.desc}
@@ -35,7 +36,7 @@ export function TacticSlotsPanel({ state, dispatch, ui }) {
   const [naming, setNaming] = useState(null);
   const [name, setName] = useState('');
   return (
-    <Panel title="Tactics" icon={Layers}>
+    <Panel title="Tactics" icon={Layers} info={TACTIC_HELP.slots}>
       <ul className="space-y-1.5" data-testid="tactic-slots">
         {TACTIC_SLOTS.map((k) => {
           const x = slots[k];
@@ -71,7 +72,7 @@ export function MatchPlansPanel({ state, dispatch, ui }) {
   const plans = t.plans || [];
   const save = (next) => dispatch({ type: 'SET_MATCH_PLANS', payload: { plans: next } });
   return (
-    <Panel title="In-game plans" icon={ListChecks}>
+    <Panel title="In-game plans" icon={ListChecks} info={TACTIC_HELP.matchPlans}>
       {plans.length === 0 && <p className="text-[12.5px] text-slate-400">No plans: your team plays the same way all match unless you change it live.</p>}
       <ul className="space-y-1.5" data-testid="plans">
         {plans.map((pl, i) => (
@@ -101,7 +102,7 @@ export function OppositionInstructions({ state, rows, dispatch, ui }) {
   const threats = rows.filter((r) => r.role !== 'GK').sort((a, b) => b.rating - a.rating).slice(0, 5);
   return (
     <div data-testid="opp-instructions">
-      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><Crosshair className="h-3.5 w-3.5" /> Opposition instructions</div>
+      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><Crosshair className="h-3.5 w-3.5" /> Opposition instructions<InfoTip {...TACTIC_HELP.opposition} /></div>
       <ul className="space-y-1">
         {threats.map((r) => (
           <li key={r.p.id} className="flex items-center gap-2 text-[12.5px]">

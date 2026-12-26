@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Tactics.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { FORMATION_HELP, TACTIC_HELP } from '../../game/tacticsHelp.js';
 import { AssistantPanel } from '../panels/Assistant.jsx';
 import { MatchPlansPanel, StylesPanel, TacticSlotsPanel } from '../panels/TacticsExtras.jsx';
 import { FK_ROUTINES, dposLabel } from '../../game/engine/tactics.js';
@@ -11,7 +12,7 @@ import { getNextUserFixture, getSquad, getUserClub, isKnown } from '../../game/s
 import { sortByPosition, surname } from '../../game/utils.js';
 import { OppositionReport } from '../match/Match.jsx';
 import { PlayerName } from '../panels/Features.jsx';
-import { Btn, MoraleBadge, POS_STYLE, Panel, PlayerStars, PosBadge, SharpnessBadge, SuitabilityRing, starReference } from '../primitives.jsx';
+import { Btn, MoraleBadge, POS_STYLE, Panel, PlayerStars, PosBadge, SharpnessBadge, SuitabilityRing, starReference, InfoTip } from '../primitives.jsx';
 import { TacticalEffectivenessBar } from '../shell/App.jsx';
 
 
@@ -179,7 +180,7 @@ export function PlayerInstructionsPanel({ state, t, p, slot, dispatch }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Player instructions{n ? ` · ${n}` : ''}</span>
+        <span className="flex items-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">Player instructions{n ? ` · ${n}` : ''}<InfoTip {...TACTIC_HELP.playerInstructions} /></span>
         {n > 0 && <button type="button" className="text-[11px] text-slate-400 hover:text-slate-100" onClick={() => set('clear', null)}>Reset</button>}
       </div>
       <div className="space-y-1.5">
@@ -190,7 +191,7 @@ export function PlayerInstructionsPanel({ state, t, p, slot, dispatch }) {
           return (
             <div key={k}>
               <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span>{def.label}</span>
+                <span className="flex items-center">{def.label}<InfoTip title={def.label} text={`Leans on his ${ATTRS[AI[def.attr]][1].toLowerCase()}.`} options={{ Normal: 'His role decides.', ...def.hint }} current={cur} /></span>
                 <span className="tabular-nums">{ATTRS[AI[def.attr]][1]} <span className={`font-bold ${attrTone(p.at ? p.at[AI[def.attr]] : 10)}`}>{p.at ? p.at[AI[def.attr]] : '?'}</span></span>
               </div>
               <div className="mt-0.5 flex gap-0.5 rounded-md border border-slate-700 bg-slate-950/60 p-0.5">
@@ -250,7 +251,7 @@ export function TacticsDrawer({ state, t, squad, selected, dispatch, onClose }) 
         onChange={(playerId) => dispatch({ type: 'SET_LINEUP_SLOT', payload: { index: i, playerId } })} />
       {p && <div className="text-xs text-slate-400">{p.name} is <span className="font-semibold text-slate-200">{famLabel(dposFamiliarity(p, dp)).toLowerCase()}</span> as a {DPOS[dp].name.toLowerCase()} and rates <span className="font-semibold text-emerald-300">{Math.round(slotRatingFor(p, slot, roleId))}</span> in this role.</div>}
       <div>
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Role</div>
+        <div className="mb-1 flex items-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">Role<InfoTip {...TACTIC_HELP.role} /></div>
         <div className="space-y-1">
           {rolesForDpos(dp).map((r) => {
             const rating = p ? Math.round(slotRatingFor(p, slot, r)) : null;
@@ -267,7 +268,7 @@ export function TacticsDrawer({ state, t, squad, selected, dispatch, onClose }) 
         </div>
       </div>
       <div>
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Duty</div>
+        <div className="mb-1 flex items-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">Duty<InfoTip {...TACTIC_HELP.duty} labels={DUTY_NAMES} current={duty} /></div>
         <div className="flex gap-1">
           {['De', 'Su', 'At'].map((du) => {
             const allowed = ROLE_META[roleId].duties.includes(du);
@@ -327,7 +328,7 @@ export function SetPiecesPanel({ state, dispatch, ui }) {
     );
   };
   return (
-    <Panel title="Set Pieces" icon={Flag} right={stats ? <span className="text-xs text-slate-400">Season: <span className="font-semibold text-emerald-300">{stats.for}</span> scored · <span className="font-semibold text-rose-300">{stats.against}</span> conceded</span> : null}>
+    <Panel title="Set Pieces" icon={Flag} info={TACTIC_HELP.setPieces} right={stats ? <span className="text-xs text-slate-400">Season: <span className="font-semibold text-emerald-300">{stats.for}</span> scored · <span className="font-semibold text-rose-300">{stats.against}</span> conceded</span> : null}>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-3">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Takers</div>
@@ -404,9 +405,9 @@ export function TacticsTab({ state, dispatch, ui }) {
   const dragProps = (pid) => ({ draggable: true, onDragStart: (e) => { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'player', pid })); e.dataTransfer.effectAllowed = 'move'; } });
   const dropProps = (target) => ({ onDragOver: (e) => e.preventDefault(), onDrop: (e) => { e.preventDefault(); try { onDropTo(target, JSON.parse(e.dataTransfer.getData('text/plain'))); } catch (err) { /* ignore */ } } });
   const pill = (active) => `rounded-md px-2 py-1 text-xs font-medium transition ${active ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`;
-  const OptionRow = ({ label, options, value, onChange }) => (
+  const OptionRow = ({ label, options, value, onChange, help }) => (
     <div>
-      <div className="mb-1 text-[11px] text-slate-400">{label}</div>
+      <div className="mb-1 flex items-center text-[11px] text-slate-400">{label}{help && <InfoTip {...help} current={value} />}</div>
       <div className="flex flex-wrap gap-0.5 rounded-lg border border-slate-700 bg-slate-950/60 p-0.5">
         {options.map((o) => <button key={o} type="button" onClick={() => onChange(o)} className={pill(value === o)}>{o}</button>)}
       </div>
@@ -424,23 +425,24 @@ export function TacticsTab({ state, dispatch, ui }) {
         <Panel title="Match Plan" icon={Shield}>
           <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-[11px] text-slate-400">Formation</span>
+              <span className="mb-1 flex items-center text-[11px] text-slate-400">Formation<InfoTip {...TACTIC_HELP.formation} /></span>
               <select value={t.formation} onChange={(e) => setTactic({ formation: e.target.value })} className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm font-semibold focus:border-emerald-500 focus:outline-none">
                 {Object.keys(FORMATIONS).map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
+              {FORMATION_HELP[t.formation] && <span className="mt-1 block text-[11px] leading-snug text-slate-500" data-testid="formation-help">{FORMATION_HELP[t.formation]}</span>}
             </label>
-            <OptionRow label="Mentality" options={Object.keys(MENTALITY)} value={t.mentality} onChange={(mentality) => setTactic({ mentality })} />
+            <OptionRow label="Mentality" help={TACTIC_HELP.mentality} options={Object.keys(MENTALITY)} value={t.mentality} onChange={(mentality) => setTactic({ mentality })} />
             {INSTRUCTION_PHASES.map(([phase, title]) => (
               <div key={phase} className="space-y-2 rounded-lg border border-slate-800 p-2.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">{title}</div>
                 {Object.entries(INSTRUCTIONS).filter(([, def]) => def.phase === phase).map(([key, def]) => (
-                  <OptionRow key={key} label={def.label} options={Object.keys(def.options)} value={ins[key]} onChange={(value) => dispatch({ type: 'SET_INSTRUCTION', payload: { key, value } })} />
+                  <OptionRow key={key} label={def.label} help={TACTIC_HELP[key]} options={Object.keys(def.options)} value={ins[key]} onChange={(value) => dispatch({ type: 'SET_INSTRUCTION', payload: { key, value } })} />
                 ))}
-                {phase === 'defence' && <OptionRow label="Pressing" options={Object.keys(PRESSING)} value={t.pressing} onChange={(pressing) => setTactic({ pressing })} />}
+                {phase === 'defence' && <OptionRow label="Pressing" help={TACTIC_HELP.pressing} options={Object.keys(PRESSING)} value={t.pressing} onChange={(pressing) => setTactic({ pressing })} />}
               </div>
             ))}
             <div>
-              <div className="mb-1 flex items-center justify-between text-xs"><span className="font-semibold uppercase tracking-wider text-slate-400">Tactical familiarity</span><span className="tabular-nums text-slate-300">{Math.round(fam)}%</span></div>
+              <div className="mb-1 flex items-center justify-between text-xs"><span className="flex items-center font-semibold uppercase tracking-wider text-slate-400">Tactical familiarity<InfoTip {...TACTIC_HELP.familiarity} /></span><span className="tabular-nums text-slate-300">{Math.round(fam)}%</span></div>
               <div className="h-2 overflow-hidden rounded-full bg-slate-800"><div className={`h-full ${fam >= 80 ? 'bg-emerald-400' : fam >= 55 ? 'bg-amber-400' : 'bg-rose-500'}`} style={{ width: `${fam}%` }} /></div>
               <p className="mt-1 text-[11px] text-slate-500">New ideas take time to learn. Switching back to something the team knows costs nothing. Low familiarity costs up to 7% performance.</p>
             </div>

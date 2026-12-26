@@ -209,6 +209,28 @@ export function trainFamiliarity(t, mult = 1) {
   recomputeFam(t);
 }
 
+/**
+ * 2.41: each newer formation's character (chance = your chances, concede = theirs, cross / counter added). The
+ * original four stay neutral. A back five concedes less and creates less; 4-2-4 is the opposite.
+ */
+export const FORMATION_FX = {
+  '4-4-2 (Diamond)': { chance: 1.02, cross: -0.08 },
+  '4-4-1-1': { concede: 0.98 },
+  '4-1-4-1': { chance: 0.97, concede: 0.96 },
+  '4-5-1': { chance: 0.94, concede: 0.94 },
+  '4-3-3 (Attack)': { chance: 1.05, concede: 1.04 },
+  '4-2-2-2': { chance: 1.03, concede: 1.01, cross: -0.06 },
+  '4-3-2-1': { chance: 1.02, cross: -0.06 },
+  '4-3-1-2': { chance: 1.03, concede: 1.02, cross: -0.06 },
+  '4-2-4': { chance: 1.1, concede: 1.09 },
+  '3-4-3': { chance: 1.05, concede: 1.04, cross: 0.04 },
+  '3-4-1-2': { chance: 1.03, concede: 1.02 },
+  '3-4-2-1': { chance: 1.02, concede: 1.01 },
+  '5-3-2': { chance: 0.95, concede: 0.93, counter: 0.05 },
+  '5-4-1': { chance: 0.88, concede: 0.89 },
+  '5-2-3': { chance: 0.98, concede: 0.95, counter: 0.1 },
+};
+
 /** Team-wide modifiers for one side right now: roles on the pitch, instructions, familiarity and the captain. */
 export function sideMods(m, side) {
   const lu = m.lineups[side];
@@ -227,6 +249,8 @@ export function sideMods(m, side) {
     mods.fouls += fx.fouls || 0;
     if (fx.cover) mods.exposed -= fx.cover;
   });
+  const ff = FORMATION_FX[lu.formation]; // 2.41
+  if (ff) { mods.chance *= ff.chance || 1; mods.concede *= ff.concede || 1; mods.cross += ff.cross || 0; mods.counter += ff.counter || 0; }
   Object.values(io).forEach((o) => {
     if (o.chance) mods.chance *= o.chance;
     if (o.concede) mods.concede *= o.concede;
