@@ -37,8 +37,9 @@ export function TrainingTab({ state, dispatch, ui }) {
       <TrainingPlanPanel state={state} dispatch={dispatch} ui={ui} />
       <p className="-mt-2 text-right text-xs text-slate-400">Next training report in <span className="font-semibold text-slate-100">{daysToSession} day{daysToSession === 1 ? '' : 's'}</span></p>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <span id="anchor-individual" className="block scroll-mt-40" />
+      {/* 2.42: the anchor used to sit inside the grid, pushing this panel into the narrow 320px column. */}
+      <span id="anchor-individual" className="block scroll-mt-40" />
+      <div className="space-y-4">
         <Panel title="Individual Development" icon={Users} bodyClass="overflow-x-auto p-4"
           right={<Segmented size="sm" options={['ALL', ...POSITIONS]} value={posFilter} onChange={setPosFilter} />}>
           <div className="space-y-2 md:hidden">
@@ -64,7 +65,7 @@ export function TrainingTab({ state, dispatch, ui }) {
               </div>
             ))}
           </div>
-          <table className="hidden w-full min-w-[860px] text-sm md:table">
+          <table className="hidden w-full min-w-[960px] text-sm md:table">
             <thead>
               <tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-400">
                 {['Name', 'Pos', 'Age', 'OVR', 'POT', 'Avg Rtg', 'Form', 'Sharpness', 'Mins (wk)', 'Trend', 'Individual focus'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}
@@ -111,7 +112,7 @@ export function TrainingTab({ state, dispatch, ui }) {
           </p>
         </Panel>
 
-        <div className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="Individual Focus Guide" icon={Target}>
             <ul className="space-y-2 text-xs">
               {Object.entries(INDIVIDUAL_FOCI).map(([name, f]) => (

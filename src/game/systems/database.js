@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/database.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { attr100 } from '../attrScale.js';
 import { REAL_MONEY, moneyScale } from '../moneyScale.js';
 import readExcelFile from 'read-excel-file/universal-single-thread';
 import writeExcelFile from 'write-excel-file/universal-single-thread';
@@ -31,11 +32,11 @@ export function exportDatabase(s) {
   return {
     format: DB_FORMAT,
     version: 1,
-    note: 'Edit names, colours, reputation and squads, then import this file from the Editor or the new-game screen. Attributes are 1-20. Positions: GK, DEF, MID, FWD.',
+    note: 'Edit names, colours, reputation and squads, then import this file from the Editor or the new-game screen. Attributes are 1-100 (1-20 files work too). Positions: GK, CB, LB, RB, CDM, CM, CAM, LM, RM, LW, RW, ST (or GK, DEF, MID, FWD).',
     clubs: Object.values(s.clubs).sort((a, b) => clubSlot(a.id) - clubSlot(b.id)).map((c) => ({
       slot: clubSlot(c.id), name: c.name, short: c.short, primary: c.primary, secondary: c.secondary, reputation: c.reputation, division: c.division || 1,
       stadium: c.stadium ? c.stadium.name : null, capacity: c.stadium ? c.stadium.capacity : null, budget: Math.max(0, Math.round((c.budget * REAL_MONEY) / moneyScale())), // 2.40
-      players: getSquad(s, c.id).map((p) => ({ name: p.name, age: p.age, position: p.position, dpos: p.dpos || null, alt: p.dalt || [], nation: p.nation || null, ovr: p.ovr, potential: p.potential, attributes: Object.fromEntries(ATTR_KEYS.map((k, i) => [k, p.at ? p.at[i] : 10])) })),
+      players: getSquad(s, c.id).map((p) => ({ name: p.name, age: p.age, position: p.position, dpos: p.dpos || null, alt: p.dalt || [], nation: p.nation || null, ovr: p.ovr, potential: p.potential, attributes: Object.fromEntries(ATTR_KEYS.map((k, i) => [k, p.at ? attr100(p, i) : 50])) })), // 2.42: written on the 1–100 scale
     })),
   };
 }
@@ -48,6 +49,8 @@ export function parseDatabase(text) {
   if (!raw || !Array.isArray(raw.clubs)) throw new Error('No "clubs" list found in that file.');
   const seen = new Set();
   const clubs = [];
+  // 2.42: attributes may be 1–100 (real-world style) or 1–20. Any value above 20 in the file means 1–100.
+  const hundred = raw.clubs.some((c) => c && Array.isArray(c.players) && c.players.some((p) => p && p.attributes && Object.values(p.attributes).some((v) => Number(v) > 20)));
   raw.clubs.forEach((c, idx) => {
     if (!c || typeof c !== 'object') return;
     const slot = Number.isInteger(c.slot) ? c.slot : idx;
@@ -63,13 +66,19 @@ export function parseDatabase(text) {
       const altSrc = Array.isArray(p.alt) ? p.alt : String(p.alt || '').split(/[\s,/;]+/);
       const dalt = [...new Set(altSrc.map((x) => DPOS_ALIASES[String(x).toUpperCase().trim()]).filter((x) => x && x !== dpos))].slice(0, 3);
       const attrs = {};
-      if (p.attributes && typeof p.attributes === 'object') ATTR_KEYS.forEach((k) => { const v = Number(p.attributes[k]); if (Number.isFinite(v)) attrs[k] = clamp(Math.round(v), 1, 20); });
+      const exact = {};
+      if (p.attributes && typeof p.attributes === 'object') ATTR_KEYS.forEach((k) => {
+        const v = Number(p.attributes[k]);
+        if (!Number.isFinite(v) || p.attributes[k] === null || p.attributes[k] === '') return;
+        if (hundred) { exact[k] = clamp(Math.round(v), 1, 99); attrs[k] = clamp(Math.round(v / 5), 1, 20); } else attrs[k] = clamp(Math.round(v), 1, 20);
+      });
       return {
         name, position,
         age: clamp(Math.round(Number(p.age) || 25), 15, 42),
         ovr: Number.isFinite(Number(p.ovr)) ? clamp(Math.round(Number(p.ovr)), 30, 95) : null,
         potential: Number.isFinite(Number(p.potential)) ? clamp(Math.round(Number(p.potential)), 30, 96) : null,
         attributes: Object.keys(attrs).length ? attrs : null,
+        exact: Object.keys(exact).length ? exact : null, // 2.42: the 1–100 values, kept for the screen
         dpos, dalt: dpos ? dalt : [],
         nation: nationCode(p.nation),
       };
@@ -260,7 +269,7 @@ export async function exportDatabaseXlsx(state) {
     [`Division: a number from the Leagues sheet (new games only). Leagues can have ${MIN_LEAGUE_CLUBS}–${MAX_LEAGUE_CLUBS} clubs; Division 0 leaves a club out. Leagues bigger than 10 play midweek rounds too, and 3 go up and down between leagues of 16+ clubs.`],
     ['Colours: hex codes like #0b3d91.'],
     ['Players: Club = a club name from the Clubs sheet (or its slot number). Position = GK, DEF, MID, FWD (ST, CB, CM, LW… also work).'],
-    ['OVR 30–95, Potential 30–96, attributes 1–20. Leave any cell empty and the game fills it in sensibly.'],
+    ['OVR 30–95, Potential 30–96, attributes 1–100 (a file with only 1–20 values is read as 1–20). Leave any cell empty and the game fills it in sensibly.'],
     [`At most ${CONFIG.MAX_SQUAD} players per club. A club you list in Players gets exactly those players (topped up if too few).`],
   ].map((r) => r.map((v, i) => ({ value: v, fontWeight: i === 0 && r === undefined ? 'bold' : undefined })));
   const leagueRows = [head(['Division', 'Country', 'Tier', 'League'])].concat(DIVISIONS.map((x) => [x.id, NATIONS[x.nation].name, x.tier, x.name].map((v) => ({ value: v }))));
@@ -323,7 +332,8 @@ export function playerFromDb(entry, clubId) {
     p.ovr = entry.ovr;
     p.at = generateAttrs(entry.position, entry.ovr, entry.age, p.dpos);
   }
-  if (!entry.dpos && entry.attributes) assignDpos(p); // no detailed position given: read it from his attributes
+  if (!entry.dpos && entry.attributes) assignDpos(p);
+  if (entry.exact) p.atx = ATTR_KEYS.map((k) => (Number.isFinite(entry.exact[k]) ? entry.exact[k] : null)); // 2.42 // no detailed position given: read it from his attributes
   const headroom = p.age <= 20 ? 14 : p.age <= 23 ? 8 : p.age <= 27 ? 3 : 0;
   p.potential = Math.max(p.ovr, entry.potential || p.ovr + headroom);
   p.value = calcMarketValue(p);

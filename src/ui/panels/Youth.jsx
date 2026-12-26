@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Youth.jsx (2.22: recruitment, approaches, prospect card, U18 league, graduates)
+import { attrScale100, showVal } from '../attrDisplay.js';
 import { Award, Binoculars, FileSignature, GraduationCap, Handshake, HeartHandshake, Shield, Trophy, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { CONFIG, POSITION_NAMES } from '../../game/config.js';
@@ -52,7 +53,7 @@ export function RecruitmentPanel({ state, dispatch }) {
         {crop
           ? <div className={`text-[14px] font-semibold ${CROPS[crop].tone}`}>{crop === 'Golden' ? 'Golden generation?' : `${crop} crop expected`}</div>
           : <div className="text-[13px] text-slate-400">Preview {YOUTH.PREVIEW_DAYS} days before the intake.</div>}
-        <div className="mt-0.5 text-[11px] text-slate-500">Head of Youth's eye: {youthEye(state).toFixed(0)}/20 (better eyes mean more reliable previews and personality reads)</div>
+        <div className="mt-0.5 text-[11px] text-slate-500">Head of Youth's eye: {showVal(youthEye(state))}{attrScale100() ? '' : '/20'} (better eyes mean more reliable previews and personality reads)</div>
       </div>
     </Panel>
   );

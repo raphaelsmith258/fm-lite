@@ -431,6 +431,7 @@ export const ACTIONS = {
       if (Number.isFinite(Number(patch.age))) p.age = clamp(Math.round(Number(patch.age)), 15, 42);
       if (POSITIONS.includes(patch.position)) p.position = patch.position;
       if (Array.isArray(patch.at) && patch.at.length === ATTRS.length) p.at = patch.at.map((v) => clamp(Math.round(Number(v) || 1), 1, 20));
+      if (Array.isArray(patch.atx) && patch.atx.length === ATTRS.length) p.atx = patch.atx.map((v) => (Number.isFinite(Number(v)) && v !== null ? clamp(Math.round(Number(v)), 1, 99) : null)); // 2.42
       p.ovr = clamp(ovrFromAttrs(p.at, p.position), 25, 99);
       if (Number.isFinite(Number(patch.potential))) p.potential = clamp(Math.round(Number(patch.potential)), 25, 99);
       p.potential = Math.max(p.potential, p.ovr);

@@ -1,5 +1,6 @@
 // FM-Lite · ui/panels/TrainingPlan.jsx (2.21)
 // The weekly plan (five sessions + intensity), match preparation and unit coaches.
+import { attrScale100, showVal } from '../attrDisplay.js';
 import { CalendarDays, Crosshair, Dumbbell, GraduationCap } from 'lucide-react';
 import { INTENSITY, POSITIONS, PREP_FOCI, PRESET_PLANS, TRAINING_SESSIONS, matchPrepFor, planSchedule } from '../../game/config.js';
 import { getNextUserFixture } from '../../game/selectors.js';
@@ -89,7 +90,7 @@ export function TrainingPlanPanel({ state, dispatch, ui }) {
             <ul className="space-y-2">
               {coaches.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-white/[0.03] px-3 py-2 ring-1 ring-inset ring-white/[0.06]">
-                  <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-medium text-slate-100">{c.name}</span><span className="block text-[11.5px] text-slate-500">Coaching {roleRating(c, 'coach').toFixed(0)}/20 · {staffEffectText('coach', roleRating(c, 'coach'))}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-medium text-slate-100">{c.name}</span><span className="block text-[11.5px] text-slate-500">Coaching {showVal(roleRating(c, 'coach').toFixed(0))}{attrScale100() ? '' : '/20'} · {staffEffectText('coach', roleRating(c, 'coach'))}</span></span>
                   <Segmented size="sm" options={['All', 'DEF', 'MID', 'FWD']} value={units[c.id] || 'All'} onChange={(v) => dispatch({ type: 'ASSIGN_COACH', payload: { personId: c.id, unit: v } })} />
                 </li>
               ))}

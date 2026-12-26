@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Tactics.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { showAttr, showVal } from '../attrDisplay.js';
 import { FORMATION_HELP, TACTIC_HELP } from '../../game/tacticsHelp.js';
 import { AssistantPanel } from '../panels/Assistant.jsx';
 import { MatchPlansPanel, StylesPanel, TacticSlotsPanel } from '../panels/TacticsExtras.jsx';
@@ -192,7 +193,7 @@ export function PlayerInstructionsPanel({ state, t, p, slot, dispatch }) {
             <div key={k}>
               <div className="flex items-center justify-between text-[11px] text-slate-400">
                 <span className="flex items-center">{def.label}<InfoTip title={def.label} text={`Leans on his ${ATTRS[AI[def.attr]][1].toLowerCase()}.`} options={{ Normal: 'His role decides.', ...def.hint }} current={cur} /></span>
-                <span className="tabular-nums">{ATTRS[AI[def.attr]][1]} <span className={`font-bold ${attrTone(p.at ? p.at[AI[def.attr]] : 10)}`}>{p.at ? p.at[AI[def.attr]] : '?'}</span></span>
+                <span className="tabular-nums">{ATTRS[AI[def.attr]][1]} <span className={`font-bold ${attrTone(p.at ? p.at[AI[def.attr]] : 10)}`}>{p.at ? showAttr(p, AI[def.attr]) : '?'}</span></span>
               </div>
               <div className="mt-0.5 flex gap-0.5 rounded-md border border-slate-700 bg-slate-950/60 p-0.5">
                 {def.options.map((o) => (
@@ -207,7 +208,7 @@ export function PlayerInstructionsPanel({ state, t, p, slot, dispatch }) {
         <div>
           <div className="flex items-center justify-between text-[11px] text-slate-400">
             <span>Tight-mark{oppId ? ` (vs ${state.clubs[oppId].short})` : ''}</span>
-            <span>Marking <span className={`font-bold ${attrTone(p.at ? p.at[AI.marking] : 10)}`}>{p.at ? p.at[AI.marking] : '?'}</span></span>
+            <span>Marking <span className={`font-bold ${attrTone(p.at ? p.at[AI.marking] : 10)}`}>{p.at ? showAttr(p, AI.marking) : '?'}</span></span>
           </div>
           <select value={x.mark || ''} onChange={(e) => set('mark', e.target.value || null)}
             className="mt-0.5 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100">
@@ -319,9 +320,9 @@ export function SetPiecesPanel({ state, dispatch, ui }) {
         <span className="mb-1 flex items-center justify-between text-[11px] text-slate-400">{label}{chosen && !onPitch && <span className="text-amber-300">not in XI: auto picks</span>}</span>
         <select value={sp[key] || ''} onChange={(e) => set({ [key]: e.target.value || null })}
           className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none">
-          <option value="">Auto{auto ? ` (${surname(auto.name)} ${skill(auto, kind).toFixed(0)})` : ''}</option>
+          <option value="">Auto{auto ? ` (${surname(auto.name)} ${showVal(skill(auto, kind))})` : ''}</option>
           {squad.slice().sort((a, b) => skill(b, kind) - skill(a, kind)).map((p) => (
-            <option key={p.id} value={p.id}>{p.name} — {skill(p, kind).toFixed(1)}{xi.some((x) => x.id === p.id) ? '' : ' (not in XI)'}</option>
+            <option key={p.id} value={p.id}>{p.name} — {showVal(skill(p, kind))}{xi.some((x) => x.id === p.id) ? '' : ' (not in XI)'}</option>
           ))}
         </select>
       </label>
@@ -342,7 +343,7 @@ export function SetPiecesPanel({ state, dispatch, ui }) {
                 <li key={p.id} className="flex items-center gap-2">
                   <PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} />
                   <span className="min-w-0 flex-1 truncate"><PlayerName p={p} ui={ui} /></span>
-                  <span className={`inline-flex w-7 justify-center rounded py-px font-bold tabular-nums ring-1 ${attrTile(Math.round(aerialOf(p.at)))}`}>{aerialOf(p.at).toFixed(0)}</span>
+                  <span className={`inline-flex w-7 justify-center rounded py-px font-bold tabular-nums ring-1 ${attrTile(Math.round(aerialOf(p.at)))}`}>{showVal(aerialOf(p.at))}</span>
                 </li>
               ))}
             </ul>

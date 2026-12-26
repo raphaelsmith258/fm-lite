@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Search.jsx (2.33): search every player in the game, with saved searches.
+import { attrScale100, showVal } from '../attrDisplay.js';
 import { scaled } from '../../game/moneyScale.js';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Bookmark, BookmarkCheck, GitCompare, RotateCcw, Save, SearchIcon, SlidersHorizontal, X } from 'lucide-react';
@@ -64,7 +65,7 @@ export function SearchTab({ state, dispatch, ui }) {
             {(f.attrs || []).map((a, i) => (
               <div key={i} className="mb-1.5 flex gap-1.5">
                 <select className={input} value={a.key} onChange={(e) => set({ attrs: f.attrs.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)) })}>{ATTRS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                <input type="number" min={1} max={20} className={`${input} w-16`} value={a.min} onChange={(e) => set({ attrs: f.attrs.map((x, j) => (j === i ? { ...x, min: Number(e.target.value) || 0 } : x)) })} />
+                <input type="number" min={1} max={attrScale100() ? 99 : 20} className={`${input} w-16`} value={showVal(a.min)} onChange={(e) => set({ attrs: f.attrs.map((x, j) => (j === i ? { ...x, min: attrScale100() ? Math.round((Number(e.target.value) || 0) / 5) : Number(e.target.value) || 0 } : x)) })} />
                 <button type="button" aria-label="Remove attribute filter" className="px-1 text-slate-500 hover:text-rose-300" onClick={() => set({ attrs: f.attrs.filter((_, j) => j !== i) })}><X className="h-4 w-4" /></button>
               </div>
             ))}

@@ -2,7 +2,8 @@
 // A small tray follows the manager around the game; "Compare" opens the full view.
 import { useState } from 'react';
 import { GitCompare, X } from 'lucide-react';
-import { ATTR_GROUPS, attrTile } from '../../game/engine/match.js';
+import { AI, ATTR_GROUPS, attrTile } from '../../game/engine/match.js';
+import { showAttr, showVal } from '../attrDisplay.js';
 import { NATIONS } from '../../game/config.js';
 import { compareRows, playerView, radarOf } from '../../game/systems/search.js';
 import { formatMoney } from '../../game/utils.js';
@@ -34,7 +35,7 @@ export function CompareTray({ state, dispatch, ui }) {
   );
 }
 
-const range = (r) => (!r ? '?' : r[0] === r[1] ? String(r[0]) : `${r[0]}–${r[1]}`);
+const range = (r) => (!r ? '?' : r[0] === r[1] ? String(showVal(r[0])) : `${showVal(r[0])}–${showVal(r[1])}`);
 const mid = (r) => (r ? (r[0] + r[1]) / 2 : -1);
 
 export function CompareModal({ state, players, dispatch, ui, onClose }) {
@@ -102,7 +103,7 @@ export function CompareModal({ state, players, dispatch, ui, onClose }) {
                   {r.cells.map((c, i) => (
                     <span key={i} className="flex items-center gap-1">
                       {c && c[0] === c[1]
-                        ? <span className={`inline-flex w-7 justify-center rounded py-px font-bold tabular-nums ring-1 ${attrTile(c[0])} ${r.best.includes(i) ? 'outline outline-1 outline-offset-1 outline-emerald-300/70' : ''}`}>{c[0]}</span>
+                        ? <span className={`inline-flex w-7 justify-center rounded py-px font-bold tabular-nums ring-1 ${attrTile(c[0])} ${r.best.includes(i) ? 'outline outline-1 outline-offset-1 outline-emerald-300/70' : ''}`}>{showAttr(players[i], AI[r.key]) ?? showVal(c[0])}</span>
                         : <span className={`inline-flex min-w-[2.75rem] justify-center rounded border border-dashed py-px text-[11px] tabular-nums ${c ? 'border-slate-600 text-slate-300' : 'border-slate-700 text-slate-600'} ${r.best.includes(i) ? 'border-emerald-300/70' : ''}`}>{range(c)}</span>}
                     </span>
                   ))}

@@ -1,4 +1,5 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { showAttr } from '../attrDisplay.js';
 import { AssistantAdvice } from '../panels/Assistant.jsx';
 import { OppositionInstructions } from '../panels/TacticsExtras.jsx';
 import { AlertTriangle, Award, Check, CheckCircle2, Info, Wand2, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
@@ -65,7 +66,7 @@ export function oppositionTips(state, report) {
     const markers = report.them.rows.filter((r) => r.role === 'DEF' || r.label === 'DM').sort((a, b) => (b.a ? b.a[AI.marking] : 0) - (a.a ? a.a[AI.marking] : 0));
     const marker = markers[0] && markers[0].p;
     const already = report.them.rows.some((r) => piOf(t, r.p.id).mark === danger.id);
-    if (marker) add({ id: 'mark', kind: 'danger', what: `${danger.name} is their danger man`, advice: `Tight-mark him with ${surname(marker.name)} (marking ${marker.at ? marker.at[AI.marking] : '?'}).`, ok: already, fix: { pi: { playerId: marker.id, key: 'mark', value: danger.id } } });
+    if (marker) add({ id: 'mark', kind: 'danger', what: `${danger.name} is their danger man`, advice: `Tight-mark him with ${surname(marker.name)} (marking ${marker.at ? showAttr(marker, AI.marking) : '?'}).`, ok: already, fix: { pi: { playerId: marker.id, key: 'mark', value: danger.id } } });
   }
   if (P.atDuties > 4) add({ id: 'duties', kind: 'danger', what: `${P.atDuties} of your players are on Attack duty`, advice: 'You will be open to counter-attacks. Two to four is the usual balance.', ok: false, fix: null });
   return tips;

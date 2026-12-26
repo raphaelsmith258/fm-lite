@@ -1,4 +1,5 @@
 // FM-Lite · ui/primitives.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { attrLegend, showAttr, showVal } from './attrDisplay.js';
 import { KNOW, attrRange, knowledgeOf } from '../game/systems/knowledge.js';
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, ChevronsDown, FolderOpen, GitCompare, Upload, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -377,12 +378,12 @@ export const hashStr = (str) => { let h = 0; for (let i = 0; i < str.length; i +
 
 /** FM-style attribute columns. Unscouted players show a 3-point range instead of the exact value. */
 /** One attribute value as an FM colour-tier tile (or a scouting range when he hasn't been scouted). */
-export function AttrTile({ v, known, seed = 0, k = KNOW.ATTRS_AT }) {
-  if (known) return <span className={`inline-flex w-7 shrink-0 justify-center rounded py-px text-xs font-bold tabular-nums ring-1 ${attrTile(v)}`}>{v}</span>;
+export function AttrTile({ v, show = null, known, seed = 0, k = KNOW.ATTRS_AT }) {
+  if (known) return <span className={`inline-flex w-7 shrink-0 justify-center rounded py-px text-xs font-bold tabular-nums ring-1 ${attrTile(v)}`}>{show ?? showVal(v)}</span>;
   // 2.25: hidden until we know him reasonably well, then a range that narrows with knowledge.
   if (k < KNOW.ATTRS_AT) return <span title={`Hidden: we need to know ${KNOW.ATTRS_AT}% about him (now ${k}%)`} className="inline-flex w-11 shrink-0 justify-center rounded border border-dashed border-slate-700 py-px text-[11px] font-semibold text-slate-600">?</span>;
   const [lo, hi] = attrRange(v, k, seed);
-  return <span className={`inline-flex w-11 shrink-0 justify-center rounded border border-dashed border-slate-600 py-px text-[11px] font-semibold tabular-nums ${attrTone(Math.round((lo + hi) / 2))}`}>{lo}–{hi}</span>;
+  return <span className={`inline-flex w-11 shrink-0 justify-center rounded border border-dashed border-slate-600 py-px text-[11px] font-semibold tabular-nums ${attrTone(Math.round((lo + hi) / 2))}`}>{showVal(lo)}–{showVal(hi)}</span>;
 }
 
 /** FM-style 3-column 1–20 attribute grid: Technical (or Goalkeeping), Mental, Physical. */
@@ -395,7 +396,7 @@ export function AttributesPanel({ p, known, k = KNOW.ATTRS_AT }) {
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Attributes</span>
         <span className="flex flex-wrap items-center gap-1 text-[10px]">
-          {[['1–5', 1], ['6–10', 8], ['11–15', 13], ['16–17', 16], ['18–20', 19]].map(([lab, v]) => (
+          {attrLegend().map(([lab, v]) => (
             <span key={lab} className={`rounded px-1.5 py-px font-semibold ring-1 ${attrTile(v)}`}>{lab}</span>
           ))}
         </span>
@@ -407,7 +408,7 @@ export function AttributesPanel({ p, known, k = KNOW.ATTRS_AT }) {
             {ATTRS.map(([key, label, grp], i) => (grp !== g ? null : (
               <div key={key} className="flex items-center justify-between gap-2 py-[3px] text-sm">
                 <span className={`truncate ${ROLE_WEIGHTS[p.position][key] ? 'font-medium text-slate-100' : 'text-slate-400'}`}>{label}</span>
-                <AttrTile v={p.at[i]} known={known} k={k} seed={h + i * 5} />
+                <AttrTile v={p.at[i]} show={showAttr(p, i)} known={known} k={k} seed={h + i * 5} />
               </div>
             )))}
           </div>
@@ -526,12 +527,12 @@ export function ComparePanel({ state, p, others, onClose }) {
                   if (grp !== g) return null;
                   const a = val(p, knownP, i);
                   const b = val(q, knownQ, i);
-                  const diff = a !== null && b !== null ? a - b : null;
+                  const diff = a !== null && b !== null ? showAttr(p, i) - showAttr(q, i) : null;
                   return (
                     <div key={key} className="flex items-center gap-1.5 py-[3px] text-xs">
-                      {a !== null ? <span className={`inline-flex w-6 justify-center rounded py-px font-bold tabular-nums ring-1 ${attrTile(a)}`}>{a}</span> : <span className="w-6 text-center text-slate-600">?</span>}
+                      {a !== null ? <span className={`inline-flex w-6 justify-center rounded py-px font-bold tabular-nums ring-1 ${attrTile(a)}`}>{showAttr(p, i)}</span> : <span className="w-6 text-center text-slate-600">?</span>}
                       <span className="min-w-0 flex-1 truncate text-center text-slate-400">{label}</span>
-                      {b !== null ? <span className={`inline-flex w-6 justify-center rounded py-px font-bold tabular-nums ring-1 ${attrTile(b)}`}>{b}</span> : <span className="w-6 text-center text-slate-600">?</span>}
+                      {b !== null ? <span className={`inline-flex w-6 justify-center rounded py-px font-bold tabular-nums ring-1 ${attrTile(b)}`}>{showAttr(q, i)}</span> : <span className="w-6 text-center text-slate-600">?</span>}
                       <span className={`w-6 text-right font-semibold tabular-nums ${diff === null || diff === 0 ? 'text-slate-600' : diff > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{diff === null ? '' : diff > 0 ? `+${diff}` : diff}</span>
                     </div>
                   );

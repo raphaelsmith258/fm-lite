@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/scouting.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { showAttr } from '../attrScale.js';
 import { M } from '../moneyScale.js';
 import { transferReaction } from './fans.js';
 import { book } from './money.js';
@@ -326,10 +327,10 @@ export function briefComparison(s, b, p) {
 export function scoutNotes(p, dp) {
   if (!p.at) return { pros: [], cons: [] };
   const w = ROLE_WEIGHTS[DPOS[dp].group];
-  const rel = ATTRS.map(([k, label], i) => ({ label, v: p.at[i], w: w[k] || 0 })).filter((x) => x.w);
-  const pros = rel.filter((x) => x.v >= 14).sort((a, b) => b.v * b.w - a.v * a.w).slice(0, 3).map((x) => `${x.label} ${x.v}`);
-  const cons = rel.filter((x) => x.v <= 9).sort((a, b) => a.v * b.w - b.v * a.w).slice(0, 2).map((x) => `${x.label} ${x.v}`);
-  if (p.at[AI.pace] >= 16 && !pros.some((x) => x.startsWith('Pace'))) pros.push(`Pace ${p.at[AI.pace]}`);
+  const rel = ATTRS.map(([k, label], i) => ({ label, i, v: p.at[i], w: w[k] || 0 })).filter((x) => x.w);
+  const pros = rel.filter((x) => x.v >= 14).sort((a, b) => b.v * b.w - a.v * a.w).slice(0, 3).map((x) => `${x.label} ${showAttr(p, x.i)}`);
+  const cons = rel.filter((x) => x.v <= 9).sort((a, b) => a.v * b.w - b.v * a.w).slice(0, 2).map((x) => `${x.label} ${showAttr(p, x.i)}`);
+  if (p.at[AI.pace] >= 16 && !pros.some((x) => x.startsWith('Pace'))) pros.push(`Pace ${showAttr(p, AI.pace)}`); // 2.42: on the screen's scale
   return { pros: pros.slice(0, 3), cons };
 }
 

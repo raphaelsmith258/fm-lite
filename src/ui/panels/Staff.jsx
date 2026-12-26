@@ -1,5 +1,6 @@
 // FM-Lite · ui/panels/Staff.jsx
 // FM-style backroom staff (2.3): your staff by post, a staff search with the job market, and staff profiles.
+import { scaleLabel, showVal } from '../attrDisplay.js';
 import { TraitBadge } from './Assistant.jsx';
 import { STAFF_TRAITS, staffTrait } from '../../game/systems/staffplus.js';
 import { ClipboardList, Dumbbell, Hand, HeartPulse, Search, Sprout, Stethoscope, Telescope, UserCog, UserMinus, UserPlus } from 'lucide-react';
@@ -72,7 +73,7 @@ export function StaffPanel({ state, dispatch, ui }) {
                     <td className="px-2 py-2">{post}</td>
                     <td className="px-2 py-2"><button type="button" className="text-left font-semibold text-slate-100 hover:text-emerald-300" onClick={() => ui.openStaff(p.id)}>{flag(p)} {p.name}</button><TraitBadge person={p} />{p.exPlayerOf && <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200" title="A former player of your club: he'll join for 30% less">Ex-player</span>}{p.unsettled && <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200">Unsettled</span>} <span className="text-xs text-slate-500">{p.age}</span></td>
                     <td className="px-2 py-2"><StaffStars rating={r} /></td>
-                    <td className="px-2 py-2 text-xs text-slate-400">{keyAttrs(role).slice(0, 3).map((k) => <span key={k} className="mr-2 whitespace-nowrap">{attrLabel[k].split(' ')[0]} <b className={attrTone(p.attrs[k])}>{p.attrs[k]}</b></span>)}</td>
+                    <td className="px-2 py-2 text-xs text-slate-400">{keyAttrs(role).slice(0, 3).map((k) => <span key={k} className="mr-2 whitespace-nowrap">{attrLabel[k].split(' ')[0]} <b className={attrTone(p.attrs[k])}>{showVal(p.attrs[k])}</b></span>)}</td>
                     <td className="px-2 py-2 text-xs text-slate-300">{staffEffectText(role, r)}</td>
                     <td className="whitespace-nowrap px-2 py-2 tabular-nums text-slate-300">{formatMoney(p.wage)}/wk</td>
                     <td className={`whitespace-nowrap px-2 py-2 text-xs ${lastYear ? 'font-semibold text-amber-300' : 'text-slate-400'}`}>{lastYear ? 'Ends this season' : `Until S${p.contractEnd}`}</td>
@@ -92,7 +93,7 @@ export function StaffPanel({ state, dispatch, ui }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Ability is how good each person is in their post (stars, from 1–20 attributes). Coaches drive player development, the goalkeeping coach develops keepers, the physio and fitness coach handle injuries and recovery, the head of youth lifts academy intakes, the assistant helps new tactics sink in, and scouts judge players. Every club has the same posts, so rivals' staff matter too.</p>
+      <p className="mt-2 text-[11px] text-slate-500">Ability is how good each person is in their post (stars, from {scaleLabel()} attributes). Coaches drive player development, the goalkeeping coach develops keepers, the physio and fitness coach handle injuries and recovery, the head of youth lifts academy intakes, the assistant helps new tactics sink in, and scouts judge players. Every club has the same posts, so rivals' staff matter too.</p>
       {search && <StaffSearchModal state={state} dispatch={dispatch} ui={ui} initialRole={search === 'any' ? 'coach' : search} onClose={() => setSearch(null)} />}
     </Panel>
   );
@@ -142,7 +143,7 @@ export function StaffSearchModal({ state, dispatch, ui, initialRole, onClose }) 
                   <td className="px-2 py-1.5 text-slate-400">{p.age}</td>
                   <td className="px-2 py-1.5 text-xs text-slate-400">{from ? from.name : 'Free agent'}</td>
                   <td className="px-2 py-1.5"><StaffStars rating={r} /></td>
-                  <td className="px-2 py-1.5 text-xs text-slate-400">{keyAttrs(role).slice(0, 3).map((k) => <span key={k} className="mr-2 whitespace-nowrap">{attrLabel[k].split(' ')[0]} <b className={attrTone(p.attrs[k])}>{p.attrs[k]}</b></span>)}</td>
+                  <td className="px-2 py-1.5 text-xs text-slate-400">{keyAttrs(role).slice(0, 3).map((k) => <span key={k} className="mr-2 whitespace-nowrap">{attrLabel[k].split(' ')[0]} <b className={attrTone(p.attrs[k])}>{showVal(p.attrs[k])}</b></span>)}</td>
                   <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{formatMoney(ask)}/wk</td>
                   <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-slate-400">{fee ? formatMoney(fee) : '—'}</td>
                   <td className="px-2 py-1.5 text-right">
@@ -186,7 +187,7 @@ export function StaffProfileModal({ state, personId, ui, onClose }) {
             <div key={k} className="flex items-center gap-2 py-0.5 text-sm">
               <span className="w-44 shrink-0 text-slate-300">{label}</span>
               <div className="h-1.5 min-w-[48px] flex-1 overflow-hidden rounded bg-slate-800"><div className={`h-full rounded ${p.attrs[k] >= 16 ? 'bg-emerald-400' : p.attrs[k] >= 12 ? 'bg-lime-400' : p.attrs[k] >= 8 ? 'bg-slate-400' : 'bg-rose-400'}`} style={{ width: `${p.attrs[k] * 5}%` }} /></div>
-              <b className={`w-6 shrink-0 text-right tabular-nums ${attrTone(p.attrs[k])}`}>{p.attrs[k]}</b>
+              <b className={`w-6 shrink-0 text-right tabular-nums ${attrTone(p.attrs[k])}`}>{showVal(p.attrs[k])}</b>
             </div>
           ))}
         </div>

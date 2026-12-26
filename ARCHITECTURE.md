@@ -757,6 +757,13 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `InfoTip` (primitives): an (i) that opens on hover or tap. It is drawn in a portal with fixed position, so no panel can cover it, and flips above near the bottom of the screen. It highlights the current option. `Panel` takes `info`. Marks on: formation, mentality, the six instructions, pressing, familiarity, role, duty, player instructions (each with every option's hint), set pieces, tactical style, saved tactics, in-game plans, opposition instructions.
 - Results change (new formation choices and characters): FINGERPRINT 845a66eb6ace15e1, RESULTS d1b9f3e408056d47 (batch PASS).
 
+
+### 2.42 1–100 attributes and a wider Training screen
+- `game/attrScale.js` (re-exported by `ui/attrDisplay.js`): attributes are shown on 1–100 (Settings → Attribute scale switches back to 1–20; `prefs.attrScale`, set via `setAttrScale` in App). The game still uses 1–20, so nothing plays differently: FINGERPRINT/RESULTS are unchanged from 2.41. `attr100(p, i)`: a database player's exact value (`p.atx`, 1–100), kept within internal value ±2/5 (so training changes still show); others get a steady hash-based value inside the band. `showVal` converts plain 1–20 numbers (ranges, staff, aerial ability, set-piece skill); `attrLegend` gives the tier legend. Tone/tile colours still take the internal value.
+- Databases: any attribute above 20 in a file means the file uses 1–100 (stored as round(v/5), plus `atx`). Exports write 1–100. The real database now carries the player list's own 1–100 values (same internal values as before).
+- Converted: profile tiles and scouting ranges, both compare views, tactics player instructions, tight-marking, set-piece takers and aerial list, captain pickers, pre-match marking advice, scout notes, staff attributes, coach and youth-eye ratings, the Editor (edits keep the exact value) and the Search attribute filter.
+- Training: Individual Development was squeezed into the 320px column because a scroll anchor sat first in the grid. It is now full width, with the focus guide and last report side by side below.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

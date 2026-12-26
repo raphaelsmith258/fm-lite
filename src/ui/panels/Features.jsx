@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { showAttr } from '../attrDisplay.js';
 import { M } from '../../game/moneyScale.js';
 import { NationalJobPanel, NationsLeaguePanel, SummerPanel, TournamentPanel } from './Intl.jsx';
 import { CareerArc, RetirementsPanel } from './Lifecycle.jsx';
@@ -44,13 +45,13 @@ export function DressingRoomView({ state, dispatch, ui }) {
           <label className="block"><span className="mb-1 block text-xs uppercase tracking-wider text-slate-400">Captain</span>
             <select value={club.tactics.captain || ''} onChange={(e) => dispatch({ type: 'SET_CAPTAINS', payload: { captain: e.target.value || null } })} className={sel}>
               <option value="">Let the assistant choose</option>
-              {squad.map((p) => <option key={p.id} value={p.id}>{p.name} · Leadership {p.at ? p.at[AI.leadership] : '?'}</option>)}
+              {squad.map((p) => <option key={p.id} value={p.id}>{p.name} · Leadership {p.at ? showAttr(p, AI.leadership) : '?'}</option>)}
             </select>
           </label>
           <label className="block"><span className="mb-1 block text-xs uppercase tracking-wider text-slate-400">Vice-captain</span>
             <select value={club.tactics.vice || ''} onChange={(e) => dispatch({ type: 'SET_CAPTAINS', payload: { vice: e.target.value || null } })} className={sel}>
               <option value="">None</option>
-              {squad.filter((p) => p.id !== club.tactics.captain).map((p) => <option key={p.id} value={p.id}>{p.name} · Leadership {p.at ? p.at[AI.leadership] : '?'}</option>)}
+              {squad.filter((p) => p.id !== club.tactics.captain).map((p) => <option key={p.id} value={p.id}>{p.name} · Leadership {p.at ? showAttr(p, AI.leadership) : '?'}</option>)}
             </select>
           </label>
           <p className="text-[11px] text-slate-500">The captain's Leadership lifts the team in matches. A happy captain lifts squad morale each week. Taking the armband away from someone upsets him.</p>

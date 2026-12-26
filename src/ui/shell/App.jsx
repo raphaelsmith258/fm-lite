@@ -1,5 +1,6 @@
 // FM-Lite · ui/shell/App.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { setMoneyScale } from '../../game/moneyScale.js';
+import { setAttrScale } from '../attrDisplay.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { Activity, ArrowLeftRight, Handshake, ArrowUpRight, BookmarkPlus, Building2, Calendar, Check, ChevronLeft, ChevronRight, ChevronsDown, ClipboardList, Dumbbell, FileSignature, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home, Landmark, Mail, MailOpen, Medal, MessageSquare, Play, PlusCircle, Repeat, Search, Shield, Stethoscope, Telescope, Timer, Trophy, UserCog, Users, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -1506,6 +1507,7 @@ export default function FootballManagerGame() {
   const openMessage = useCallback((id) => { setFocusMessageId(id); navPush({ tab: 'messages' }); }, [navPush]);
   const [clubViewId, setClubViewId] = useState(null);
   const [prefs, setPrefs] = useUiPrefs();
+  setAttrScale(prefs); // 2.42: attributes on 1–100 (or 1–20)
   const [liveMatch, setLiveMatch] = useState(null);
   const [liveVenue, setLiveVenue] = useState(null); // 2.11: the ground for the 3D view
   const [preMatchOpen, setPreMatchOpen] = useState(false);

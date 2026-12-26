@@ -49,9 +49,9 @@ export function useUiPrefs() {
     try {
       const raw = JSON.parse(window.localStorage.getItem(UI_PREFS_KEY) || '{}');
       const bookmarks = Array.isArray(raw.bookmarks) ? raw.bookmarks.filter((k) => BOOKMARK_TARGETS[k]).slice(0, MAX_BOOKMARKS) : DEFAULT_BOOKMARKS;
-      return { bookmarks, density: raw.density === 'compact' ? 'compact' : 'detailed', ratingStyle: raw.ratingStyle === 'numbers' ? 'numbers' : 'stars' };
+      return { bookmarks, density: raw.density === 'compact' ? 'compact' : 'detailed', ratingStyle: raw.ratingStyle === 'numbers' ? 'numbers' : 'stars', attrScale: raw.attrScale === '20' ? '20' : '100' };
     } catch (e) {
-      return { bookmarks: DEFAULT_BOOKMARKS, density: 'detailed', ratingStyle: 'stars' };
+      return { bookmarks: DEFAULT_BOOKMARKS, density: 'detailed', ratingStyle: 'stars', attrScale: '100' };
     }
   });
   const update = useCallback((patch) => setPrefs((p) => {
@@ -329,6 +329,15 @@ export function GameMenu({ actions, dispatch, prefs, setPrefs }) {
                   <button key={val} type="button" role="menuitemradio" aria-checked={prefs.ratingStyle === val} onClick={() => setPrefs({ ratingStyle: val })}
                     className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${prefs.ratingStyle === val ? 'bg-emerald-500 text-slate-950' : 'border border-slate-700 text-slate-300 hover:bg-slate-800'}`}>
                     {val === 'stars' && <Star className="h-3 w-3" fill="currentColor" />}{label}
+                  </button>
+                ))}
+              </div>
+              <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Settings · Attribute scale</div>
+              <div className="flex gap-1 px-1.5 pb-1" role="group" aria-label="Attribute scale">
+                {[['100', '1–100'], ['20', '1–20']].map(([val, label]) => (
+                  <button key={val} type="button" role="menuitemradio" aria-checked={(prefs.attrScale || '100') === val} onClick={() => setPrefs({ attrScale: val })}
+                    className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${(prefs.attrScale || '100') === val ? 'bg-emerald-500 text-slate-950' : 'border border-slate-700 text-slate-300 hover:bg-slate-800'}`}>
+                    {label}
                   </button>
                 ))}
               </div>

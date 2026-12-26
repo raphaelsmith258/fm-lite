@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Editor.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { attrScale100, showAttr } from '../attrDisplay.js';
 import { Check, Download, Upload, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CONFIG, NATIONS, POSITIONS, divShort } from '../../game/config.js';
@@ -33,10 +34,10 @@ export function EditorModal({ state, dispatch, ui, onClose }) {
       lastAdded.current = state.editorLastAdded;
       const np = state.players[state.editorLastAdded];
       setPlayerId(np.id);
-      setDraft({ name: np.name, age: np.age, position: np.position, potential: np.potential, at: np.at.slice() });
+      setDraft({ id: np.id, name: np.name, age: np.age, position: np.position, potential: np.potential, at: np.at.slice(), atx: np.atx ? np.atx.slice() : null });
     }
   }, [state.editorLastAdded, state.players]);
-  const selectPlayer = (p) => { setPlayerId(p.id); setDraft({ name: p.name, age: p.age, position: p.position, potential: p.potential, at: p.at.slice() }); };
+  const selectPlayer = (p) => { setPlayerId(p.id); setDraft({ id: p.id, name: p.name, age: p.age, position: p.position, potential: p.potential, at: p.at.slice(), atx: p.atx ? p.atx.slice() : null }); };
   const selectClub = (c) => { setClubId(c.id); setClubDraft({ name: c.name, short: c.short, primary: c.primary, secondary: c.secondary, reputation: c.reputation }); setPlayerId(null); setDraft(null); };
   const draftOvr = draft ? ovrFromAttrs(draft.at, draft.position) : 0;
   const min = clubId === state.userClubId ? CONFIG.MIN_SQUAD : CONFIG.AI_MIN_SQUAD;
@@ -91,8 +92,15 @@ export function EditorModal({ state, dispatch, ui, onClose }) {
                       {ATTRS.map(([key, label, grp], i) => (grp !== g ? null : (
                         <label key={key} className="flex items-center justify-between gap-2 py-0.5 text-sm">
                           <span className={`truncate ${ROLE_WEIGHTS[draft.position][key] ? 'text-slate-100' : 'text-slate-400'}`}>{label}</span>
-                          <input type="number" min={1} max={20} value={draft.at[i]}
-                            onChange={(e) => { const at = draft.at.slice(); at[i] = clamp(Math.round(Number(e.target.value) || 1), 1, 20); setDraft({ ...draft, at }); }}
+                          <input type="number" min={1} max={attrScale100() ? 99 : 20} value={showAttr(draft, i)}
+                            onChange={(e) => {
+                              // 2.42: on the 1–100 scale the exact value is kept (atx); the game uses value / 5.
+                              const at = draft.at.slice();
+                              const atx = draft.atx ? draft.atx.slice() : draft.at.map((_, k) => showAttr(draft, k));
+                              if (attrScale100()) { const n = clamp(Math.round(Number(e.target.value) || 1), 1, 99); atx[i] = n; at[i] = clamp(Math.round(n / 5), 1, 20); }
+                              else { at[i] = clamp(Math.round(Number(e.target.value) || 1), 1, 20); atx[i] = null; }
+                              setDraft({ ...draft, at, atx });
+                            }}
                             className={`w-14 rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-right text-sm font-bold tabular-nums ${attrTone(draft.at[i])}`} />
                         </label>
                       )))}
