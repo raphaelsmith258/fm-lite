@@ -6,13 +6,11 @@
 //   Simulated with hash-based randomness so it never shifts the club game's random stream.
 // - The national team job: rival nations offer the manager their job (alongside the club job). He picks the
 //   squad for breaks and tournaments; results move his reputation; a poor run gets him sacked.
-import { NAME_POOLS, NATIONS, NATION_CODES } from '../config.js';
+import { INTL_CODES, NAME_POOLS, NATIONS, confedOf } from '../config.js';
 import { clamp, hashUnit } from '../utils.js';
 
 // ---------- shared helpers ----------
 
-export const TOURNEY_SIZE = { groups: 3, perGroup: 4 };
-export const tourneyName = (season) => (season % 2 === 0 ? 'World Cup' : 'Confederations Cup'); // 2.34.1: real names
 
 /** Poisson draw from a hash key (no Math.random). */
 export function hashPoisson(lam, key) {
@@ -82,7 +80,7 @@ export function leagueTable(d) {
 /** Called for every break match. */
 export function recordLeagueMatch(d, res) {
   if (!d.intl.league || d.intl.league.season !== d.calendar.season) {
-    d.intl.league = { season: d.calendar.season, table: Object.fromEntries(NATION_CODES.map((c) => [c, { p: 0, w: 0, dr: 0, l: 0, gf: 0, ga: 0, pts: 0 }])) };
+    d.intl.league = { season: d.calendar.season, table: Object.fromEntries(INTL_CODES.filter((c) => confedOf(c) === 'UEFA').map((c) => [c, { p: 0, w: 0, dr: 0, l: 0, gf: 0, ga: 0, pts: 0 }])) };
   }
   const t = d.intl.league.table;
   [[res.home, res.hg, res.ag], [res.away, res.ag, res.hg]].forEach(([c, f, a]) => {
@@ -138,7 +136,7 @@ export function natJobOffers(d, pushInbox) {
   const rep = d.manager.reputation;
   if (rep < 50) return;
   const season = d.calendar.season;
-  const vacant = NATION_CODES.filter((c) => hashUnit(`vac:${c}:${season}`) < 0.3)
+  const vacant = INTL_CODES.filter((c) => hashUnit(`vac:${c}:${season}`) < 0.3)
     .filter((c) => NATIONS[c].base <= rep + 25)
     .filter((c) => !(d.intl.sackedBy && d.intl.sackedBy.nation === c && season - d.intl.sackedBy.season < 3));
   if (!vacant.length) return;
@@ -194,7 +192,59 @@ export function natBreakReminder(d, pushInbox) {
   pushInbox(d, { id, category: 'board', title: `${NATIONS[job.nation].name}: squad for the international break`, body: `The international break starts in ${next - d.calendar.day} days. ${job.picks ? 'Your saved squad will be used (injured players replaced by your assistant).' : 'You have not picked a squad: your assistant will pick the best 23.'} Check it in Internationals.` });
 }
 
-// ---------- the summer tournament ----------
+// ---------- the international calendar (2.38) ----------
+
+/** Real tournaments, on a four-year cycle (by season number). */
+export const TOURNAMENTS = {
+  wc: { name: 'FIFA World Cup', teams: 48, groups: 12, honour: 'World Cup' },
+  euro: { name: 'UEFA European Championship', short: 'Euros', confeds: ['UEFA'], teams: 24, groups: 6, honour: 'European Championship' },
+  copa: { name: 'Copa América', confeds: ['CONMEBOL'], guests: { CONCACAF: 6 }, teams: 16, groups: 4, honour: 'Copa América' },
+  afcon: { name: 'Africa Cup of Nations', short: 'AFCON', confeds: ['CAF'], teams: 8, groups: 2, honour: 'Africa Cup of Nations' },
+  asia: { name: 'AFC Asian Cup', confeds: ['AFC'], teams: 8, groups: 2, honour: 'Asian Cup' },
+  gold: { name: 'CONCACAF Gold Cup', confeds: ['CONCACAF'], teams: 6, groups: 2, honour: 'Gold Cup' },
+  unl: { name: 'UEFA Nations League Finals', short: 'Nations League Finals', confeds: ['UEFA'], teams: 4, groups: 0, honour: 'Nations League' },
+};
+/** World Cup places per confederation (48 in all; the last two go to the best-ranked teams left, like the play-offs). */
+export const WC_QUOTAS = { UEFA: 16, CAF: 9, AFC: 8, CONMEBOL: 6, CONCACAF: 6, OFC: 1 };
+export const tournamentsFor = (season) => (season % 4 === 2 ? ['wc'] : season % 4 === 0 ? ['euro', 'copa'] : ['afcon', 'gold', 'unl', ...(season % 4 === 3 ? ['asia'] : [])]);
+export const tourneyName = (season) => tournamentsFor(season).map((id) => TOURNAMENTS[id].short || TOURNAMENTS[id].name).join(', ');
+
+/** Adds rankings and squads for national teams an older save doesn't have (hash-based: no shared random draws). */
+export function ensureIntl(d) {
+  if (!d.intl) return;
+  INTL_CODES.forEach((c) => {
+    if (d.intl.rankings[c] == null) d.intl.rankings[c] = NATIONS[c].base * 20;
+    if (!d.intl.phantoms[c]) d.intl.phantoms[c] = Array.from({ length: 22 }, (_, i) => Math.round(NATIONS[c].base - 15 + hashUnit(`ph:${c}:${i}`) * 14)).sort((a, b) => b - a);
+  });
+}
+
+const rankList = (d, codes) => codes.slice().sort((a, b) => (d.intl.rankings[b] || 0) - (d.intl.rankings[a] || 0));
+
+/** Who qualifies for a tournament: by world ranking within the confederations (and quotas for the World Cup). */
+export function tournamentEntrants(d, id) {
+  const T = TOURNAMENTS[id];
+  if (id === 'wc') {
+    const picked = [];
+    Object.entries(WC_QUOTAS).forEach(([cf, n]) => picked.push(...rankList(d, INTL_CODES.filter((c) => confedOf(c) === cf)).slice(0, n)));
+    const rest = rankList(d, INTL_CODES.filter((c) => !picked.includes(c)));
+    return [...picked, ...rest].slice(0, T.teams);
+  }
+  if (id === 'unl') {
+    const t = leagueTable(d).map((r) => r.code);
+    return (t.length >= 4 ? t : rankList(d, INTL_CODES.filter((c) => confedOf(c) === 'UEFA'))).slice(0, 4);
+  }
+  const own = rankList(d, INTL_CODES.filter((c) => T.confeds.includes(confedOf(c))));
+  const guests = Object.entries(T.guests || {}).flatMap(([cf, n]) => rankList(d, INTL_CODES.filter((c) => confedOf(c) === cf)).slice(0, n));
+  return [...own, ...guests].slice(0, T.teams);
+}
+
+/** Standard bracket order for n seeds (1 v n, then so the top seeds meet as late as possible). */
+function bracketOrder(n) {
+  let seeds = [1];
+  while (seeds.length < n) { const m = seeds.length * 2; seeds = seeds.flatMap((x) => [x, m + 1 - x]); }
+  return seeds;
+}
+const KO_NAME = { 32: 'Round of 32', 16: 'Round of 16', 8: 'Quarter-finals', 4: 'Semi-finals', 2: 'Final' };
 
 function simMatch(d, squads, a, b, key, knockout) {
   const sa = strengthOf(squads[a]); const sb = strengthOf(squads[b]);
@@ -223,101 +273,116 @@ function simMatch(d, squads, a, b, key, knockout) {
   return { home: a, away: b, hg: ha, ag: hb, pens, winner, scorers };
 }
 
-/** Season end: plays the whole tournament. Returns the record (also stored on d.intl.tournaments). */
-export function runTournament(d, pushInbox, logNews) {
+/** Plays one tournament (groups, then knockouts). Returns its record. */
+export function playTournament(d, id, { pushInbox, logNews } = {}) {
+  const T = TOURNAMENTS[id];
   const season = d.calendar.season;
-  if ((d.intl.tournaments || []).some((t) => t.season === season)) return null;
-  const name = tourneyName(season);
-  const codes = NATION_CODES.slice();
+  const codes = tournamentEntrants(d, id);
+  if (codes.length < 4) return null;
   const squads = Object.fromEntries(codes.map((c) => [c, d.intl.job && d.intl.job.nation === c ? jobSquad(d, c) : orderForXi(autoPick(nationPool(d, c)))]));
-  // Seeds: this season's Nations League, then world ranking.
-  const lt = leagueTable(d);
-  const seeds = codes.slice().sort((x, y) => {
-    const ix = lt.findIndex((r) => r.code === x); const iy = lt.findIndex((r) => r.code === y);
-    if (ix !== iy && ix >= 0 && iy >= 0) return ix - iy;
-    return (d.intl.rankings[y] || 0) - (d.intl.rankings[x] || 0);
-  });
-  const G = TOURNEY_SIZE.groups;
-  const groups = Array.from({ length: G }, (_, g) => ({ name: 'ABC'[g], codes: [] }));
-  seeds.forEach((c, i) => { const pot = Math.floor(i / G); const g = pot % 2 === 0 ? i % G : G - 1 - (i % G); groups[g].codes.push(c); });
+  const seeds = rankList(d, codes);
   const matches = [];
-  const apps = {}; // real player id -> apps in the tournament
-  const goals = {};
+  const apps = {}; const goals = {};
+  const elo = (a, b, ga, gb) => {
+    const ra = d.intl.rankings[a]; const rb = d.intl.rankings[b];
+    const exp = 1 / (1 + Math.pow(10, (rb - ra) / 400));
+    const sc = ga > gb ? 1 : ga === gb ? 0.5 : 0;
+    d.intl.rankings[a] = Math.round(ra + 40 * (sc - exp)); d.intl.rankings[b] = Math.round(rb - 40 * (sc - exp));
+  };
   const play = (a, b, key, ko) => {
-    const m = simMatch(d, squads, a, b, `t:${season}:${key}`, ko);
+    const m = simMatch(d, squads, a, b, `t:${id}:${season}:${key}`, ko);
     [a, b].forEach((c) => squads[c].slice(0, 13).forEach((x) => { if (x.real) apps[x.id] = (apps[x.id] || 0) + 1; }));
-    m.scorers.forEach((s) => { if (s.real) goals[s.id] = (goals[s.id] || 0) + 1; });
+    m.scorers.forEach((sc) => { if (sc.real) goals[sc.id] = (goals[sc.id] || 0) + 1; });
     matches.push(m);
+    elo(a, b, m.hg, m.ag);
     if (d.intl.job && (a === d.intl.job.nation || b === d.intl.job.nation)) {
       const mine = d.intl.job.nation; const other = a === mine ? b : a;
-      const gf = a === mine ? m.hg : m.ag; const ga = a === mine ? m.ag : m.hg;
-      jobResult(d, mine, other, gf, ga, 1.5, m.pens ? m.pens === mine : null);
+      jobResult(d, mine, other, a === mine ? m.hg : m.ag, a === mine ? m.ag : m.hg, 1.5, m.pens ? m.pens === mine : null);
     }
     return m;
   };
-  groups.forEach((g) => {
-    const t = Object.fromEntries(g.codes.map((c) => [c, { code: c, p: 0, w: 0, dr: 0, l: 0, gf: 0, ga: 0, pts: 0 }]));
-    for (let i = 0; i < g.codes.length; i += 1) for (let j = i + 1; j < g.codes.length; j += 1) {
-      const m = play(g.codes[i], g.codes[j], `${g.name}${i}${j}`, false);
-      [[m.home, m.hg, m.ag], [m.away, m.ag, m.hg]].forEach(([c, f, a]) => { const r = t[c]; r.p += 1; r.gf += f; r.ga += a; if (f > a) { r.w += 1; r.pts += 3; } else if (f === a) { r.dr += 1; r.pts += 1; } else r.l += 1; });
-    }
-    g.table = Object.values(t).sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf);
-  });
-  const firsts = groups.map((g) => ({ ...g.table[0], pos: 1 }));
-  const seconds = groups.map((g) => ({ ...g.table[1], pos: 2 }));
-  const thirds = groups.map((g) => ({ ...g.table[2], pos: 3 })).sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga)).slice(0, 2);
-  const rank = (arr) => arr.sort((x, y) => x.pos - y.pos || y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga));
-  const q = rank([...firsts, ...seconds, ...thirds]).map((r) => r.code);
+  const out = Object.fromEntries(codes.map((c) => [c, 'Group']));
+  let qualifiers;
+  const groups = [];
+  if (T.groups) {
+    const G = T.groups;
+    for (let g = 0; g < G; g += 1) groups.push({ name: 'ABCDEFGHIJKL'[g], codes: [] });
+    seeds.forEach((c, i) => { const pot = Math.floor(i / G); const g = pot % 2 === 0 ? i % G : G - 1 - (i % G); groups[g].codes.push(c); });
+    groups.forEach((g) => {
+      const t = Object.fromEntries(g.codes.map((c) => [c, { code: c, p: 0, w: 0, dr: 0, l: 0, gf: 0, ga: 0, pts: 0 }]));
+      for (let i = 0; i < g.codes.length; i += 1) for (let j = i + 1; j < g.codes.length; j += 1) {
+        const m = play(g.codes[i], g.codes[j], `${g.name}${i}${j}`, false);
+        [[m.home, m.hg, m.ag], [m.away, m.ag, m.hg]].forEach(([c, f, a]) => { const r = t[c]; r.p += 1; r.gf += f; r.ga += a; if (f > a) { r.w += 1; r.pts += 3; } else if (f === a) { r.dr += 1; r.pts += 1; } else r.l += 1; });
+      }
+      g.table = Object.values(t).sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf);
+    });
+    let target = 2; while (target < 2 * G) target *= 2;
+    const thirds = target - 2 * G;
+    const byPos = (pos) => groups.map((g) => ({ ...g.table[pos], pos: pos + 1 })).filter((r) => r.code);
+    const rk = (arr) => arr.sort((x, y) => x.pos - y.pos || y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf);
+    const bestThirds = rk(byPos(2)).slice(0, thirds);
+    qualifiers = rk([...byPos(0), ...byPos(1), ...bestThirds]).map((r) => r.code);
+  } else qualifiers = seeds.slice(0, 4);
+  // knockouts
   const ko = [];
-  let alive = [[q[0], q[7]], [q[3], q[4]], [q[1], q[6]], [q[2], q[5]]];
-  const out = {}; // code -> stage reached
-  codes.forEach((c) => { out[c] = q.includes(c) ? 'QF' : 'Group'; });
-  ['Quarter-finals', 'Semi-finals', 'Final'].forEach((round, ri) => {
-    const ms = alive.map(([a, b], k) => play(a, b, `${round}${k}`, true));
-    ko.push({ round, matches: ms });
+  const order = bracketOrder(qualifiers.length);
+  let alive = order.map((x) => qualifiers[x - 1]);
+  let pairs = [];
+  for (let k = 0; k < alive.length; k += 2) pairs.push([alive[k], alive[k + 1]]);
+  const stageOf = { 32: 'R32', 16: 'R16', 8: 'QF', 4: 'SF', 2: 'Final' };
+  qualifiers.forEach((c) => { out[c] = stageOf[qualifiers.length] || 'R32'; });
+  while (pairs.length) {
+    const n = pairs.length * 2;
+    const ms = pairs.map(([a, b], k) => play(a, b, `${KO_NAME[n] || n}${k}`, true));
+    ko.push({ round: KO_NAME[n] || `Round of ${n}`, matches: ms });
     const winners = ms.map((m) => m.winner);
-    winners.forEach((w) => { out[w] = ['SF', 'Final', 'Winner'][ri]; });
-    alive = [];
-    for (let k = 0; k < winners.length; k += 2) if (winners[k + 1]) alive.push([winners[k], winners[k + 1]]);
-  });
-  const final = ko[2].matches[0];
+    winners.forEach((w) => { out[w] = n === 2 ? 'Winner' : stageOf[n / 2]; });
+    pairs = [];
+    for (let k = 0; k < winners.length; k += 2) if (winners[k + 1]) pairs.push([winners[k], winners[k + 1]]);
+  }
+  const final = ko[ko.length - 1].matches[0];
   const winner = final.winner;
   const runnerUp = final.home === winner ? final.away : final.home;
-  // Golden Boot (real or not), honours, caps and goals for real players
   const allGoals = {};
-  matches.forEach((m) => m.scorers.forEach((s) => { const k = `${s.nation}|${s.id}`; allGoals[k] = allGoals[k] || { ...s, goals: 0 }; allGoals[k].goals += 1; }));
+  matches.forEach((m) => m.scorers.forEach((sc) => { const k2 = `${sc.nation}|${sc.id}`; allGoals[k2] = allGoals[k2] || { ...sc, goals: 0 }; allGoals[k2].goals += 1; }));
   const boot = Object.values(allGoals).sort((x, y) => y.goals - x.goals || (y.real ? 1 : 0) - (x.real ? 1 : 0))[0] || null;
   const ours = new Set(d.clubs[d.userClubId].playerIds);
   const ourLines = [];
-  Object.entries(apps).forEach(([id, n]) => {
-    const p = d.players[id]; if (!p) return;
+  Object.entries(apps).forEach(([pid, n]) => {
+    const p = d.players[pid]; if (!p) return;
     p.caps = (p.caps || 0) + n;
-    p.intGoals = (p.intGoals || 0) + (goals[id] || 0);
-    if (p.nation === winner) { p.honours = [...(p.honours || []), `${name} winner (S${season})`]; }
-    if (ours.has(id)) {
+    p.intGoals = (p.intGoals || 0) + (goals[pid] || 0);
+    if (p.nation === winner) p.honours = [...(p.honours || []), `${T.honour} winner (S${season})`];
+    if (ours.has(pid)) {
       p.morale = clamp(p.morale + (p.nation === winner ? 6 : 2), 1, 100);
-      ourLines.push(`• ${p.name} (${NATIONS[p.nation].name}): ${n} games${goals[id] ? `, ${goals[id]} goal${goals[id] > 1 ? 's' : ''}` : ''}, ${stageText(out[p.nation])}`);
+      ourLines.push(`• ${p.name} (${NATIONS[p.nation].name}): ${n} games${goals[pid] ? `, ${goals[pid]} goal${goals[pid] > 1 ? 's' : ''}` : ''}, ${stageText(out[p.nation])}`);
     }
   });
-  if (boot && boot.real && d.players[boot.id]) d.players[boot.id].honours = [...(d.players[boot.id].honours || []), `${name} Golden Boot (S${season}, ${boot.goals} goals)`];
-  const rec = { season, name, groups: groups.map((g) => ({ name: g.name, table: g.table })), ko, winner, runnerUp, boot: boot && { name: boot.name, nation: boot.nation, goals: boot.goals, id: boot.real ? boot.id : null }, stages: out };
-  d.intl.tournaments = [rec, ...(d.intl.tournaments || [])].slice(0, 8);
-  // A tournament win is worth a lot in the rankings.
-  d.intl.rankings[winner] = (d.intl.rankings[winner] || 1500) + 40;
-  d.intl.rankings[runnerUp] = (d.intl.rankings[runnerUp] || 1500) + 20;
-  if (logNews) logNews(d, { type: 'league', text: `${NATIONS[winner].name} win the ${name}, beating ${NATIONS[runnerUp].name} ${final.home === winner ? final.hg : final.ag}-${final.home === winner ? final.ag : final.hg}${final.pens ? ' on penalties' : ''} in the final.${boot ? ` Golden Boot: ${boot.name} (${boot.goals}).` : ''}` });
-  if (ourLines.length && pushInbox) pushInbox(d, { id: `msg_tourney_${season}`, category: 'news', title: `${name}: ${ourLines.length} of our players took part`, body: `${NATIONS[winner].name} won the ${name}.\n\n${ourLines.join('\n')}` });
+  if (boot && boot.real && d.players[boot.id]) d.players[boot.id].honours = [...(d.players[boot.id].honours || []), `${T.honour} Golden Boot (S${season}, ${boot.goals} goals)`];
+  const rec = { id, season, name: T.name, groups: groups.map((g) => ({ name: g.name, table: g.table })), ko, winner, runnerUp, boot: boot && { name: boot.name, nation: boot.nation, goals: boot.goals, id: boot.real ? boot.id : null }, stages: out, teams: codes.length };
+  d.intl.tournaments = [rec, ...(d.intl.tournaments || []).filter((x) => !(x.season === season && x.id === id))].slice(0, 20);
+  d.intl.rankings[winner] = (d.intl.rankings[winner] || 1500) + (id === 'wc' ? 50 : 25);
+  const hw = final.home === winner;
+  if (logNews) logNews(d, { type: 'league', text: `${NATIONS[winner].name} win the ${T.name}, beating ${NATIONS[runnerUp].name} ${hw ? final.hg : final.ag}-${hw ? final.ag : final.hg}${final.pens ? ' on penalties' : ''} in the final.${boot ? ` Golden Boot: ${boot.name} (${boot.goals}).` : ''}` });
+  if (ourLines.length && pushInbox) pushInbox(d, { id: `msg_tourney_${id}_${season}`, category: 'news', title: `${T.short || T.name}: ${ourLines.length} of our players took part`, body: `${NATIONS[winner].name} won the ${T.name}.\n\n${ourLines.join('\n')}` });
   const job = d.intl.job;
-  if (job && pushInbox) {
+  if (job && pushInbox && codes.includes(job.nation)) {
     const stage = out[job.nation];
     const seed = seeds.indexOf(job.nation) + 1;
-    const bonus = { Winner: 6, Final: 4, SF: 2, QF: 0, Group: -2 }[stage];
+    const bonus = { Winner: 6, Final: 4, SF: 2, QF: 1, R16: 0, R32: -1, Group: -2 }[stage] ?? 0;
     if (d.manager) d.manager.reputation = clamp(Math.round(d.manager.reputation + bonus), 1, 99);
-    pushInbox(d, { id: `msg_tourneyjob_${season}`, category: 'board', title: `${NATIONS[job.nation].name} at the ${name}: ${stageText(stage)}`, body: `Your ${NATIONS[job.nation].name} side (seed ${seed} of 12) ${stage === 'Winner' ? 'won the whole thing!' : stageText(stage) + '.'} Reputation ${bonus >= 0 ? '+' : ''}${bonus}.` });
-    if (stage === 'Group' && seed <= 4) jobSackCheck(d, pushInbox, `Going out in the group stage as one of the top seeds was not acceptable.`);
-    else jobSackCheck(d, pushInbox);
+    pushInbox(d, { id: `msg_tourneyjob_${id}_${season}`, category: 'board', title: `${NATIONS[job.nation].name} at the ${T.short || T.name}: ${stageText(stage)}`, body: `Your ${NATIONS[job.nation].name} side (seed ${seed} of ${codes.length}) ${stage === 'Winner' ? 'won the whole thing!' : `${stageText(stage)}.`} Reputation ${bonus >= 0 ? '+' : ''}${bonus}.` });
+    if (stage === 'Group' && seed <= Math.max(2, Math.round(codes.length / 6))) jobSackCheck(d, pushInbox, 'Going out in the group stage as one of the top seeds was not acceptable.');
   }
   return rec;
 }
 
-export const stageText = (s) => ({ Winner: 'won the tournament', Final: 'lost in the final', SF: 'reached the semi-finals', QF: 'reached the quarter-finals', Group: 'went out in the group stage' }[s] || s);
+/** Season end: every tournament due this summer. */
+export function runTournament(d, pushInbox, logNews) {
+  ensureIntl(d);
+  const recs = tournamentsFor(d.calendar.season).map((id) => playTournament(d, id, { pushInbox, logNews })).filter(Boolean);
+  jobSackCheck(d, pushInbox);
+  return recs;
+}
+
+export const stageText = (s) => ({ Winner: 'won the tournament', Final: 'lost in the final', SF: 'reached the semi-finals', QF: 'reached the quarter-finals', R16: 'reached the round of 16', R32: 'reached the round of 32', Group: 'went out in the group stage' }[s] || s);

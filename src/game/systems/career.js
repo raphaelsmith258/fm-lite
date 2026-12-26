@@ -1,8 +1,8 @@
 // FM-Lite · game/systems/career.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { compRoundDays } from './comps.js';
 import { canManage, hasMgrTrait } from './mgr.js';
-import { jobBreakMatch, jobSackCheck, jobSquad, recordLeagueMatch } from './intl.js';
-import { CONFIG, DIVISION_NAMES, NATIONS, NATION_CODES, divNation, isTransferWindow, nextWindowStart, sharpOf } from '../config.js';
+import { ensureIntl, hashPoisson, jobBreakMatch, jobSackCheck, jobSquad, recordLeagueMatch } from './intl.js';
+import { CONFIG, DIVISION_NAMES, INTL_CODES, NATIONS, NATION_CODES, confedOf, divNation, isTransferWindow, nextWindowStart, sharpOf } from '../config.js';
 import { syncScouts } from './staff.js';
 import { AI, autoSelectLineup, tidyUserLineup } from '../engine/match.js';
 import { DEFAULT_INSTR, initFamMap, recomputeFam } from '../engine/tactics.js';
@@ -11,7 +11,7 @@ import { allFixtures, getSquad, getUserClub, loaneesAt, userLoanees } from '../s
 import { logNews } from './aiSquads.js';
 import { MODULES } from './fun.js';
 import { addPlayerToClub, pushInbox } from './scouting.js';
-import { clamp, formatMoney, gameDate, randInt, weightedPick } from '../utils.js';
+import { clamp, formatMoney, gameDate, hashUnit, randInt, weightedPick } from '../utils.js';
 
 
 
@@ -111,45 +111,60 @@ export function pickBreakDays(d) {
 }
 
 export function runInternationalBreak(d) {
-  const codes = NATION_CODES.slice();
+  // 2.38: all 59 national teams; matches within each confederation (qualifiers and Nations League games), and
+  // every random choice from a hash of the date, so the club game's random stream is untouched.
+  ensureIntl(d);
+  const codes = INTL_CODES.slice();
   const squads = Object.fromEntries(codes.map((c) => [c, d.intl.job && d.intl.job.nation === c ? jobSquad(d, c) : nationalSquad(d, c)])); // 2.31: the manager's own picks
   const str = Object.fromEntries(codes.map((c) => [c, nationStrength(squads[c])]));
   const ours = new Set(getSquad(d, d.userClubId).map((p) => p.id));
+  const key = `brk:${d.calendar.season}:${d.calendar.day}`;
   const report = { day: d.calendar.day, season: d.calendar.season, results: [], called: [], scorers: [], injured: [], debuts: [] };
   codes.forEach((c) => squads[c].forEach((x) => { if (x.real && ours.has(x.id)) report.called.push({ id: x.id, name: x.name, nation: c }); }));
+  const groupsOf = (r) => {
+    const by = {};
+    codes.forEach((c) => { const g = confedOf(c) === 'OFC' ? 'AFC' : confedOf(c); (by[g] = by[g] || []).push(c); });
+    const pairs = []; const left = [];
+    Object.values(by).forEach((list) => {
+      const order = list.slice().sort((a, b) => hashUnit(`${key}:${r}:${a}`) - hashUnit(`${key}:${r}:${b}`));
+      if (order.length % 2) left.push(order.pop());
+      for (let k = 0; k < order.length; k += 2) pairs.push([order[k], order[k + 1]]);
+    });
+    for (let k = 0; k + 1 < left.length; k += 2) pairs.push([left[k], left[k + 1]]); // friendlies across confederations
+    return pairs;
+  };
   for (let r = 0; r < INTL_ROUNDS_PER_BREAK; r += 1) {
-    const order = codes.slice().sort(() => Math.random() - 0.5);
-    for (let k = 0; k < order.length; k += 2) {
-      const [a, b] = [order[k], order[k + 1]];
-      if (!b) continue;
+    groupsOf(r).forEach(([a, b], k) => {
+      const mk = `${key}:${r}:${k}`;
       const lamA = 1.3 * Math.exp((str[a] - str[b]) / 25) + 0.15;
       const lamB = 1.3 * Math.exp((str[b] - str[a]) / 25);
-      const ga = poisson(lamA);
-      const gb = poisson(lamB);
+      const ga = hashPoisson(lamA, `${mk}:a`);
+      const gb = hashPoisson(lamB, `${mk}:b`);
       const res = { home: a, away: b, hg: ga, ag: gb, scorers: [] };
       [[a, ga], [b, gb]].forEach(([code, goals]) => {
         const xi = squads[code].slice(0, 11);
         for (let g = 0; g < goals; g += 1) {
-          const sc = weightedPick(xi, (x) => ({ GK: 0, DEF: 0.5, MID: 2, FWD: 5 }[x.position]) * (x.real && d.players[x.id] && d.players[x.id].at ? d.players[x.id].at[AI.finishing] / 10 : 1));
+          const w = xi.map((x) => ({ GK: 0, DEF: 0.5, MID: 2, FWD: 5 }[x.position]) * (x.real && d.players[x.id] && d.players[x.id].at ? d.players[x.id].at[AI.finishing] / 10 : 1));
+          let u = hashUnit(`${mk}:g:${code}:${g}`) * w.reduce((t, v) => t + v, 0); let sc = xi[0];
+          for (let q = 0; q < xi.length; q += 1) { u -= w[q]; if (u <= 0) { sc = xi[q]; break; } }
           if (sc && sc.real && d.players[sc.id]) { d.players[sc.id].intGoals += 1; res.scorers.push({ id: sc.id, name: sc.name, nation: code }); if (ours.has(sc.id)) report.scorers.push(sc.name); }
         }
         squads[code].forEach((x, idx) => {
           if (!x.real || !d.players[x.id]) return;
           const p = d.players[x.id];
-          const plays = idx < 11 || (idx < 16 && Math.random() < 0.5);
+          const plays = idx < 11 || (idx < 16 && hashUnit(`${mk}:pl:${p.id}`) < 0.5);
           if (!plays) return;
           if (p.caps === 0 && ours.has(p.id)) report.debuts.push(p.name);
           p.caps += 1;
           p.sharp = Math.min(100, sharpOf(p) + (idx < 11 ? 10 : 4));
           if (ours.has(p.id)) {
             p.fitness = Math.max(55, p.fitness - (idx < 11 ? 12 : 5));
-            if (Math.random() < (idx < 11 ? 0.03 : 0.01)) { p.injuryDays = Math.max(p.injuryDays, randInt(7, 21)); report.injured.push(`${p.name} (${p.injuryDays} days)`); }
+            if (hashUnit(`${mk}:inj:${p.id}`) < (idx < 11 ? 0.03 : 0.01)) { p.injuryDays = Math.max(p.injuryDays, 7 + Math.floor(hashUnit(`${mk}:injd:${p.id}`) * 15)); report.injured.push(`${p.name} (${p.injuryDays} days)`); }
           }
         });
       });
-      recordLeagueMatch(d, res); // 2.31: Nations League
+      recordLeagueMatch(d, res); // Nations League (UEFA teams)
       jobBreakMatch(d, res);
-      // Elo-style world ranking points.
       const ra = d.intl.rankings[a];
       const rb = d.intl.rankings[b];
       const exp = 1 / (1 + Math.pow(10, (rb - ra) / 400));
@@ -157,7 +172,7 @@ export function runInternationalBreak(d) {
       d.intl.rankings[a] = Math.round(ra + 30 * (score - exp));
       d.intl.rankings[b] = Math.round(rb - 30 * (score - exp));
       report.results.push(res);
-    }
+    });
   }
   report.called.forEach((x) => { const p = d.players[x.id]; if (p) p.morale = clamp(p.morale + 4, 1, 100); });
   jobSackCheck(d, pushInbox); // 2.31

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Award, Check, ListOrdered, Shield, Trophy } from 'lucide-react';
 import { NATIONS } from '../../game/config.js';
-import { autoPick, jobHeat, jobSquad, leagueTable, nationPool, orderForXi, rankOf, stageText, strengthOf, tourneyName } from '../../game/systems/intl.js';
+import { TOURNAMENTS, autoPick, jobHeat, jobSquad, leagueTable, nationPool, orderForXi, rankOf, stageText, strengthOf, tournamentEntrants, tournamentsFor, tourneyName } from '../../game/systems/intl.js';
 import { gameDate } from '../../game/utils.js';
 import { Btn, Modal, Panel, PosBadge } from '../primitives.jsx';
 import { NationTag } from './Editor.jsx';
@@ -36,7 +36,7 @@ export function NationalJobPanel({ state, dispatch, ui }) {
     <Panel title={`National coach · ${NATIONS[job.nation].name}`} icon={Shield} right={<NationTag code={job.nation} />}>
       <div className="grid gap-3 sm:grid-cols-4" data-testid="nat-job">
         <Stat label="Record" value={`${job.w}W ${job.dr}D ${job.l}L`} />
-        <Stat label="World ranking" value={`${rankOf(state, job.nation)} of 12`} />
+        <Stat label="World ranking" value={`${rankOf(state, job.nation)} of ${Object.keys(state.intl.rankings).length}`} />
         <Stat label="Squad strength" value={strengthOf(squad).toFixed(1)} />
         <Stat label="Federation" value={<span className={tone}>{hl}</span>} />
       </div>
@@ -123,8 +123,8 @@ export function NationsLeaguePanel({ state }) {
   const t = leagueTable(state);
   const job = state.intl.job;
   return (
-    <Panel title={`Nations League · S${state.calendar.season}`} icon={ListOrdered}>
-      {!t.length ? <p className="text-sm text-slate-400">Every international break match counts towards this season's table. The top seeds get the easier groups at the summer tournament.</p> : (
+    <Panel title={`UEFA Nations League · S${state.calendar.season}`} icon={ListOrdered}>
+      {!t.length ? <p className="text-sm text-slate-400">Every European international break match counts towards this season's table. In odd seasons the top four play the Nations League Finals.</p> : (
         <table className="w-full text-[13px] tabular-nums" data-testid="nations-league">
           <thead><tr className="text-[10.5px] uppercase tracking-wider text-slate-500">{['', 'Nation', 'P', 'W', 'D', 'L', 'GD', 'Pts'].map((h) => <th key={h} className={`px-1.5 py-1 ${h === 'Nation' ? 'text-left' : 'text-right'}`}>{h}</th>)}</tr></thead>
           <tbody>
@@ -151,8 +151,8 @@ export function TournamentPanel({ state, ui }) {
   const mark = (c) => (job && job.nation === c ? 'font-semibold text-emerald-300' : '');
   return (
     <Panel title={t ? `${t.name} · S${t.season}` : `${tourneyName(state.calendar.season)} · this summer`} icon={Trophy}
-      right={list.length > 1 ? <span className="flex gap-1">{list.map((x, i) => <button type="button" key={x.season} onClick={() => setIdx(i)} className={`rounded px-1.5 text-[11px] ${i === idx ? 'bg-white/[0.1] text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}>S{x.season}</button>)}</span> : null}>
-      {!t ? <p className="text-sm text-slate-400">The summer tournament is played at the end of the season: three groups of four, the top two and the two best third-placed sides reach the quarter-finals. Nations League standing decides the seeds.</p> : (
+      right={list.length > 1 ? <span className="flex max-w-[460px] flex-wrap justify-end gap-1">{list.slice(0, 10).map((x, i) => <button type="button" key={`${x.id || 'old'}${x.season}`} onClick={() => setIdx(i)} className={`rounded px-1.5 text-[11px] ${i === idx ? 'bg-white/[0.1] text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}>{(TOURNAMENTS[x.id] && (TOURNAMENTS[x.id].short || TOURNAMENTS[x.id].honour)) || x.name} S{x.season}</button>)}</span> : null}>
+      {!t ? <p className="text-sm text-slate-400">Tournaments are played at the end of the season: groups, then knockouts. The World Cup comes every four years, the Euros and Copa América halfway between, and AFCON, the Gold Cup and the Nations League Finals in the other summers. Qualification comes from the world rankings.</p> : (
         <div data-testid="tournament">
           <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-amber-500/[0.07] px-3 py-2 ring-1 ring-inset ring-amber-400/20">
             <Trophy className="h-5 w-5 text-amber-300" />
@@ -160,7 +160,7 @@ export function TournamentPanel({ state, ui }) {
             <span className="text-[12.5px] text-slate-400">Final: {finalText(t)}</span>
             {t.boot && <span className="ml-auto flex items-center gap-1 text-[12.5px] text-slate-300"><Award className="h-4 w-4 text-amber-300" />Golden Boot: {t.boot.id && state.players[t.boot.id] ? <button type="button" className="font-semibold hover:text-emerald-300" onClick={() => ui.openPlayer(t.boot.id)}>{t.boot.name}</button> : t.boot.name} ({t.boot.goals})</span>}
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
             {t.groups.map((g) => (
               <div key={g.name}>
                 <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Group {g.name}</div>
@@ -173,7 +173,7 @@ export function TournamentPanel({ state, ui }) {
               </div>
             ))}
           </div>
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div className="mt-3 grid gap-3 md:[grid-template-columns:repeat(var(--ko),minmax(0,1fr))]" style={{ '--ko': t.ko.length }}>
             {t.ko.map((k) => (
               <div key={k.round}>
                 <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{k.round}</div>
@@ -196,4 +196,30 @@ export function TournamentPanel({ state, ui }) {
   );
 }
 
-const finalText = (t) => { const m = t.ko[2].matches[0]; return `${NATIONS[m.home].name} ${m.hg}–${m.ag} ${NATIONS[m.away].name}${m.pens ? ` (${NATIONS[m.pens].name} on penalties)` : ''}`; };
+const finalText = (t) => { const m = t.ko[t.ko.length - 1].matches[0]; return `${NATIONS[m.home].name} ${m.hg}–${m.ag} ${NATIONS[m.away].name}${m.pens ? ` (${NATIONS[m.pens].name} on penalties)` : ''}`; };
+
+/** 2.38: the tournaments due at the end of this season, who would qualify on today's rankings, and our people in them. */
+export function SummerPanel({ state }) {
+  const ids = tournamentsFor(state.calendar.season);
+  const job = state.intl.job;
+  const ourNations = new Set(state.clubs[state.userClubId].playerIds.map((id) => state.players[id]).filter((p) => p && p.nation).map((p) => p.nation));
+  return (
+    <Panel title={`This summer · Season ${state.calendar.season}`} icon={Trophy}>
+      <div className="space-y-3" data-testid="summer-panel">
+        {ids.map((id) => {
+          const T = TOURNAMENTS[id];
+          const teams = tournamentEntrants(state, id);
+          return (
+            <div key={id}>
+              <div className="flex items-baseline gap-2"><span className="text-[13.5px] font-semibold text-slate-100">{T.name}</span><span className="text-[11.5px] text-slate-500">{teams.length} teams{T.groups ? `, ${T.groups} groups` : ''}</span></div>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {teams.map((c) => <span key={c} title={NATIONS[c].name} className={`rounded px-1.5 py-0.5 text-[11px] ${job && job.nation === c ? 'bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-400/40' : ourNations.has(c) ? 'bg-sky-500/15 text-sky-100' : 'bg-white/[0.05] text-slate-300'}`}>{NATIONS[c].flag} {c}</span>)}
+              </div>
+            </div>
+          );
+        })}
+        <p className="text-[11px] text-slate-500">Who qualifies is decided by the world rankings when the season ends{job ? '; your national team is highlighted in green' : ''}. Blue: nations of players in our squad. The next World Cup: Season {state.calendar.season + ((2 - (state.calendar.season % 4) + 4) % 4)}.</p>
+      </div>
+    </Panel>
+  );
+}

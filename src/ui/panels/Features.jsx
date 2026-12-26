@@ -1,5 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { NationalJobPanel, NationsLeaguePanel, TournamentPanel } from './Intl.jsx';
+import { NationalJobPanel, NationsLeaguePanel, SummerPanel, TournamentPanel } from './Intl.jsx';
 import { CareerArc, RetirementsPanel } from './Lifecycle.jsx';
 import { NeedsAWordPanel, TeamMeetingPanel, TrustOverview } from './Talks.jsx';
 import { trustLabel, trustOf } from '../../game/systems/talks.js';
@@ -96,6 +96,12 @@ export function InternationalsTab({ state, dispatch, ui }) {
   const intl = state.intl;
   const [nation, setNation] = useState(() => divNation(userDivision(state)));
   const rankings = Object.entries(intl.rankings).sort((a, b) => b[1] - a[1]);
+  // 2.38: 59 nations play in a break; show the ones that matter to us first, then a handful more.
+  const [allResults, setAllResults] = useState(false);
+  const report0 = intl.reports && intl.reports[0];
+  const mineN = new Set([...(intl.job ? [intl.job.nation] : []), ...state.clubs[state.userClubId].playerIds.map((id) => state.players[id]).filter(Boolean).map((p) => p.nation), divNation(userDivision(state))]);
+  const sortedResults = report0 ? report0.results.slice().sort((x, y) => (mineN.has(y.home) || mineN.has(y.away) ? 1 : 0) - (mineN.has(x.home) || mineN.has(x.away) ? 1 : 0)) : [];
+  const shownResults = allResults ? sortedResults : sortedResults.slice(0, 16);
   const report = intl.reports[0];
   const ours = new Set(getUserClub(state).playerIds);
   const squad = (intl.lastSquads[nation] || []).map((id) => state.players[id]).filter(Boolean);
@@ -121,13 +127,13 @@ export function InternationalsTab({ state, dispatch, ui }) {
       <div className="space-y-4">
         <NationalJobPanel state={state} dispatch={dispatch} ui={ui} />
         <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <NationsLeaguePanel state={state} />
+          <div className="space-y-4"><SummerPanel state={state} /><NationsLeaguePanel state={state} /></div>
           <TournamentPanel state={state} ui={ui} />
         </div>
         <Panel title={report ? `Latest results · ${gameDate(report.season, report.day)}` : 'Latest results'} icon={Flag}>
           {!report ? <p className="text-sm text-slate-400">The first international break is coming up. Results appear here.</p> : (
             <div className="grid gap-1 text-sm sm:grid-cols-2">
-              {report.results.map((r, k) => (
+              {shownResults.map((r, k) => (
                 <div key={k} className="rounded-md bg-slate-950/40 px-2 py-1.5">
                   <div className="flex items-center gap-2">
                     <span className="flex flex-1 items-center justify-end gap-1.5 truncate">{NATIONS[r.home].name} <NationTag code={r.home} /></span>
@@ -139,6 +145,7 @@ export function InternationalsTab({ state, dispatch, ui }) {
               ))}
             </div>
           )}
+            {sortedResults.length > 16 && <button type="button" className="mt-2 text-[12px] text-sky-300 hover:text-sky-200" onClick={() => setAllResults((v) => !v)}>{allResults ? 'Show fewer results' : `Show all ${sortedResults.length} results`}</button>}
           {report && report.called.length > 0 && <p className="mt-2 text-xs text-emerald-300">Our players called up: {report.called.map((x) => `${x.name} (${x.nation})`).join(', ')}. * = our player.</p>}
         </Panel>
         <Panel title={NATIONS[nation].name} icon={Users} right={<NationTag code={nation} />}>

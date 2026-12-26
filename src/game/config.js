@@ -1,5 +1,5 @@
 // FM-Lite · game/config.js (split from FootballManager.jsx; see ARCHITECTURE.md)
-import { EXTRA_CUP_NAMES, EXTRA_DIVISIONS, EXTRA_NAME_POOLS, EXTRA_NATIONS, EXTRA_SEEDS, WORLD_SLOT_BASE } from './worldLeagues.js';
+import { CONFED, EXTRA_CUP_NAMES, EXTRA_DIVISIONS, EXTRA_NAME_POOLS, EXTRA_NATIONS, EXTRA_SEEDS, INTL_NAME_POOLS, INTL_NATIONS, WORLD_SLOT_BASE } from './worldLeagues.js';
 import { pushEvent } from './engine/match.js';
 import { DPOS } from './engine/tactics.js';
 import { clamp, deepClone, other, pick, rand, randInt, uid } from './utils.js';
@@ -174,9 +174,13 @@ export const NATIONS = { // 2.37: plus the World's nations (EXTRA_NATIONS) below
   NED: { name: 'Netherlands', flag: '🇳🇱', base: 80 },
   ITA: { name: 'Italy', flag: '🇮🇹', base: 81 },
 };
-Object.assign(NATIONS, EXTRA_NATIONS);
-/** The national teams in international football (2.37: the World's extra nations have club leagues only, for now). */
+Object.assign(NATIONS, EXTRA_NATIONS, INTL_NATIONS);
+/** The original 12 nations: where generated players' foreign nationalities come from (keeps squads as they were). */
 export const NATION_CODES = ['RSA', 'ENG', 'NGA', 'GHA', 'BRA', 'ARG', 'ESP', 'FRA', 'GER', 'POR', 'NED', 'ITA'];
+/** 2.38: every national team in international football (59), and its confederation. */
+export const INTL_CODES = Object.keys(CONFED);
+export const confedOf = (code) => CONFED[code] || 'UEFA';
+export { CONFED };
 export const NAME_POOLS = {
   RSA: [['Thabo', 'Sipho', 'Kagiso', 'Lwazi', 'Bongani', 'Mandla', 'Themba', 'Tshepo', 'Siya', 'Lebo', 'Ayanda', 'Jaco', 'Pieter', 'Ruan', 'Kyle', 'Neo', 'Karabo', 'Teboho', 'Sizwe', 'Wandile', 'Musa', 'Ethan'],
     ['Dlamini', 'Nkosi', 'Mokoena', 'Khumalo', 'Ndlovu', 'Mahlangu', 'van der Merwe', 'Botha', 'Pretorius', 'Fortuin', 'Petersen', 'Davids', 'Abrahams', 'September', 'Zulu', 'Mbatha', 'Sithole', 'Radebe', 'Ngcobo', 'Mabaso', 'Jacobs', 'Hendricks', 'Booysen', 'Maseko']],
@@ -203,7 +207,7 @@ export const NAME_POOLS = {
   ITA: [['Luca', 'Marco', 'Matteo', 'Alessandro', 'Lorenzo', 'Davide', 'Simone', 'Andrea', 'Federico', 'Riccardo', 'Stefano', 'Paolo'],
     ['Rossi', 'Bianchi', 'Romano', 'Colombo', 'Ricci', 'Marino', 'Greco', 'Bruno', 'Gallo', 'Conti', 'Esposito', 'Fontana']],
 };
-Object.assign(NAME_POOLS, EXTRA_NAME_POOLS); // 2.37
+Object.assign(NAME_POOLS, EXTRA_NAME_POOLS, INTL_NAME_POOLS); // 2.37 / 2.38
 export const nameFor = (nation) => { const pool = NAME_POOLS[nation] || NAME_POOLS.RSA; return `${pick(pool[0])} ${pick(pool[1])}`; };
 /** Nationality for a new player at a club in `home`: mostly local, some foreign. */
 export const randomNation = (home = 'RSA') => {

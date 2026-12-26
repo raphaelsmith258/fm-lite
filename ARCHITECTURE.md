@@ -719,6 +719,18 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - League page: MLS conferences are labelled by name.
 - The quick competition ties change results: FINGERPRINT 6cf8d945795f0c3f, RESULTS 001bdab19014021d (batch PASS; World repeat runs identical). World season about 85 s in the 2-core sandbox (453 clubs; 595 with the real database).
 
+
+### 2.38 The international calendar
+- 59 national teams (`INTL_CODES` = keys of `CONFED`): the 12 originals, the World's 13, and 34 national-team-only nations (`INTL_NATIONS` and `INTL_NAME_POOLS` in worldLeagues.js). Confederations: UEFA 24, CONMEBOL 10, CONCACAF 6, CAF 10, AFC 8, OFC 1. `NATION_CODES` stays the original 12 (foreign nationalities of generated players, so squads are as before). `ensureIntl` adds rankings and hash-based phantom squads for any missing team (old saves upgrade on the next day).
+- Breaks (`runInternationalBreak`): every team plays twice a break, within its confederation (OFC with AFC; odd ones out play cross-confederation friendlies). All randomness is hash-based (pairings, goals, scorers, minutes, injuries), so breaks no longer draw from the club game's stream. UEFA results feed the Nations League table (UEFA only).
+- Tournaments (`playTournament`, `TOURNAMENTS`, `tournamentsFor(season)`):
+  - Season ≡ 2 (mod 4): FIFA World Cup, 48 teams. Quotas UEFA 16, CAF 9, AFC 8, CONMEBOL 6, CONCACAF 6, OFC 1, plus the best-ranked 2. Format: 12 groups, top 2 + 8 best thirds, then R32 → final.
+  - Season ≡ 0 (mod 4): Euros (24 teams: 6 groups, then R16) and Copa América (16 teams: CONMEBOL 10 + 6 Concacaf guests, 4 groups, then QF).
+  - Odd seasons: AFCON (8), Gold Cup (6, groups of 3) and UEFA Nations League Finals (top 4 of the table). Season ≡ 3 (mod 4) also has the AFC Asian Cup (8).
+  - Qualification by world ranking. Seeded snake groups, standard bracket seeding, Elo per match (k 40), winner ranking bonus, caps/goals/honours/Golden Boot, morale for our players. National-coach results and stage bonuses run from −2 to +6, with the sack for a top-seed group exit.
+- UI: `SummerPanel` (this summer's tournaments and their qualifiers on current rankings; job nation in green, our players' nations in blue). `TournamentPanel` handles any size (12-group grids, 5 knockout columns) and lists recent tournaments by name. The Nations League panel is UEFA only. Break results show the 16 most relevant with "Show all". The Confederations Cup is retired.
+- Hash-based breaks change results: FINGERPRINT 9571548f2e7516a6, RESULTS 9b75a60fa6efef65 (batch PASS; a 2.31 save upgrades and plays on).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
