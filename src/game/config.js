@@ -1,4 +1,5 @@
 // FM-Lite · game/config.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { EXTRA_CUP_NAMES, EXTRA_DIVISIONS, EXTRA_NAME_POOLS, EXTRA_NATIONS, EXTRA_SEEDS, WORLD_SLOT_BASE } from './worldLeagues.js';
 import { pushEvent } from './engine/match.js';
 import { DPOS } from './engine/tactics.js';
 import { clamp, deepClone, other, pick, rand, randInt, uid } from './utils.js';
@@ -159,7 +160,7 @@ export const SHIRT_POOLS = {
 };
 
 /** Nations: the two with leagues in the game, plus others that only have national teams. base = national-team strength. */
-export const NATIONS = {
+export const NATIONS = { // 2.37: plus the World's nations (EXTRA_NATIONS) below
   RSA: { name: 'South Africa', flag: '🇿🇦', base: 70 },
   ENG: { name: 'England', flag: '🏴', base: 81 },
   NGA: { name: 'Nigeria', flag: '🇳🇬', base: 74 },
@@ -173,7 +174,9 @@ export const NATIONS = {
   NED: { name: 'Netherlands', flag: '🇳🇱', base: 80 },
   ITA: { name: 'Italy', flag: '🇮🇹', base: 81 },
 };
-export const NATION_CODES = Object.keys(NATIONS);
+Object.assign(NATIONS, EXTRA_NATIONS);
+/** The national teams in international football (2.37: the World's extra nations have club leagues only, for now). */
+export const NATION_CODES = ['RSA', 'ENG', 'NGA', 'GHA', 'BRA', 'ARG', 'ESP', 'FRA', 'GER', 'POR', 'NED', 'ITA'];
 export const NAME_POOLS = {
   RSA: [['Thabo', 'Sipho', 'Kagiso', 'Lwazi', 'Bongani', 'Mandla', 'Themba', 'Tshepo', 'Siya', 'Lebo', 'Ayanda', 'Jaco', 'Pieter', 'Ruan', 'Kyle', 'Neo', 'Karabo', 'Teboho', 'Sizwe', 'Wandile', 'Musa', 'Ethan'],
     ['Dlamini', 'Nkosi', 'Mokoena', 'Khumalo', 'Ndlovu', 'Mahlangu', 'van der Merwe', 'Botha', 'Pretorius', 'Fortuin', 'Petersen', 'Davids', 'Abrahams', 'September', 'Zulu', 'Mbatha', 'Sithole', 'Radebe', 'Ngcobo', 'Mabaso', 'Jacobs', 'Hendricks', 'Booysen', 'Maseko']],
@@ -200,6 +203,7 @@ export const NAME_POOLS = {
   ITA: [['Luca', 'Marco', 'Matteo', 'Alessandro', 'Lorenzo', 'Davide', 'Simone', 'Andrea', 'Federico', 'Riccardo', 'Stefano', 'Paolo'],
     ['Rossi', 'Bianchi', 'Romano', 'Colombo', 'Ricci', 'Marino', 'Greco', 'Bruno', 'Gallo', 'Conti', 'Esposito', 'Fontana']],
 };
+Object.assign(NAME_POOLS, EXTRA_NAME_POOLS); // 2.37
 export const nameFor = (nation) => { const pool = NAME_POOLS[nation] || NAME_POOLS.RSA; return `${pick(pool[0])} ${pick(pool[1])}`; };
 /** Nationality for a new player at a club in `home`: mostly local, some foreign. */
 export const randomNation = (home = 'RSA') => {
@@ -462,12 +466,14 @@ export const DIVISIONS = [
   { id: 16, nation: 'BRA', tier: 1, name: 'Brasileirão Série A', short: 'BRA A' },
   { id: 17, nation: 'BRA', tier: 2, name: 'Brasileirão Série B', short: 'BRA B' },
   { id: 18, nation: 'ARG', tier: 1, name: 'Liga Profesional', short: 'LPF' },
+  ...EXTRA_DIVISIONS, // 2.37: the World
 ];
 export const DIV_IDS = DIVISIONS.map((x) => x.id);
 export const DIV = Object.fromEntries(DIVISIONS.map((x) => [x.id, x]));
 export const DIVISION_NAMES = Object.fromEntries(DIVISIONS.map((x) => [x.id, x.name]));
 /** 2.34.1: each nation's domestic cup (the game's single cup is played in the user's nation). */
 export const CUP_NAMES = { RSA: 'Nedbank Cup', ENG: 'FA Cup', ESP: 'Copa del Rey', GER: 'DFB-Pokal', ITA: 'Coppa Italia', FRA: 'Coupe de France', NED: 'KNVB Cup', POR: 'Taça de Portugal', BRA: 'Copa do Brasil', ARG: 'Copa Argentina' };
+Object.assign(CUP_NAMES, EXTRA_CUP_NAMES); // 2.37
 export const cupNameFor = (nation) => CUP_NAMES[nation] || 'Cup';
 export const divTier = (div) => (DIV[div] ? DIV[div].tier : 1);
 export const divNation = (div) => (DIV[div] ? DIV[div].nation : 'RSA');
@@ -483,7 +489,8 @@ export const nationDivs = (nation) => DIVISIONS.filter((x) => x.nation === natio
 /** World sizes you can start a career in. Classic is the original 40 clubs (1.x and 2.0/2.1 worlds). */
 export const WORLDS = {
   classic: { label: 'Classic', divisions: [1, 2, 3, 4] },
-  big: { label: 'Big', divisions: DIVISIONS.map((x) => x.id) },
+  big: { label: 'Big', divisions: DIVISIONS.filter((x) => x.id <= 18).map((x) => x.id) },
+  world: { label: 'World', divisions: DIVISIONS.map((x) => x.id) }, // 2.37: every league, including the extra nations
 };
 /** Leagues running in this career (old saves: the classic four). */
 export const activeDivs = (s) => (s && s.world && Array.isArray(s.world.divisions) ? s.world.divisions : WORLDS.classic.divisions);
@@ -493,6 +500,11 @@ export const ALL_CLUB_SEEDS = [
   ...CLUB_SEEDS_ENG1.map((c) => ({ ...c, division: 3 })), ...CLUB_SEEDS_ENG2.map((c) => ({ ...c, division: 4 })),
   ...CLUB_SEEDS_ENG3.map((c) => ({ ...c, division: 5 })), ...CLUB_SEEDS_ESP1.map((c) => ({ ...c, division: 6 })), ...CLUB_SEEDS_ESP2.map((c) => ({ ...c, division: 7 })), ...CLUB_SEEDS_GER1.map((c) => ({ ...c, division: 8 })), ...CLUB_SEEDS_GER2.map((c) => ({ ...c, division: 9 })), ...CLUB_SEEDS_ITA1.map((c) => ({ ...c, division: 10 })), ...CLUB_SEEDS_ITA2.map((c) => ({ ...c, division: 11 })), ...CLUB_SEEDS_FRA1.map((c) => ({ ...c, division: 12 })), ...CLUB_SEEDS_FRA2.map((c) => ({ ...c, division: 13 })), ...CLUB_SEEDS_NED1.map((c) => ({ ...c, division: 14 })), ...CLUB_SEEDS_POR1.map((c) => ({ ...c, division: 15 })), ...CLUB_SEEDS_BRA1.map((c) => ({ ...c, division: 16 })), ...CLUB_SEEDS_BRA2.map((c) => ({ ...c, division: 17 })), ...CLUB_SEEDS_ARG1.map((c) => ({ ...c, division: 18 })),
 ];
+/** 2.37: the World's extra clubs, each with its fixed slot (WORLD_SLOT_BASE + index; clear of database slots from 180). */
+export const WORLD_SEEDS = EXTRA_SEEDS.map((seed, i) => ({ ...seed, slot: WORLD_SLOT_BASE + i }));
+export const isWorldSlot = (slot) => slot >= WORLD_SLOT_BASE && slot < WORLD_SLOT_BASE + EXTRA_SEEDS.length;
+/** Every default club with its slot. */
+export const allSeedSlots = () => [...ALL_CLUB_SEEDS.map((seed, slot) => ({ seed, slot })), ...WORLD_SEEDS.map((seed) => ({ seed, slot: seed.slot }))];
 export const PROMOTION_PLACES = 2; // between two 10-club leagues: the top 2 go up and the bottom 2 go down
 /** 2.6: leagues can have 4–24 clubs (from a database). Club slots above 179 are new clubs a database adds. */
 export const MIN_LEAGUE_CLUBS = 4;

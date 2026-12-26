@@ -703,6 +703,22 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - UI: `ui/screens/Continental.jsx` (Competitions > Continental): header and status, league-phase table or groups with the cut line, our matches, two-legged knockout cards with leg scores and aggregate, roll of honour. Inbox links to it.
 - Classic world unchanged (no continental competitions): FINGERPRINT bc0cda012466c7e5, RESULTS 6e8b2aa15e29a5be. Big world: no clashes; identical repeat runs with a pinned clock; about 21 s a season.
 
+
+### 2.37 The World: more real leagues
+- `game/worldLeagues.js`: 13 new nations (SCO, BEL, TUR, AUT, SUI, GRE, DEN, USA, MEX, JPN, KSA, EGY, MAR) with name pools and cup names, and 17 new leagues (ids 19–35): League Two, Scottish Premiership and Championship, Eerste Divisie, Belgian Pro League, Süper Lig, Austrian Bundesliga, Swiss Super League, Greek Super League, Danish Superliga, MLS Eastern and Western Conferences (both tier 1, `conference: true`, no promotion), Liga MX, J1 League, Saudi Pro League, Egyptian Premier League, Botola Pro. 293 real club names (2025-26 memberships), generated squads.
+- Slots: World clubs use `WORLD_SLOT_BASE` (700) and up, so database clubs from slot 180 never collide. `mergedSeeds` places them, and database rows can match them by name. `sheetsToDatabase` skips the block when numbering new clubs; `allSeedSlots()` is used to fill missing leagues.
+- `WORLDS.world` (all 35 leagues) is the new default world option; `WORLDS.big` stays the 18 original leagues (ids ≤ 18), and Classic is unchanged. `NATION_CODES` is now the fixed list of 12 international teams.
+- Competitions:
+  - New league cups: Scottish League Cup, J.League Cup, Egyptian League Cup.
+  - New super cups: Belgian, Turkish, Campeón de Campeones, Japanese, Saudi (four teams), Egyptian (four teams).
+  - New regions: CAF (Champions League, Confederation Cup), AFC (Champions League Elite), CONCACAF (Champions Cup).
+  - UEFA now has 14 nations. With 10+ active, the UCL/UEL/UECL have 32 clubs (`SLOTS32`; round of 16; at most 60% of a top flight). When there are more offers than places, picks are ranked by pick number + `NATION_RANK`.
+  - Nations with two top-flight leagues use both (`topDivs`).
+  - The Intercontinental Cup is now every continent's champions: the non-European champions play off (first round, Challenger Cup) for a final against the UCL winner.
+- Speed: AI ties in the other competitions use the quick sim (shoot-out when level, on aggregate for second legs; no extra time). The main cup and every user game stay on the full engine; `comps.detail = 'full'` forces full.
+- League page: MLS conferences are labelled by name.
+- The quick competition ties change results: FINGERPRINT 6cf8d945795f0c3f, RESULTS 001bdab19014021d (batch PASS; World repeat runs identical). World season about 85 s in the 2-core sandbox (453 clubs; 595 with the real database).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

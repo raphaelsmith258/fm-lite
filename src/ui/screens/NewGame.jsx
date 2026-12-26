@@ -83,9 +83,11 @@ export function NewGameScreen({ dispatch, notify, cloud }) {
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
           <Globe className="h-4 w-4 text-emerald-400" />
           <span className="text-sm font-semibold">World</span>
-          <Segmented options={['Big', 'Classic']} value={WORLDS[world].label} onChange={(v) => setWorld(v === 'Big' ? 'big' : 'classic')} />
-          <span className="text-xs text-slate-400">{world === 'big'
-            ? `Every league: ${LEAGUE_NATIONS.length} countries, ${WORLDS.big.divisions.length} leagues, ${seeds.filter((c) => c && WORLDS.big.divisions.includes(c.division)).length} clubs. Leagues outside your country play Quick results (change it any time in League detail).`
+          <Segmented options={['World', 'Big', 'Classic']} value={WORLDS[world].label} onChange={(v) => setWorld(v === 'World' ? 'world' : v === 'Big' ? 'big' : 'classic')} />
+          <span className="text-xs text-slate-400">{world === 'world'
+            ? `Everything: ${LEAGUE_NATIONS.length} countries, ${WORLDS.world.divisions.length} leagues, ${seeds.filter((c) => c && WORLDS.world.divisions.includes(c.division)).length} clubs, including League Two, Scotland, Belgium, Türkiye, MLS, Liga MX, Japan, Saudi Arabia, Egypt and Morocco (real club names, generated squads). The biggest world: days take longer to play.`
+            : world === 'big'
+            ? `The classic 10 countries: ${WORLDS.big.divisions.length} leagues, ${seeds.filter((c) => c && WORLDS.big.divisions.includes(c.division)).length} clubs. Leagues outside your country play Quick results (change it any time in League detail).`
             : 'The original world: South Africa and England, 4 leagues, 40 clubs.'}</span>
         </div>
         {nations.length > 1 && (

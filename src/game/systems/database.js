@@ -1,7 +1,7 @@
 // FM-Lite · game/systems/database.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import readExcelFile from 'read-excel-file/universal-single-thread';
 import writeExcelFile from 'write-excel-file/universal-single-thread';
-import { ALL_CLUB_SEEDS, CONFIG, DIVISIONS, DIVISION_NAMES, DIV_IDS, MAX_CLUB_SLOTS, MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, NATIONS, POSITIONS, divNation } from '../config.js';
+import { ALL_CLUB_SEEDS, WORLD_SEEDS, isWorldSlot, CONFIG, DIVISIONS, DIVISION_NAMES, DIV_IDS, MAX_CLUB_SLOTS, MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, NATIONS, POSITIONS, divNation } from '../config.js';
 import { AI, ATTRS, ATTR_KEYS, autoSelectLineup, generateAttrs, ovrFromAttrs, tidyUserLineup } from '../engine/match.js';
 import { calcMarketValue, calcWage, clubBaseRating, generatePlayer } from '../factories.js';
 import { getSquad, userLoanees } from '../selectors.js';
@@ -88,7 +88,7 @@ export function parseDatabase(text) {
  */
 export function checkLeagueSizes(clubs) {
   const bySlot = new Map(clubs.map((c) => [c.slot, c]));
-  const missing = clubs.filter((c) => c.slot >= ALL_CLUB_SEEDS.length && (!c.name || c.division == null));
+  const missing = clubs.filter((c) => c.slot >= ALL_CLUB_SEEDS.length && !isWorldSlot(c.slot) && (!c.name || c.division == null));
   if (missing.length) throw new Error(`New clubs (slot ${ALL_CLUB_SEEDS.length} and up) need a name and a Division: check slot ${missing.slice(0, 3).map((c) => c.slot).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''}.`);
   const counts = {};
   ALL_CLUB_SEEDS.forEach((seed, i) => { const c = bySlot.get(i); const div = c && c.division != null ? c.division : seed.division; counts[div] = (counts[div] || 0) + 1; });
@@ -158,6 +158,7 @@ export function sheetsToDatabase(clubRows, playerRows) {
   const clubs = new Map(); // slot -> club object
   const nameToSlot = new Map();
   ALL_CLUB_SEEDS.forEach((seed, i) => nameToSlot.set(normHead(seed.name), i));
+  WORLD_SEEDS.forEach((seed) => { if (!nameToSlot.has(normHead(seed.name))) nameToSlot.set(normHead(seed.name), seed.slot); }); // 2.37
   const clubObjs = rowsToObjects(clubRows || [], 'club');
   // Rows with no Slot and a club name the game doesn't know become new clubs in the first free slots from 180.
   const used = new Set(clubObjs.filter((o) => Number.isFinite(Number(o.slot))).map((o) => Math.round(Number(o.slot))));
@@ -165,7 +166,7 @@ export function sheetsToDatabase(clubRows, playerRows) {
   clubObjs.forEach((o) => {
     const slot = Number.isFinite(Number(o.slot)) ? Number(o.slot) : (o.name != null ? nameToSlot.get(normHead(o.name)) : undefined);
     if (slot === undefined && o.name != null) {
-      while (used.has(nextFree)) nextFree += 1;
+      while (used.has(nextFree) || isWorldSlot(nextFree)) nextFree += 1; // 2.37: skip the World's block
       o.slot = nextFree; used.add(nextFree);
     }
   });
@@ -262,9 +263,10 @@ export async function exportDatabaseXlsx(state) {
  */
 export function mergedSeeds(db) {
   const seeds = ALL_CLUB_SEEDS.map((seed) => ({ ...seed }));
+  WORLD_SEEDS.forEach((w) => { while (seeds.length < w.slot) seeds.push(null); const { slot, ...seed } = w; seeds[slot] = seed; }); // 2.37
   if (!db) return seeds;
   db.clubs.forEach((c) => {
-    if (c.slot >= seeds.length && c.name && c.division) {
+    if ((c.slot >= seeds.length || !seeds[c.slot]) && c.name && c.division) {
       while (seeds.length < c.slot) seeds.push(null);
       const words = c.name.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, '').split(' ').filter(Boolean);
       seeds[c.slot] = {

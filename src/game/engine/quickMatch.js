@@ -7,7 +7,7 @@
 // It's about 5x faster than the full engine.
 import { CONFIG, divNation } from '../config.js';
 import { SIDES, clamp, other, randInt, weightedPick } from '../utils.js';
-import { activeSlots, addRating, bestBenchFor, createMatch, finishMatch, performSub, pushEvent, teamStrength } from './match.js';
+import { activeSlots, addRating, bestBenchFor, createMatch, finishMatch, performSub, pushEvent, runShootout, teamStrength } from './match.js';
 
 /** Fitted to 4,000 full-engine matches (see TESTING.md); refitted in 2.5 after the engine's shot sharing changed. */
 export const QUICK = {
@@ -174,14 +174,18 @@ export function simulateQuickMatch(state, fixture) {
       m.ratings[pid] = clamp(m.ratings[pid] + delta, 3, 10);
     });
   });
+  // 2.37: knockout ties played the quick way (other competitions' AI ties) are settled on penalties when level
+  // (on aggregate for a second leg); no extra time in the quick sim.
+  if (m.knockout && (m.agg ? m.score.home + m.agg.home === m.score.away + m.agg.away : m.score.home === m.score.away)) runShootout(m);
   finishMatch(m);
   return m;
 }
 
 /** Which detail a fixture gets: the user's games, cup games and "Full" leagues use the full engine. */
 export function fixtureDetail(state, fixture) {
-  if (fixture.competition && fixture.competition !== 'league') return 'full';
   if (fixture.homeId === state.userClubId || fixture.awayId === state.userClubId) return 'full';
+  if (fixture.competition === 'cup') return 'full'; // the main cup stays full (results unchanged)
+  if (fixture.competition) return state.comps && state.comps.detail === 'full' ? 'full' : 'quick'; // 2.37: other competitions' AI ties are quick
   const club = state.clubs[fixture.homeId];
   return leagueDetailFor(state, club ? club.division : null);
 }

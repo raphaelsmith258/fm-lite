@@ -1,6 +1,6 @@
 // FM-Lite · game/factories.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { startComps } from './systems/comps.js';
-import { ALL_CLUB_SEEDS, CONFIG, DIVISION_NAMES, DIV_IDS, WORLDS, activeDivs, divAbove, divBelow, FIRST_NAMES, FORMATIONS, LAST_NAMES, NATIONS, PROMOTION_PLACES, SHIRT_POOLS, applySeasonCalendar, promotionPlaces, divNation, divTier, nameFor, randomNation } from './config.js';
+import { ALL_CLUB_SEEDS, allSeedSlots, CONFIG, DIVISION_NAMES, DIV_IDS, WORLDS, activeDivs, divAbove, divBelow, FIRST_NAMES, FORMATIONS, LAST_NAMES, NATIONS, PROMOTION_PLACES, SHIRT_POOLS, applySeasonCalendar, promotionPlaces, divNation, divTier, nameFor, randomNation } from './config.js';
 import { autoSelectLineup, generateAttrs } from './engine/match.js';
 import { aiChooseFormations, assignDpos, randomPersonality } from './engine/tactics.js';
 import { getSquad, getUserClub, getWageBill } from './selectors.js';
@@ -301,7 +301,7 @@ export function ensureSecondDivision(d) {
   const newLeagues = [];
   activeDivs(d).forEach((div) => {
     if (clubsInDivision(d, div).length) return;
-    ALL_CLUB_SEEDS.forEach((seed, idx) => {
+    allSeedSlots().forEach(({ seed, slot: idx }) => {
       if (seed.division !== div) return;
       let id = idx;
       while (d.clubs[`club_${id}`]) id += 100;

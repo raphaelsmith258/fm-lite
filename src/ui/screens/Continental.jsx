@@ -29,7 +29,7 @@ export function ContinentalTab({ state, ui }) {
       {comp.kind !== 'world' && (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <Panel title={comp.format === 'league' ? 'League phase' : 'Group stage'} icon={ListOrdered}>
-            {comp.format === 'league' ? <Standings state={state} rows={contStandings(state, comp)} cut={8} ui={ui} /> : (
+            {comp.format === 'league' ? <Standings state={state} rows={contStandings(state, comp)} cut={comp.cut || 8} ui={ui} /> : (
               <div className="grid gap-4 md:grid-cols-2">{['A', 'B'].map((g) => <div key={g}><div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Group {g}</div><Standings state={state} rows={contStandings(state, comp, g)} cut={2} ui={ui} /></div>)}</div>
             )}
           </Panel>
@@ -127,7 +127,7 @@ function Knockouts({ state, comp }) {
       <div className="grid gap-4 md:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]" style={{ '--cols': ko.length, minWidth: ko.length > 2 ? 820 : undefined }} data-testid="cont-ko">
         {ko.map((r) => {
           const pairs = r.twoLeg ? [...new Set(r.ties.map((t) => t.pairId))].map((pid) => ({ l1: r.ties.find((t) => t.pairId === pid && t.leg === 1), l2: r.ties.find((t) => t.pairId === pid && t.leg === 2) })) : r.ties.map((t) => ({ one: t }));
-          const expected = r.name === 'Final' ? 1 : r.name === 'Semi-finals' ? 2 : 4;
+          const expected = r.name === 'Final' ? 1 : r.name === 'Semi-finals' ? 2 : r.name === 'Quarter-finals' ? 4 : 8;
           return (
             <div key={r.name} className="flex flex-col">
               <div className="mb-2"><div className="text-xs font-semibold uppercase tracking-wider text-slate-300">{r.name}</div><div className="text-[11px] text-slate-500">{(r.days || [r.day]).map((x) => gameDate(state.calendar.season, x)).join(' & ')}{r.neutral ? ` · ${comp.venue}` : ''}</div></div>

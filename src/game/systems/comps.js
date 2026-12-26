@@ -18,6 +18,9 @@ export const LEAGUE_CUPS = {
   ENG: { name: 'EFL Cup', short: 'EFL Cup', tiers: 'all', fracs: [0.06, 0.16, 0.3, 0.42, 0.52, 0.62, 0.7] },
   POR: { name: 'Taça da Liga', short: 'Taça da Liga', tiers: 'all', fracs: [0.12, 0.26, 0.4, 0.5, 0.58] },
   RSA: { name: 'Carling Knockout', short: 'Carling KO', tiers: 'top', fracs: [0.35, 0.42, 0.5, 0.58] },
+  SCO: { name: 'Scottish League Cup', short: 'League Cup', tiers: 'all', fracs: [0.06, 0.16, 0.28, 0.4, 0.5] }, // 2.37
+  JPN: { name: 'J.League Cup', short: 'Levain Cup', tiers: 'top', fracs: [0.15, 0.3, 0.45, 0.6, 0.72] },
+  EGY: { name: 'Egyptian League Cup', short: 'League Cup', tiers: 'top', fracs: [0.2, 0.35, 0.5, 0.62, 0.72] },
 };
 export const SUPER_CUPS = {
   ENG: { name: 'Community Shield', format: 'pair', venue: 'Wembley Stadium' },
@@ -30,6 +33,12 @@ export const SUPER_CUPS = {
   RSA: { name: 'MTN8', format: 'top8' },
   BRA: { name: 'Supercopa do Brasil', format: 'pair' },
   ARG: { name: 'Trofeo de Campeones', format: 'pair', when: 'end' },
+  BEL: { name: 'Belgian Super Cup', format: 'pair' }, // 2.37
+  TUR: { name: 'Turkish Super Cup', format: 'pair' },
+  MEX: { name: 'Campeón de Campeones', format: 'pair' },
+  JPN: { name: 'Japanese Super Cup', format: 'pair' },
+  KSA: { name: 'Saudi Super Cup', format: 'four' },
+  EGY: { name: 'Egyptian Super Cup', format: 'four', venue: 'Abu Dhabi' },
 };
 export const COMP_PRIZES = {
   league: { winner: 300000, runnerUp: 120000, exitSF: 60000, exitQF: 30000, exitEarly: 10000 },
@@ -46,6 +55,8 @@ export const compTies = (s) => (compsActive(s) ? s.comps.list.flatMap((c) => c.r
 export const compById = (s, id) => (s.comps && s.comps.list ? s.comps.list.find((c) => c.id === id) : null);
 export const isComp = (s, f) => !!(f && f.competition && f.competition !== 'cup' && compById(s, f.competition));
 
+/** A nation's top-flight league(s): usually one, two for the MLS conferences. */
+export const topDivs = (nation) => { const divs = nationDivs(nation); const t = Math.min(...divs.map(divTier)); return divs.filter((x) => divTier(x) === t); };
 const activeNations = (d) => [...new Set(activeDivs(d).filter((div) => clubsInDivision(d, div).length).map(divNation))];
 const seasonLast = (d) => Math.max(30, ...d.fixtures.map((f) => f.day));
 
@@ -63,8 +74,7 @@ function pickDay(d, frac, weekday, busy, min = 1) {
 /** Last season's (or, in season 1, reputation-based) order of a nation's top flight, plus its main-cup finalists. */
 function nationStanding(d, nation) {
   const last = compsState(d).last[nation];
-  const top = nationDivs(nation).sort((a, b) => divTier(a) - divTier(b))[0];
-  const tierOne = clubsInDivision(d, top).map((c) => c.id);
+  const tierOne = topDivs(nation).flatMap((div) => clubsInDivision(d, div).map((c) => c.id)); // 2.37: both MLS conferences
   const ok = (id) => tierOne.includes(id) || (d.clubs[id] && divNation(d.clubs[id].division || 1) === nation);
   let order = last && last.order ? last.order.filter((id) => d.clubs[id] && ok(id)) : [];
   if (order.length < 4) order = tierOne.map((id) => d.clubs[id]).sort((a, b) => b.reputation - a.reputation).map((c) => c.id);
@@ -261,9 +271,11 @@ export function compsSeasonEnd(d, tables) {
     });
   }
   activeNations(d).forEach((nation) => {
-    const top = nationDivs(nation).sort((a, b) => divTier(a) - divTier(b))[0];
-    const t = tables[top];
-    if (!t || !t.length) return;
+    // interleave the top-flight tables (one for most nations; the two MLS conferences)
+    const ts = topDivs(nation).map((div) => tables[div] || []).filter((x) => x.length);
+    if (!ts.length) return;
+    const t = [];
+    for (let i = 0; i < Math.max(...ts.map((x) => x.length)); i += 1) ts.forEach((x) => { if (x[i]) t.push(x[i]); });
     const mainCup = d.cup && d.cup.season === season && d.cup.nation === nation && d.cup.winnerId ? d.cup : null;
     let cupRunnerUp = null;
     if (mainCup) { const f = mainCup.rounds[mainCup.rounds.length - 1].ties[0]; cupRunnerUp = f ? (f.winnerId === f.homeId ? f.awayId : f.homeId) : null; }
@@ -301,18 +313,34 @@ export const compRoundDays = (s) => (compsActive(s) ? s.comps.list.flatMap((c) =
    Qualification comes from last season's top-flight table (reputation in season 1). Matchdays are Wednesdays (finals
    on Saturdays); two-legged ties carry the first-leg score on the second leg (`agg`), which the engine uses.
    ====================================================================================================== */
-export const REGIONS = { UEFA: ['ENG', 'ESP', 'GER', 'ITA', 'FRA', 'NED', 'POR'], CONMEBOL: ['BRA', 'ARG'] };
+export const REGIONS = {
+  UEFA: ['ENG', 'ESP', 'GER', 'ITA', 'FRA', 'NED', 'POR', 'BEL', 'TUR', 'SCO', 'AUT', 'SUI', 'GRE', 'DEN'], CONMEBOL: ['BRA', 'ARG'],
+  CAF: ['RSA', 'EGY', 'MAR'], AFC: ['JPN', 'KSA'], CONCACAF: ['USA', 'MEX'], // 2.37: the World's regions
+};
+/** How strong a nation's league is in its region (0 = strongest): decides who keeps places when there are too many. */
+export const NATION_RANK = { ENG: 0, ESP: 0, GER: 0, ITA: 0, FRA: 1, NED: 2, POR: 2, BEL: 3, TUR: 3, SCO: 4, AUT: 4, SUI: 4, GRE: 4, DEN: 4, BRA: 0, ARG: 0, EGY: 0, MAR: 0, RSA: 1, JPN: 0, KSA: 0, MEX: 0, USA: 0 };
 export const CONTINENTAL = [
   { id: 'ucl', name: 'UEFA Champions League', short: 'Champions League', region: 'UEFA', tier: 0, size: 16, venue: 'Puskás Aréna, Budapest' },
   { id: 'uel', name: 'UEFA Europa League', short: 'Europa League', region: 'UEFA', tier: 1, size: 16, venue: 'Beşiktaş Stadium, Istanbul' },
   { id: 'uecl', name: 'UEFA Conference League', short: 'Conference League', region: 'UEFA', tier: 2, size: 16, venue: 'Red Bull Arena, Leipzig' },
   { id: 'lib', name: 'CONMEBOL Libertadores', short: 'Libertadores', region: 'CONMEBOL', tier: 0, size: 8, venue: 'Estadio Monumental, Lima' },
   { id: 'sud', name: 'CONMEBOL Sudamericana', short: 'Sudamericana', region: 'CONMEBOL', tier: 1, size: 8, venue: 'Estadio Defensores del Chaco, Asunción' },
+  { id: 'caf', name: 'CAF Champions League', short: 'CAF Champions League', region: 'CAF', tier: 0, size: 8, venue: 'Stade Mohammed V, Casablanca' },
+  { id: 'cafcc', name: 'CAF Confederation Cup', short: 'Confederation Cup', region: 'CAF', tier: 1, size: 8, venue: 'Cairo International Stadium' },
+  { id: 'acl', name: 'AFC Champions League Elite', short: 'AFC Champions League', region: 'AFC', tier: 0, size: 8, venue: 'King Abdullah Sports City, Jeddah' },
+  { id: 'ccc', name: 'Concacaf Champions Cup', short: 'Concacaf Champions Cup', region: 'CONCACAF', tier: 0, size: 8, venue: 'Estadio Azteca, Mexico City' },
 ];
 /** Places per nation in each tier of competition (ucl / uel / uecl, or lib / sud). */
 export const SLOTS = {
   ENG: [3, 2, 2], ESP: [3, 2, 2], GER: [3, 2, 2], ITA: [3, 2, 2], FRA: [2, 2, 2], NED: [1, 3, 3], POR: [1, 3, 3],
   BRA: [4, 4], ARG: [4, 4],
+  BEL: [1, 1, 2], TUR: [1, 2, 2], SCO: [1, 1, 2], AUT: [1, 1, 2], SUI: [1, 1, 2], GRE: [1, 1, 2], DEN: [1, 1, 2], // 2.37
+  RSA: [2, 2], EGY: [3, 3], MAR: [3, 3], JPN: [4], KSA: [4], USA: [4], MEX: [4],
+};
+/** 2.37: with 10+ European nations in the game, UEFA competitions have 32 clubs (round of 16). */
+export const SLOTS32 = {
+  ENG: [4, 3, 3], ESP: [4, 3, 3], GER: [4, 3, 3], ITA: [4, 3, 3], FRA: [3, 3, 3], NED: [2, 3, 3], POR: [2, 3, 3],
+  BEL: [2, 2, 3], TUR: [2, 2, 3], SCO: [1, 2, 2], AUT: [1, 2, 2], SUI: [1, 2, 2], GRE: [1, 2, 2], DEN: [1, 2, 2],
 };
 export const CONT_PRIZES = {
   ucl: { entry: 400000, win: 50000, draw: 15000, exitQF: 250000, exitSF: 450000, runnerUp: 700000, winner: 1200000, rep: 3, mgr: 6 },
@@ -320,6 +348,10 @@ export const CONT_PRIZES = {
   uecl: { entry: 100000, win: 12000, draw: 4000, exitQF: 60000, exitSF: 110000, runnerUp: 170000, winner: 300000, rep: 1, mgr: 3 },
   lib: { entry: 200000, win: 25000, draw: 8000, exitQF: 120000, exitSF: 220000, runnerUp: 350000, winner: 600000, rep: 2, mgr: 4 },
   sud: { entry: 100000, win: 12000, draw: 4000, exitQF: 60000, exitSF: 110000, runnerUp: 170000, winner: 300000, rep: 1, mgr: 3 },
+  caf: { entry: 150000, win: 20000, draw: 6000, exitQF: 90000, exitSF: 160000, runnerUp: 250000, winner: 450000, rep: 2, mgr: 4 },
+  cafcc: { entry: 80000, win: 10000, draw: 3000, exitQF: 50000, exitSF: 90000, runnerUp: 140000, winner: 250000, rep: 1, mgr: 3 },
+  acl: { entry: 200000, win: 25000, draw: 8000, exitQF: 120000, exitSF: 220000, runnerUp: 350000, winner: 600000, rep: 2, mgr: 4 },
+  ccc: { entry: 150000, win: 20000, draw: 6000, exitQF: 90000, exitSF: 160000, runnerUp: 250000, winner: 450000, rep: 2, mgr: 4 },
   icc: { entry: 0, win: 0, draw: 0, exitQF: 0, exitSF: 0, runnerUp: 150000, winner: 400000, rep: 2, mgr: 3 },
 };
 export const isContinental = (comp) => !!(comp && (comp.kind === 'continental' || comp.kind === 'world'));
@@ -378,22 +410,34 @@ function continentalEntrants(d, region) {
   if (nations.length < 2) return null;
   const queues = {};
   nations.forEach((n) => {
-    const top = nationDivs(n).sort((a, b) => divTier(a) - divTier(b))[0];
-    const tierOne = new Set(clubsInDivision(d, top).map((c) => c.id));
+    const tierOne = new Set(topDivs(n).flatMap((div) => clubsInDivision(d, div).map((c) => c.id)));
     const st = nationStanding(d, n);
     const order = [...st.order.filter((id) => tierOne.has(id)), ...[...tierOne].filter((id) => !st.order.includes(id))];
     queues[n] = order;
   });
   const comps = CONTINENTAL.filter((c) => c.region === region);
+  const big = region === 'UEFA' && nations.length >= 10;
+  const slotsOf = (n, tier) => ((big ? SLOTS32[n] : SLOTS[n]) || [])[tier] || 0;
+  const sizeOf = (def) => (big ? 32 : def.size);
+  // in the 32-club format, a nation never sends more than 60% of its top flight to continental football
+  const cap = {}; const taken = {};
+  nations.forEach((n) => { cap[n] = big ? Math.max(1, Math.ceil(queues[n].length * 0.6)) : queues[n].length; taken[n] = 0; }); // the cap only applies to the 32-club format
   const out = {};
+  const rank = (n) => (NATION_RANK[n] ?? 4);
   comps.forEach((def) => {
-    const list = [];
-    nations.forEach((n) => { const k = (SLOTS[n] || [])[def.tier] || 0; list.push(...queues[n].splice(0, k)); });
+    // Each nation offers its places; when there are more than the competition holds, the earlier picks of the stronger
+    // leagues come first (pick number + league rank), so the big leagues keep their usual places.
+    const offers = [];
+    nations.forEach((n) => { const k = Math.min(slotsOf(n, def.tier), cap[n] - taken[n]); queues[n].slice(0, Math.max(0, k)).forEach((id, i) => offers.push({ id, n, v: i + rank(n) })); });
+    offers.sort((x, y) => x.v - y.v || rank(x.n) - rank(y.n) || nations.indexOf(x.n) - nations.indexOf(y.n));
+    const list = offers.slice(0, sizeOf(def)).map((o) => o.id);
+    list.forEach((id) => { const o = offers.find((x) => x.id === id); taken[o.n] += 1; });
+    list.forEach((id) => { nations.forEach((n) => { const k = queues[n].indexOf(id); if (k >= 0) queues[n].splice(k, 1); }); });
     // fill from the strongest nations' next clubs
-    const strength = nations.slice().sort((x, y) => (SLOTS[y] || [0])[0] - (SLOTS[x] || [0])[0]);
+    const strength = nations.slice().sort((x, y) => rank(x) - rank(y));
     let guard = 0;
-    while (list.length < def.size && guard < 200) { const n = strength[guard % strength.length]; if (queues[n].length) list.push(queues[n].shift()); guard += 1; if (strength.every((x) => !queues[x].length)) break; }
-    out[def.id] = list.slice(0, def.size);
+    while (list.length < sizeOf(def) && guard < 400) { const n = strength[guard % strength.length]; if (queues[n].length && taken[n] < cap[n]) { list.push(queues[n].shift()); taken[n] += 1; } guard += 1; if (strength.every((x) => !queues[x].length || taken[x] >= cap[x])) break; }
+    out[def.id] = list.slice(0, sizeOf(def));
   });
   return out;
 }
@@ -410,12 +454,13 @@ export function startContinental(d, busyBase) {
     // First try to keep clear of the days around league-cup ties; if the season is too short for that, only avoid
     // the ties themselves.
     const big = defs.some((def) => (entrants[def.id] || []).length >= 16);
+    const huge = defs.some((def) => (entrants[def.id] || []).length >= 32); // 2.37: 32 clubs, round of 16
     const plan = (base) => {
       const busy = new Set(base);
       let prev = 1;
       const seq = (frac, weekday, gap = 6) => { const day = pickDay(d, frac, weekday, busy, prev + gap); prev = day; return day; };
-      const md = [0.1, 0.17, 0.25, 0.33, 0.41, 0.48].map((f) => seq(f, 5));
-      const koDays = (big ? [[0.56, 0.6], [0.67, 0.71]] : [[0.58, 0.64]]).map(([x, y]) => [seq(x, 5), seq(y, 5)]);
+      const md = (huge ? [0.07, 0.13, 0.19, 0.25, 0.31, 0.37] : [0.1, 0.17, 0.25, 0.33, 0.41, 0.48]).map((f) => seq(f, 5));
+      const koDays = (huge ? [[0.44, 0.48], [0.54, 0.58], [0.65, 0.69]] : big ? [[0.56, 0.6], [0.67, 0.71]] : [[0.58, 0.64]]).map(([x, y]) => [seq(x, 5), seq(y, 5)]);
       const finalDay = seq(0.82, 1, 4);
       return { md, koDays, finalDay };
     };
@@ -424,16 +469,16 @@ export function startContinental(d, busyBase) {
     const { md, koDays, finalDay } = dates;
     defs.forEach((def) => {
       const ids = entrants[def.id] || [];
-      const size = ids.length >= 16 ? 16 : ids.length >= 8 ? 8 : 0;
+      const size = ids.length >= 32 ? 32 : ids.length >= 16 ? 16 : ids.length >= 8 ? 8 : 0;
       if (!size) return;
       const clubs = ids.slice(0, size);
-      const comp = { id: def.id, kind: 'continental', region, nation: region, name: def.name, short: def.short, season: d.calendar.season, rounds: [], byes: [], winnerId: null, runnerUpId: null, venue: def.venue, format: size === 16 ? 'league' : 'groups', clubs, groups: null, note: '' };
+      const comp = { id: def.id, kind: 'continental', region, nation: region, name: def.name, short: def.short, season: d.calendar.season, rounds: [], byes: [], winnerId: null, runnerUpId: null, venue: def.venue, format: size >= 16 ? 'league' : 'groups', cut: size === 32 ? 16 : size === 16 ? 8 : 2, clubs, groups: null, note: '' };
       comp.rounds = md.map((day, i) => ({ name: `Matchday ${i + 1}`, short: `MD${i + 1}`, day, phase: 'league', ties: [] }));
-      const koNames = size === 16 ? [['Quarter-finals', 'QF'], ['Semi-finals', 'SF']] : [['Semi-finals', 'SF']];
+      const koNames = size === 32 ? [['Round of 16', 'R16'], ['Quarter-finals', 'QF'], ['Semi-finals', 'SF']] : size === 16 ? [['Quarter-finals', 'QF'], ['Semi-finals', 'SF']] : [['Semi-finals', 'SF']];
       koNames.forEach(([name, short], i) => comp.rounds.push({ name, short, day: koDays[koDays.length - koNames.length + i][0], days: koDays[koDays.length - koNames.length + i], twoLeg: true, phase: 'ko', ties: [] }));
       comp.rounds.push({ name: 'Final', short: 'F', day: finalDay, neutral: true, phase: 'ko', ties: [] });
       let schedule;
-      if (size === 16) { schedule = swissRounds(d, clubs); comp.note = 'League phase: six games against six different opponents; the top eight reach the two-legged quarter-finals. One-off final at a neutral venue.'; }
+      if (size >= 16) { schedule = swissRounds(d, clubs); comp.note = `League phase: six games against six different opponents; the top ${comp.cut} reach the two-legged ${size === 32 ? 'round of 16' : 'quarter-finals'}. One-off final at a neutral venue.`; }
       else {
         const A = [clubs[0], clubs[3], clubs[4], clubs[7]]; const B = [clubs[1], clubs[2], clubs[5], clubs[6]];
         comp.groups = { A, B };
@@ -487,7 +532,7 @@ export function drawContinental(d, pushInbox) {
     if (comp.kind === 'world') return;
     let seeds;
     if (prev.every((r) => r.phase === 'league')) {
-      if (comp.format === 'league') seeds = contStandings(d, comp).slice(0, round.name === 'Final' ? 2 : 8).map((r) => r.clubId);
+      if (comp.format === 'league') seeds = contStandings(d, comp).slice(0, comp.cut || 8).map((r) => r.clubId);
       else { const a = contStandings(d, comp, 'A'); const b = contStandings(d, comp, 'B'); seeds = [a[0].clubId, b[0].clubId, b[1].clubId, a[1].clubId]; }
     } else {
       const last = prev[prev.length - 1];
@@ -496,7 +541,7 @@ export function drawContinental(d, pushInbox) {
     if (round.name === 'Final') round.ties = [contTie(d, comp, round, seeds[0], seeds[1], { knockout: true, neutral: true, venue: comp.venue })];
     else if (prev.every((r) => r.phase === 'league')) {
       const n = seeds.length; // 1v8, 4v5, 2v7, 3v6 (so 1 and 2 can only meet in the final)
-      const order = n === 8 ? [[0, 7], [3, 4], [1, 6], [2, 5]] : [[0, 2], [1, 3]];
+      const order = n === 16 ? [[0, 15], [7, 8], [3, 12], [4, 11], [1, 14], [6, 9], [2, 13], [5, 10]] : n === 8 ? [[0, 7], [3, 4], [1, 6], [2, 5]] : [[0, 2], [1, 3]];
       order.forEach(([x, y]) => twoLegs(d, comp, round, seeds[x], seeds[y]));
     } else {
       for (let k = 0; k < seeds.length; k += 2) twoLegs(d, comp, round, seeds[k], seeds[k + 1]);
@@ -507,19 +552,47 @@ export function drawContinental(d, pushInbox) {
       pushInbox(d, { id: `msg_compdraw_${comp.id}_${d.calendar.season}_${idx}`, category: 'cup', title: `${comp.short}: ${round.name.toLowerCase()} against ${opp.name}`, body: round.twoLeg ? `Two legs against ${opp.name}: ${gameDate(d.calendar.season, round.days[0])} and ${gameDate(d.calendar.season, round.days[1])}.` : `The final against ${opp.name} at ${comp.venue} on ${gameDate(d.calendar.season, round.day)}.` });
     }
   });
-  // the Intercontinental Cup once both continental champions are known
+  drawIcc(d, pushInbox); // 2.37: the Intercontinental Cup (every continent's champions)
+}
+
+/** FIFA Intercontinental Cup: once every top continental competition has a winner, the non-European champions play
+ *  off (Libertadores / Concacaf / CAF / AFC; an odd one out gets a bye), and the survivor meets the UCL winner. */
+function drawIcc(d, pushInbox) {
   const C = compsState(d);
-  const ucl = C.list.find((c) => c.id === 'ucl'); const lib = C.list.find((c) => c.id === 'lib');
-  if (ucl && lib && ucl.winnerId && lib.winnerId && !C.list.some((c) => c.id === 'icc')) {
-    const busy = new Set(compRoundDaysAll(d));
-    const day = pickDay(d, 0.95, 1, busy, d.calendar.day + 3);
-    if (day > d.calendar.day && day < seasonLast(d)) {
-      const comp = { id: 'icc', kind: 'world', region: 'FIFA', nation: 'FIFA', name: 'FIFA Intercontinental Cup', short: 'Intercontinental Cup', season: d.calendar.season, rounds: [{ name: 'Final', short: 'F', day, neutral: true, phase: 'ko', ties: [] }], byes: [], winnerId: null, runnerUpId: null, venue: 'Lusail Stadium, Qatar', note: 'The champions of Europe against the champions of South America.' };
-      comp.rounds[0].ties = [contTie(d, comp, comp.rounds[0], ucl.winnerId, lib.winnerId, { knockout: true, neutral: true, venue: comp.venue })];
-      C.list.push(comp);
-      if ([ucl.winnerId, lib.winnerId].includes(d.userClubId)) pushInbox(d, { id: `msg_icc_${d.calendar.season}`, category: 'cup', title: 'FIFA Intercontinental Cup', body: `As continental champions we face ${d.clubs[ucl.winnerId === d.userClubId ? lib.winnerId : ucl.winnerId].name} at ${comp.venue} on ${gameDate(d.calendar.season, day)}.` });
+  const tops = C.list.filter((c) => c.kind === 'continental' && (CONTINENTAL.find((x) => x.id === c.id) || {}).tier === 0);
+  let icc = C.list.find((c) => c.id === 'icc');
+  if (!icc) {
+    if (tops.length < 2 || tops.some((c) => !c.winnerId)) return;
+    const ucl = tops.find((c) => c.id === 'ucl');
+    let stage = ['lib', 'ccc', 'caf', 'acl'].map((id) => tops.find((c) => c.id === id)).filter(Boolean).map((c) => c.winnerId);
+    if (!ucl) stage = tops.map((c) => c.winnerId);
+    const specs = [];
+    while (stage.length > 1) {
+      const next = [];
+      const ties = [];
+      let rest = stage;
+      if (rest.length % 2 === 1) { next.push(rest[0]); rest = rest.slice(1); }
+      for (let k = 0; k < rest.length; k += 2) { ties.push([rest[k], rest[k + 1]]); next.push({ r: specs.length, k: ties.length - 1 }); }
+      specs.push(ties);
+      stage = next;
     }
+    if (ucl) specs.push([[ucl.winnerId, stage[0]]]);
+    const busy = new Set(compRoundDaysAll(d));
+    let prev = d.calendar.day + 2;
+    const names = specs.map((_, i) => (i === specs.length - 1 ? 'Final' : i === specs.length - 2 ? 'Challenger Cup' : 'First round'));
+    const rounds = specs.map((_, i) => { const day = pickDay(d, 0.86 + i * 0.04, 1, busy, prev + 5); prev = day; return { name: names[i], short: names[i] === 'Final' ? 'F' : `R${i + 1}`, day, neutral: true, phase: 'ko', ties: [] }; });
+    if (rounds[rounds.length - 1].day >= seasonLast(d)) return; // no room left this season
+    icc = { id: 'icc', kind: 'world', region: 'FIFA', nation: 'FIFA', name: 'FIFA Intercontinental Cup', short: 'Intercontinental Cup', season: d.calendar.season, rounds, specs, byes: [], winnerId: null, runnerUpId: null, venue: 'Lusail Stadium, Qatar', note: 'The champions of every continent: the rest play off for a final against the champions of Europe.' };
+    C.list.push(icc);
+    if (tops.some((c) => c.winnerId === d.userClubId)) pushInbox(d, { id: `msg_icc_${d.calendar.season}`, category: 'cup', title: 'FIFA Intercontinental Cup', body: `As continental champions we are in the FIFA Intercontinental Cup at ${icc.venue}. ${rounds.length > 1 ? `It starts on ${gameDate(d.calendar.season, rounds[0].day)}.` : `The final is on ${gameDate(d.calendar.season, rounds[0].day)}.`}` });
   }
+  if (icc.winnerId || !icc.specs) return;
+  const idx = icc.rounds.findIndex((r) => !r.ties.length);
+  if (idx < 0) return;
+  if (icc.rounds.slice(0, idx).some((r) => r.ties.some((t) => !t.winnerId))) return;
+  const resolve = (x) => (typeof x === 'string' ? x : icc.rounds[x.r].ties[x.k] ? icc.rounds[x.r].ties[x.k].winnerId : null);
+  const round = icc.rounds[idx];
+  round.ties = icc.specs[idx].map(([a, b]) => contTie(d, icc, round, resolve(a), resolve(b), { knockout: true, neutral: true, venue: icc.venue }));
 }
 
 const compRoundDaysAll = (s) => (s.comps && s.comps.list ? s.comps.list.flatMap((c) => c.rounds.flatMap((r) => r.days || [r.day])) : []);

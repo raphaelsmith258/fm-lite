@@ -1,7 +1,7 @@
 // FM-Lite · ui/screens/League.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { Calendar, ChevronLeft, ChevronRight, Flame, Newspaper, Star, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { DIVISIONS, DIVISION_NAMES, NATIONS, PROMOTION_PLACES, promotionPlaces, divAbove, divBelow, divNation, divTier, isTransferWindow, nationDivs, nextWindowStart } from '../../game/config.js';
+import { DIVISIONS, DIVISION_NAMES, NATIONS, PROMOTION_PLACES, promotionPlaces, divAbove, divBelow, divNation, divTier, isTransferWindow, nationDivs, nextWindowStart, DIV } from '../../game/config.js';
 import { clubsInDivision } from '../../game/factories.js';
 import { computeTable, getTopScorers, involves, playingClubId, userDivision } from '../../game/selectors.js';
 import { isDerby } from '../../game/systems/fun.js';
@@ -26,7 +26,7 @@ export function LeagueTab({ state, ui }) {
   const hasD2 = !!(above || below);
   const nationsWithLeagues = [...new Set(DIVISIONS.filter((x) => running(x.id)).map((x) => x.nation))];
   const tiers = nationDivs(divNation(division)).filter(running);
-  const tierLabel = (div) => (divTier(div) === 1 ? 'Top tier' : divTier(div) === 2 ? 'Second tier' : divTier(div) === 3 ? 'Third tier' : `Tier ${divTier(div)}`);
+  const tierLabel = (div) => (DIV[div] && DIV[div].conference ? DIV[div].name.replace(/^MLS /, '') : divTier(div) === 1 ? 'Top tier' : divTier(div) === 2 ? 'Second tier' : divTier(div) === 3 ? 'Third tier' : `Tier ${divTier(div)}`); // 2.37: MLS conferences
   /** Same tier in the other nation if it has one, else its top tier. */
   const pickNation = (code) => { const ids = nationDivs(code).filter(running); setDivision(ids.find((id) => divTier(id) === divTier(division)) || ids[0]); };
   const table = useMemo(() => computeTable(state, division), [state, division]);
