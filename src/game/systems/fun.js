@@ -691,7 +691,7 @@ export const MODULES = [
       if ((ctx.promoted || []).includes(d.userClubId)) { delta += 4; if (pos !== 1) st.honours.push(`Promoted (S${d.calendar.season})`); }
       if ((ctx.relegated || []).includes(d.userClubId)) delta -= 6;
       if (cupActive(d) && d.cup.winnerId === d.userClubId) { delta += 4; st.honours.push(`${cupName(d)} winners (S${d.calendar.season})`); }
-      compWinners(d).filter((w) => w.clubId === d.userClubId).forEach((w) => { delta += w.kind === 'league' ? 2 : 1; st.honours.push(`${w.name} winners (S${d.calendar.season})`); }); // 2.35
+      compWinners(d).filter((w) => w.clubId === d.userClubId).forEach((w) => { delta += w.mgr; st.honours.push(`${w.name} winners (S${d.calendar.season})`); }); // 2.35
       const club = getUserClub(d);
       delta += (club.reputation - 60) * 0.03; // managing a big club raises your profile
       d.manager.reputation = clamp(Math.round(d.manager.reputation + delta), 1, 99);

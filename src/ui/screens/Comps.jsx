@@ -11,7 +11,7 @@ import { CupTieCard } from './Club.jsx';
 const KIND_LABEL = { league: 'League cup', super: 'Super cup' };
 
 export function CompsTab({ state, ui }) {
-  const list = (state.comps && state.comps.season === state.calendar.season ? state.comps.list : []) || [];
+  const list = ((state.comps && state.comps.season === state.calendar.season ? state.comps.list : []) || []).filter((c) => c.kind === 'league' || c.kind === 'super'); // continental: own page
   const nation = divNation((state.clubs[state.userClubId] && state.clubs[state.userClubId].division) || 1);
   const mine = list.filter((c) => c.nation === nation).sort((a, b) => (a.kind === 'league' ? -1 : 1) - (b.kind === 'league' ? -1 : 1));
   const others = list.filter((c) => c.nation !== nation);

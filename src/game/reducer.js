@@ -80,7 +80,7 @@ export function pushMatchReport(d, match, ctx) {
   if (match.shootout) resultWord = match.winner === us ? 'Won on penalties' : 'Lost on penalties';
   else if (match.endMinute === 120) resultWord = `${outcome} (a.e.t.)`;
   if (match.shootout) lines.splice(1, 0, `Penalties: ${match.shootout.home}-${match.shootout.away}`);
-  if (match.knockout) lines.push(match.winner === us ? (/Final/.test(match.roundName) && !/Semi|Quarter/.test(match.roundName) ? `We have won the ${match.cupName || 'Cup'}!` : 'We are through to the next round!') : `We are out of the ${match.cupName || 'Cup'}.`);
+  if (match.knockout) lines.push((match.tieWinner || match.winner) === us ? (/Final/.test(match.roundName) && !/Semi|Quarter/.test(match.roundName) ? `We have won the ${match.cupName || 'Cup'}!` : 'We are through to the next round!') : `We are out of the ${match.cupName || 'Cup'}.`);
   pushInbox(d, {
     category: 'match', title: `${prefix}${resultWord} ${gf}-${ga} vs ${match.names[them]}`, body: lines.join('\n'),
     ref: { fixtureId: match.fixtureId, homeId: match.homeId, awayId: match.awayId, clubId: us === 'home' ? match.awayId : match.homeId, score: { ...match.score }, pens: match.shootout ? { ...match.shootout } : null, competition: match.competition || 'league', motm: match.motm || null },

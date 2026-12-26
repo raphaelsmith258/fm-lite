@@ -11,6 +11,7 @@ import { ManagerTab } from '../screens/Manager.jsx';
 import { SearchTab } from '../screens/Search.jsx';
 import { ReviewTab, SeasonReviewModal } from '../screens/Review.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
+import { ContinentalTab } from '../screens/Continental.jsx';
 import { CompareTray } from '../panels/Compare.jsx';
 import { PersonalTermsModal } from '../panels/PersonalTerms.jsx';
 import { SaleCounterModal } from '../panels/Sales.jsx';
@@ -923,6 +924,7 @@ export const NAV_SECTIONS = [
       { id: 'comp.league', label: 'League', tab: 'league' },
       { id: 'comp.cup', label: 'Cup', tab: 'cup' },
       { id: 'comp.more', label: 'Other Cups', tab: 'comps' }, // 2.35: league cups and super cups
+      { id: 'comp.continental', label: 'Continental', tab: 'continental' }, // 2.36
       { id: 'comp.international', label: 'International', tab: 'internationals' },
     ] },
   ] },
@@ -1447,6 +1449,7 @@ export const TABS = [
   { id: 'search', label: 'Player Database', icon: Telescope, Component: SearchTab },
   { id: 'review', label: 'Season Review', icon: Landmark, Component: ReviewTab },
   { id: 'comps', label: 'Other Cups', icon: Medal, Component: CompsTab },
+  { id: 'continental', label: 'Continental', icon: Medal, Component: ContinentalTab },
 ];
 
 export default function FootballManagerGame() {

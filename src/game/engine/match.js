@@ -270,6 +270,7 @@ export function createMatch(state, fixture) {
     userSide: null,
     competition: fixture.competition || 'league',
     knockout: fixture.competition === 'cup' || fixture.knockout === true, // 2.35: the new competitions' ties
+    agg: fixture.agg || null, // 2.36: second leg of a two-legged tie: first-leg goals for this match's home / away side
     neutral: !!fixture.neutral,
     roundName: fixture.competition ? fixture.roundName : `Round ${fixture.round}`,
     cupName: fixture.compName || (fixture.competition === 'cup' ? cupNameFor((state.cup && state.cup.nation) || divNation((state.clubs[state.userClubId] && state.clubs[state.userClubId].division) || 1)) : null), // 2.34.1
@@ -740,7 +741,7 @@ export function advanceMinute(m) {
     pushEvent(m, 'halftime', null, `Half-time: ${m.names.home} ${m.score.home}-${m.score.away} ${m.names.away}.`);
   }
   if (m.minute >= m.endMinute) {
-    const level = m.score.home === m.score.away;
+    const level = m.agg ? m.score.home + m.agg.home === m.score.away + m.agg.away : m.score.home === m.score.away; // 2.36: on aggregate
     if (m.knockout && level && m.endMinute === 90) {
       m.endMinute = 120;
       pushEvent(m, 'extratime', null, `Level at 90 minutes — we're going to extra time!`);
@@ -754,11 +755,17 @@ export function advanceMinute(m) {
 
 export function finishMatch(m) {
   m.phase = 'ft';
-  if (m.shootout) m.winner = m.shootout.winner;
-  else m.winner = m.score.home > m.score.away ? 'home' : m.score.away > m.score.home ? 'away' : null;
+  const night = m.score.home > m.score.away ? 'home' : m.score.away > m.score.home ? 'away' : null;
+  if (m.agg) { // 2.36: a second leg — the match result stays the night's; the tie goes on aggregate (or penalties)
+    const H = m.score.home + m.agg.home; const A = m.score.away + m.agg.away;
+    m.tieWinner = m.shootout ? m.shootout.winner : H > A ? 'home' : 'away';
+    m.winner = night || (m.shootout ? m.shootout.winner : null);
+  } else if (m.shootout) m.winner = m.shootout.winner;
+  else m.winner = night;
   const aet = m.endMinute === 120 ? ' (after extra time)' : '';
   const pens = m.shootout ? ` — ${m.names[m.shootout.winner]} win ${Math.max(m.shootout.home, m.shootout.away)}-${Math.min(m.shootout.home, m.shootout.away)} on penalties` : '';
-  const ev = pushEvent(m, 'fulltime', null, `Full-time${aet}: ${m.names.home} ${m.score.home}-${m.score.away} ${m.names.away}${pens}.`);
+  const aggText = m.agg ? ` (aggregate ${m.score.home + m.agg.home}-${m.score.away + m.agg.away}${m.shootout ? '' : `, ${m.names[m.tieWinner]} go through`})` : '';
+  const ev = pushEvent(m, 'fulltime', null, `Full-time${aet}: ${m.names.home} ${m.score.home}-${m.score.away} ${m.names.away}${aggText}${pens}.`);
   applyFullTimeRatings(m, ev);
 }
 

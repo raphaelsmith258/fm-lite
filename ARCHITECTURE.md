@@ -690,6 +690,19 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - UI: `ui/screens/Comps.jsx` (Competitions > Other Cups: brackets for the user's nation, super cups around the world, roll of honour).
 - New matches change results: FINGERPRINT bc0cda012466c7e5, RESULTS 6e8b2aa15e29a5be (batch PASS; no club plays twice on a day in the classic or big worlds).
 
+
+### 2.36 Continental competitions
+- Added to `systems/comps.js` (kinds `continental` and `world`), in the same `d.comps.list` and fixture pipeline as 2.35.
+  - UEFA (needs 2+ of ENG/ESP/GER/ITA/FRA/NED/POR active): Champions League, Europa League, Conference League. 16 clubs each: a 6-matchday league phase (circle method, retries to avoid same-nation games, 2–4 home games each), the top 8 to two-legged QF (1v8, 4v5, 2v7, 3v6) and SF, then a one-off neutral final.
+  - CONMEBOL (BRA + ARG): Libertadores and Sudamericana. 8 clubs: two groups of four (home and away), top 2 to two-legged SFs, final.
+  - FIFA Intercontinental Cup: created once the UCL and Libertadores winners are known (late-season Saturday, Lusail).
+- Qualification (`SLOTS`) comes from last season's top-flight order (`comps.last`; reputation in season 1). Short competitions are filled from the strongest nations; under 8 clubs, the competition is skipped.
+- Calendar: matchdays on Wednesdays (day % 7 === 5), finals on Saturdays, one date set per region, each round at least a week after the last. The first plan also avoids the days either side of league-cup ties; if the final wouldn't fit before the season ends, only exact clashes are avoided.
+- Two-legged ties: leg 2 carries `agg` (leg-1 goals for its home/away side). The engine (`createMatch`/`advanceMinute`/`finishMatch`) goes to extra time and penalties on aggregate, sets `m.tieWinner`, and keeps `m.winner` as the night's result (so morale and stats see the real match).
+- Money (`CONT_PRIZES`): entry fee, win/draw bonuses, exit and final prizes. Winners gain club reputation (+3/+2/+1), the manager gains reputation via `compWinners().mgr`, and players get honours. Roll of honour in `comps.history`.
+- UI: `ui/screens/Continental.jsx` (Competitions > Continental): header and status, league-phase table or groups with the cut line, our matches, two-legged knockout cards with leg scores and aggregate, roll of honour. Inbox links to it.
+- Classic world unchanged (no continental competitions): FINGERPRINT bc0cda012466c7e5, RESULTS 6e8b2aa15e29a5be. Big world: no clashes; identical repeat runs with a pinned clock; about 21 s a season.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

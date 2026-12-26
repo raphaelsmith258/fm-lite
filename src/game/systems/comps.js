@@ -169,8 +169,19 @@ export function startComps(d, pushInbox) {
       }
     }
   });
+  // 2.36: continental competitions, on dates clear of every domestic round (and the days either side of league cups)
+  const near = new Set();
+  C.list.forEach((c) => c.rounds.forEach((r) => { near.add(r.day); if (c.kind === 'league') { near.add(r.day - 1); near.add(r.day + 1); } }));
+  startContinental(d, near);
   // tell the user what they're in
   C.list.forEach((comp) => {
+    if (isContinental(comp)) {
+      const mine = comp.rounds.flatMap((r) => r.ties).filter((t) => involves(t, d.userClubId));
+      if (!mine.length) return;
+      const opp = mine.map((t) => `${t.homeId === d.userClubId ? '' : '@'}${d.clubs[t.homeId === d.userClubId ? t.awayId : t.homeId].name}`).join(', ');
+      pushInbox(d, { id: `msg_comp_${comp.id}_${season}`, category: 'cup', title: `We're in the ${comp.name}!`, body: `${comp.format === 'league' ? 'League phase' : `Group ${mine[0].group}`} opponents: ${opp}.\n\n${comp.note}\n\nEntry money: ${formatMoney((CONT_PRIZES[comp.id] || {}).entry || 0)}, plus a bonus for every win and draw.` });
+      return;
+    }
     const t = comp.rounds[0].ties.find((x) => involves(x, d.userClubId));
     const bye = comp.byes.includes(d.userClubId);
     if (!t && !bye) return;
@@ -185,7 +196,7 @@ export function startComps(d, pushInbox) {
 export function drawComps(d, pushInbox) {
   if (!compsActive(d)) return;
   d.comps.list.forEach((comp) => {
-    if (comp.winnerId) return;
+    if (comp.winnerId || isContinental(comp)) return;
     for (let i = 1; i < comp.rounds.length; i += 1) {
       if (comp.rounds[i].ties.length) continue;
       const prev = comp.rounds[i - 1];
@@ -206,12 +217,14 @@ export function drawComps(d, pushInbox) {
       return;
     }
   });
+  drawContinental(d, pushInbox); // 2.36
 }
 
 /** After a comp tie: winner, prize money, news. */
 export function compAfterMatch(d, tie, match, { pushInbox, logNews, prize }) {
   const comp = compById(d, tie.competition);
   if (!comp) return;
+  if (isContinental(comp)) { contAfterMatch(d, tie, match, { pushInbox, logNews, prize }); return; } // 2.36
   const side = match.winner || (match.score.home >= match.score.away ? 'home' : 'away');
   tie.winnerId = side === 'home' ? tie.homeId : tie.awayId;
   const loserId = tie.winnerId === tie.homeId ? tie.awayId : tie.homeId;
@@ -262,7 +275,7 @@ export function compsSeasonEnd(d, tables) {
 export const compHistory = (s, id) => (s.comps && s.comps.history && s.comps.history[id]) || [];
 
 /** Winners of this season's competitions (for honours). */
-export const compWinners = (s) => (compsActive(s) ? s.comps.list.filter((c) => c.winnerId).map((c) => ({ clubId: c.winnerId, text: `${c.name} winner (S${s.calendar.season})`, kind: c.kind, name: c.name })) : []);
+export const compWinners = (s) => (compsActive(s) ? s.comps.list.filter((c) => c.winnerId).map((c) => ({ clubId: c.winnerId, text: `${c.name} winner (S${s.calendar.season})`, kind: c.kind, name: c.name, mgr: CONT_PRIZES[c.id] ? CONT_PRIZES[c.id].mgr : c.kind === 'league' ? 2 : 1 })) : []);
 
 /** Prize money (and an inbox note for the user). */
 export function compPrize(d, clubId, amount, reason, name) {
@@ -276,4 +289,275 @@ export function compPrize(d, clubId, amount, reason, name) {
 }
 
 /** Every day a competition round is scheduled on (for the international-break picker). */
-export const compRoundDays = (s) => (compsActive(s) ? s.comps.list.flatMap((c) => c.rounds.map((r) => r.day)) : []);
+export const compRoundDays = (s) => (compsActive(s) ? s.comps.list.flatMap((c) => c.rounds.flatMap((r) => r.days || [r.day])) : []);
+
+/* ======================================================================================================
+   2.36: continental club competitions
+   UEFA (needs 2+ of ENG, ESP, GER, ITA, FRA, NED, POR active): Champions League, Europa League, Conference League —
+   16 clubs each: a league phase of 6 matchdays (each club plays 6 different opponents, 3 at home), the top 8 go to
+   two-legged quarter- and semi-finals, then a one-off final at a neutral venue.
+   CONMEBOL (BRA and ARG active): Libertadores and Sudamericana — 8 clubs: two groups of four (home and away), the top
+   two to two-legged semi-finals, then the final. The UCL and Libertadores winners meet in the FIFA Intercontinental Cup.
+   Qualification comes from last season's top-flight table (reputation in season 1). Matchdays are Wednesdays (finals
+   on Saturdays); two-legged ties carry the first-leg score on the second leg (`agg`), which the engine uses.
+   ====================================================================================================== */
+export const REGIONS = { UEFA: ['ENG', 'ESP', 'GER', 'ITA', 'FRA', 'NED', 'POR'], CONMEBOL: ['BRA', 'ARG'] };
+export const CONTINENTAL = [
+  { id: 'ucl', name: 'UEFA Champions League', short: 'Champions League', region: 'UEFA', tier: 0, size: 16, venue: 'Puskás Aréna, Budapest' },
+  { id: 'uel', name: 'UEFA Europa League', short: 'Europa League', region: 'UEFA', tier: 1, size: 16, venue: 'Beşiktaş Stadium, Istanbul' },
+  { id: 'uecl', name: 'UEFA Conference League', short: 'Conference League', region: 'UEFA', tier: 2, size: 16, venue: 'Red Bull Arena, Leipzig' },
+  { id: 'lib', name: 'CONMEBOL Libertadores', short: 'Libertadores', region: 'CONMEBOL', tier: 0, size: 8, venue: 'Estadio Monumental, Lima' },
+  { id: 'sud', name: 'CONMEBOL Sudamericana', short: 'Sudamericana', region: 'CONMEBOL', tier: 1, size: 8, venue: 'Estadio Defensores del Chaco, Asunción' },
+];
+/** Places per nation in each tier of competition (ucl / uel / uecl, or lib / sud). */
+export const SLOTS = {
+  ENG: [3, 2, 2], ESP: [3, 2, 2], GER: [3, 2, 2], ITA: [3, 2, 2], FRA: [2, 2, 2], NED: [1, 3, 3], POR: [1, 3, 3],
+  BRA: [4, 4], ARG: [4, 4],
+};
+export const CONT_PRIZES = {
+  ucl: { entry: 400000, win: 50000, draw: 15000, exitQF: 250000, exitSF: 450000, runnerUp: 700000, winner: 1200000, rep: 3, mgr: 6 },
+  uel: { entry: 200000, win: 25000, draw: 8000, exitQF: 120000, exitSF: 220000, runnerUp: 350000, winner: 600000, rep: 2, mgr: 4 },
+  uecl: { entry: 100000, win: 12000, draw: 4000, exitQF: 60000, exitSF: 110000, runnerUp: 170000, winner: 300000, rep: 1, mgr: 3 },
+  lib: { entry: 200000, win: 25000, draw: 8000, exitQF: 120000, exitSF: 220000, runnerUp: 350000, winner: 600000, rep: 2, mgr: 4 },
+  sud: { entry: 100000, win: 12000, draw: 4000, exitQF: 60000, exitSF: 110000, runnerUp: 170000, winner: 300000, rep: 1, mgr: 3 },
+  icc: { entry: 0, win: 0, draw: 0, exitQF: 0, exitSF: 0, runnerUp: 150000, winner: 400000, rep: 2, mgr: 3 },
+};
+export const isContinental = (comp) => !!(comp && (comp.kind === 'continental' || comp.kind === 'world'));
+
+const contTie = (d, comp, round, homeId, awayId, extra = {}) => ({
+  id: uid('cx'), competition: comp.id, compName: comp.name, knockout: false, season: d.calendar.season, roundIndex: comp.rounds.indexOf(round),
+  roundName: round.name, round: round.short, day: round.day, homeId, awayId, neutral: false, venue: null, result: null, winnerId: null, ...extra,
+});
+
+/** Six rounds of a 16-club league phase (circle method; tries a few orders to keep same-nation pairings rare). */
+function swissRounds(d, ids) {
+  let best = null;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const order = attempt === 0 ? ids.slice() : ids.slice().sort(() => Math.random() - 0.5);
+    const n = order.length;
+    const rounds = [];
+    const arr = order.slice();
+    for (let r = 0; r < 6; r += 1) {
+      const pairs = [];
+      for (let i = 0; i < n / 2; i += 1) {
+        const a = arr[i]; const b = arr[n - 1 - i];
+        pairs.push((r + i) % 2 === 0 ? [a, b] : [b, a]);
+      }
+      rounds.push(pairs);
+      arr.splice(1, 0, arr.pop()); // rotate all but the first
+    }
+    const nat = (id) => divNation(d.clubs[id].division || 1);
+    const clash = rounds.flat().filter(([a, b]) => nat(a) === nat(b)).length;
+    if (!best || clash < best.clash) best = { rounds, clash };
+    if (clash === 0) break;
+  }
+  // balance home games: 3 each (swap venues of a match between a club with too many and one with too few)
+  const homes = Object.fromEntries(ids.map((id) => [id, 0]));
+  best.rounds.flat().forEach(([a]) => { homes[a] += 1; });
+  for (let pass = 0; pass < 20; pass += 1) {
+    let changed = false;
+    best.rounds.forEach((pairs) => pairs.forEach((p, k) => {
+      const [a, b] = p;
+      if (homes[a] - homes[b] >= 2) { pairs[k] = [b, a]; homes[a] -= 1; homes[b] += 1; changed = true; }
+    }));
+    if (!changed) break;
+  }
+  return best.rounds;
+}
+
+/** Double round-robin for a group of four (6 rounds). */
+function groupRounds(ids) {
+  const [a, b, c, e] = ids;
+  const first = [[[a, b], [c, e]], [[e, a], [b, c]], [[a, c], [e, b]]];
+  return [...first, ...first.map((pairs) => pairs.map(([x, y]) => [y, x]))];
+}
+
+/** Clubs that qualify for each continental competition of a region this season. */
+function continentalEntrants(d, region) {
+  const nations = REGIONS[region].filter((n) => activeNations(d).includes(n));
+  if (nations.length < 2) return null;
+  const queues = {};
+  nations.forEach((n) => {
+    const top = nationDivs(n).sort((a, b) => divTier(a) - divTier(b))[0];
+    const tierOne = new Set(clubsInDivision(d, top).map((c) => c.id));
+    const st = nationStanding(d, n);
+    const order = [...st.order.filter((id) => tierOne.has(id)), ...[...tierOne].filter((id) => !st.order.includes(id))];
+    queues[n] = order;
+  });
+  const comps = CONTINENTAL.filter((c) => c.region === region);
+  const out = {};
+  comps.forEach((def) => {
+    const list = [];
+    nations.forEach((n) => { const k = (SLOTS[n] || [])[def.tier] || 0; list.push(...queues[n].splice(0, k)); });
+    // fill from the strongest nations' next clubs
+    const strength = nations.slice().sort((x, y) => (SLOTS[y] || [0])[0] - (SLOTS[x] || [0])[0]);
+    let guard = 0;
+    while (list.length < def.size && guard < 200) { const n = strength[guard % strength.length]; if (queues[n].length) list.push(queues[n].shift()); guard += 1; if (strength.every((x) => !queues[x].length)) break; }
+    out[def.id] = list.slice(0, def.size);
+  });
+  return out;
+}
+
+/** Season start: builds the region's continental competitions and their league / group phase schedule. */
+export function startContinental(d, busyBase) {
+  const C = compsState(d);
+  const created = [];
+  Object.keys(REGIONS).forEach((region) => {
+    const entrants = continentalEntrants(d, region);
+    if (!entrants) return;
+    const defs = CONTINENTAL.filter((c) => c.region === region);
+    // One set of dates per region (a club only plays in one competition), each round at least a week after the last.
+    // First try to keep clear of the days around league-cup ties; if the season is too short for that, only avoid
+    // the ties themselves.
+    const big = defs.some((def) => (entrants[def.id] || []).length >= 16);
+    const plan = (base) => {
+      const busy = new Set(base);
+      let prev = 1;
+      const seq = (frac, weekday, gap = 6) => { const day = pickDay(d, frac, weekday, busy, prev + gap); prev = day; return day; };
+      const md = [0.1, 0.17, 0.25, 0.33, 0.41, 0.48].map((f) => seq(f, 5));
+      const koDays = (big ? [[0.56, 0.6], [0.67, 0.71]] : [[0.58, 0.64]]).map(([x, y]) => [seq(x, 5), seq(y, 5)]);
+      const finalDay = seq(0.82, 1, 4);
+      return { md, koDays, finalDay };
+    };
+    let dates = plan(busyBase);
+    if (dates.finalDay >= seasonLast(d) - 1) dates = plan(compRoundDaysAll(d));
+    const { md, koDays, finalDay } = dates;
+    defs.forEach((def) => {
+      const ids = entrants[def.id] || [];
+      const size = ids.length >= 16 ? 16 : ids.length >= 8 ? 8 : 0;
+      if (!size) return;
+      const clubs = ids.slice(0, size);
+      const comp = { id: def.id, kind: 'continental', region, nation: region, name: def.name, short: def.short, season: d.calendar.season, rounds: [], byes: [], winnerId: null, runnerUpId: null, venue: def.venue, format: size === 16 ? 'league' : 'groups', clubs, groups: null, note: '' };
+      comp.rounds = md.map((day, i) => ({ name: `Matchday ${i + 1}`, short: `MD${i + 1}`, day, phase: 'league', ties: [] }));
+      const koNames = size === 16 ? [['Quarter-finals', 'QF'], ['Semi-finals', 'SF']] : [['Semi-finals', 'SF']];
+      koNames.forEach(([name, short], i) => comp.rounds.push({ name, short, day: koDays[koDays.length - koNames.length + i][0], days: koDays[koDays.length - koNames.length + i], twoLeg: true, phase: 'ko', ties: [] }));
+      comp.rounds.push({ name: 'Final', short: 'F', day: finalDay, neutral: true, phase: 'ko', ties: [] });
+      let schedule;
+      if (size === 16) { schedule = swissRounds(d, clubs); comp.note = 'League phase: six games against six different opponents; the top eight reach the two-legged quarter-finals. One-off final at a neutral venue.'; }
+      else {
+        const A = [clubs[0], clubs[3], clubs[4], clubs[7]]; const B = [clubs[1], clubs[2], clubs[5], clubs[6]];
+        comp.groups = { A, B };
+        const ra = groupRounds(A); const rb = groupRounds(B);
+        schedule = ra.map((pairs, i) => [...pairs.map((p) => [...p, 'A']), ...rb[i].map((p) => [...p, 'B'])]);
+        comp.note = 'Two groups of four, home and away; the top two in each group reach the two-legged semi-finals. One-off final at a neutral venue.';
+      }
+      schedule.forEach((pairs, i) => { comp.rounds[i].ties = pairs.map(([h, a, g]) => contTie(d, comp, comp.rounds[i], h, a, { phase: 'league', group: g || null })); });
+      C.list.push(comp);
+      created.push(comp);
+      const P = CONT_PRIZES[def.id];
+      clubs.forEach((id) => { const c = d.clubs[id]; if (c) c.budget += P.entry; if (id === d.userClubId) book(d, 'prize', P.entry); });
+    });
+  });
+  return created;
+}
+
+/** League-phase / group standings. */
+export function contStandings(s, comp, group = null) {
+  const rows = {};
+  const ids = group && comp.groups ? comp.groups[group] : comp.clubs;
+  ids.forEach((id) => { rows[id] = { clubId: id, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }; });
+  comp.rounds.filter((r) => r.phase === 'league').forEach((r) => r.ties.forEach((t) => {
+    if (!t.result || (group && t.group !== group)) return;
+    const h = rows[t.homeId]; const a = rows[t.awayId];
+    if (!h || !a) return;
+    h.p += 1; a.p += 1; h.gf += t.result.home; h.ga += t.result.away; a.gf += t.result.away; a.ga += t.result.home;
+    if (t.result.home > t.result.away) { h.w += 1; a.l += 1; h.pts += 3; } else if (t.result.home < t.result.away) { a.w += 1; h.l += 1; a.pts += 3; } else { h.d += 1; a.d += 1; h.pts += 1; a.pts += 1; }
+  }));
+  return Object.values(rows).sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || ((s.clubs[y.clubId] || {}).reputation || 0) - ((s.clubs[x.clubId] || {}).reputation || 0));
+}
+
+/** Creates the two legs of a knockout pairing: the first leg at the lower seed, the second at the higher seed. */
+function twoLegs(d, comp, round, higher, lower) {
+  const pairId = uid('pair');
+  const l1 = contTie(d, comp, round, lower, higher, { leg: 1, pairId, roundName: `${round.name} · 1st leg`, day: round.days[0] });
+  const l2 = contTie(d, comp, round, higher, lower, { leg: 2, pairId, roundName: `${round.name} · 2nd leg`, day: round.days[1], knockout: true, agg: null });
+  round.ties.push(l1, l2);
+}
+
+/** Daily: draws the knockout rounds of continental competitions when the previous stage is done. */
+export function drawContinental(d, pushInbox) {
+  compsState(d).list.filter(isContinental).forEach((comp) => {
+    if (comp.winnerId) return;
+    const idx = comp.rounds.findIndex((r) => r.phase === 'ko' && !r.ties.length);
+    if (idx < 0) return;
+    const prev = comp.rounds.slice(0, idx);
+    if (prev.some((r) => r.ties.some((t) => !t.result))) return;
+    if (prev.some((r) => r.twoLeg && r.ties.some((t) => t.leg === 2 && !t.winnerId))) return;
+    const round = comp.rounds[idx];
+    if (comp.kind === 'world') return;
+    let seeds;
+    if (prev.every((r) => r.phase === 'league')) {
+      if (comp.format === 'league') seeds = contStandings(d, comp).slice(0, round.name === 'Final' ? 2 : 8).map((r) => r.clubId);
+      else { const a = contStandings(d, comp, 'A'); const b = contStandings(d, comp, 'B'); seeds = [a[0].clubId, b[0].clubId, b[1].clubId, a[1].clubId]; }
+    } else {
+      const last = prev[prev.length - 1];
+      seeds = last.ties.filter((t) => t.leg === 2 || !last.twoLeg).map((t) => t.winnerId);
+    }
+    if (round.name === 'Final') round.ties = [contTie(d, comp, round, seeds[0], seeds[1], { knockout: true, neutral: true, venue: comp.venue })];
+    else if (prev.every((r) => r.phase === 'league')) {
+      const n = seeds.length; // 1v8, 4v5, 2v7, 3v6 (so 1 and 2 can only meet in the final)
+      const order = n === 8 ? [[0, 7], [3, 4], [1, 6], [2, 5]] : [[0, 2], [1, 3]];
+      order.forEach(([x, y]) => twoLegs(d, comp, round, seeds[x], seeds[y]));
+    } else {
+      for (let k = 0; k < seeds.length; k += 2) twoLegs(d, comp, round, seeds[k], seeds[k + 1]);
+    }
+    const mine = round.ties.find((t) => involves(t, d.userClubId));
+    if (mine) {
+      const opp = d.clubs[mine.homeId === d.userClubId ? mine.awayId : mine.homeId];
+      pushInbox(d, { id: `msg_compdraw_${comp.id}_${d.calendar.season}_${idx}`, category: 'cup', title: `${comp.short}: ${round.name.toLowerCase()} against ${opp.name}`, body: round.twoLeg ? `Two legs against ${opp.name}: ${gameDate(d.calendar.season, round.days[0])} and ${gameDate(d.calendar.season, round.days[1])}.` : `The final against ${opp.name} at ${comp.venue} on ${gameDate(d.calendar.season, round.day)}.` });
+    }
+  });
+  // the Intercontinental Cup once both continental champions are known
+  const C = compsState(d);
+  const ucl = C.list.find((c) => c.id === 'ucl'); const lib = C.list.find((c) => c.id === 'lib');
+  if (ucl && lib && ucl.winnerId && lib.winnerId && !C.list.some((c) => c.id === 'icc')) {
+    const busy = new Set(compRoundDaysAll(d));
+    const day = pickDay(d, 0.95, 1, busy, d.calendar.day + 3);
+    if (day > d.calendar.day && day < seasonLast(d)) {
+      const comp = { id: 'icc', kind: 'world', region: 'FIFA', nation: 'FIFA', name: 'FIFA Intercontinental Cup', short: 'Intercontinental Cup', season: d.calendar.season, rounds: [{ name: 'Final', short: 'F', day, neutral: true, phase: 'ko', ties: [] }], byes: [], winnerId: null, runnerUpId: null, venue: 'Lusail Stadium, Qatar', note: 'The champions of Europe against the champions of South America.' };
+      comp.rounds[0].ties = [contTie(d, comp, comp.rounds[0], ucl.winnerId, lib.winnerId, { knockout: true, neutral: true, venue: comp.venue })];
+      C.list.push(comp);
+      if ([ucl.winnerId, lib.winnerId].includes(d.userClubId)) pushInbox(d, { id: `msg_icc_${d.calendar.season}`, category: 'cup', title: 'FIFA Intercontinental Cup', body: `As continental champions we face ${d.clubs[ucl.winnerId === d.userClubId ? lib.winnerId : ucl.winnerId].name} at ${comp.venue} on ${gameDate(d.calendar.season, day)}.` });
+    }
+  }
+}
+
+const compRoundDaysAll = (s) => (s.comps && s.comps.list ? s.comps.list.flatMap((c) => c.rounds.flatMap((r) => r.days || [r.day])) : []);
+
+/** After a continental tie. */
+export function contAfterMatch(d, tie, match, { pushInbox, logNews, prize }) {
+  const comp = compById(d, tie.competition);
+  const P = CONT_PRIZES[comp.id] || CONT_PRIZES.uecl;
+  const pay = (id, amount) => { const c = d.clubs[id]; if (!c || !amount) return; c.budget += amount; if (id === d.userClubId) book(d, 'prize', amount); };
+  if (tie.phase === 'league') {
+    const r = tie.result;
+    if (r.home > r.away) pay(tie.homeId, P.win); else if (r.away > r.home) pay(tie.awayId, P.win); else { pay(tie.homeId, P.draw); pay(tie.awayId, P.draw); }
+    return;
+  }
+  const round = comp.rounds[tie.roundIndex];
+  if (tie.leg === 1) {
+    const l2 = round.ties.find((t) => t.pairId === tie.pairId && t.leg === 2);
+    if (l2) l2.agg = { home: tie.result.away, away: tie.result.home }; // leg 2's home side was leg 1's away side
+    return;
+  }
+  const side = match.tieWinner || match.winner || (tie.result.home >= tie.result.away ? 'home' : 'away');
+  tie.winnerId = side === 'home' ? tie.homeId : tie.awayId;
+  const loserId = tie.winnerId === tie.homeId ? tie.awayId : tie.homeId;
+  if (round.name === 'Final') {
+    comp.winnerId = tie.winnerId;
+    comp.runnerUpId = loserId;
+    prize(d, tie.winnerId, P.winner, `${comp.name} winners! ${formatMoney(P.winner)}.`, comp.short);
+    prize(d, loserId, P.runnerUp, `${comp.name} runners-up: ${formatMoney(P.runnerUp)}.`, comp.short);
+    const w = d.clubs[tie.winnerId];
+    w.reputation = Math.min(99, w.reputation + P.rep);
+    const hw = tie.winnerId === tie.homeId;
+    const score = `${hw ? tie.result.home : tie.result.away}-${hw ? tie.result.away : tie.result.home}${tie.result.pens ? ' on penalties' : ''}`;
+    logNews(d, { type: 'cup', clubId: w.id, text: `${w.name} win the ${comp.name}, beating ${d.clubs[loserId].name} ${score} at ${comp.venue}.` });
+    if (w.id === d.userClubId) {
+      pushInbox(d, { id: `msg_compwin_${comp.id}_${d.calendar.season}`, category: 'cup', title: `🏆 Champions: ${comp.name}!`, body: `${w.name} are ${comp.region === 'FIFA' ? 'world' : comp.region === 'UEFA' ? 'European' : 'South American'} champions after beating ${d.clubs[loserId].name} ${score}. Club reputation +${P.rep}.` });
+    }
+  } else {
+    const exit = round.name === 'Semi-finals' ? P.exitSF : P.exitQF;
+    prize(d, loserId, exit, `We went out of the ${comp.name} in the ${round.name.toLowerCase()} (${formatMoney(exit)}).`, comp.short);
+  }
+}

@@ -220,7 +220,7 @@ export function newsQuickActions(state, msg, ents, ui, dispatch) {
     if (msg.title.startsWith('Matchday')) add('tactics', 'Set tactics', Shield, () => ui.goTo('tactics'));
     else add('table', score && score.cup ? 'Cup' : 'League table', score && score.cup ? Medal : Trophy, () => ui.goTo(score && score.cup ? 'cup' : 'league'));
   }
-  if (msg.category === 'cup') { if (String(msg.id).startsWith('msg_comp')) add('comps', 'Other cups', Medal, () => ui.goTo('comps')); else add('cup', cupName(state), Medal, () => ui.goTo('cup')); }
+  if (msg.category === 'cup') { if (/^msg_comp\w*_(ucl|uel|uecl|lib|sud)_|^msg_icc/.test(String(msg.id)) || /Champions League|Europa|Conference|Libertadores|Sudamericana|Intercontinental/.test(msg.title)) add('continental', 'Continental', Medal, () => ui.goTo('continental')); else if (String(msg.id).startsWith('msg_comp')) add('comps', 'Other cups', Medal, () => ui.goTo('comps')); else add('cup', cupName(state), Medal, () => ui.goTo('cup')); }
   if (msg.category === 'training') add('training', 'Training', Dumbbell, () => ui.goTo('training'));
   if (msg.category === 'scouting') add('shortlistView', 'Open shortlist', BookmarkPlus, () => ui.jump('shortlist'));
   if (msg.category === 'academy') add('youth', 'Youth academy', GraduationCap, () => ui.jump('youth'));
