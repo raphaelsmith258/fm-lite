@@ -30,7 +30,7 @@ export function matchVenue(state, fixture) {
   const home = state.clubs[fixture.homeId];
   const away = state.clubs[fixture.awayId];
   const key = String(fixture.id || `${fixture.homeId}-${fixture.awayId}-${fixture.day}`);
-  const cup = fixture.competition === 'cup';
+  const cup = !!fixture.competition; // 2.35: any cup or super cup tie
   const capacity = fixture.neutral ? 60000 : stadiumCapacity(state, home);
   const demand = (4000 + (home.reputation || 50) * 180) * (cup ? (fixture.neutral ? 1.6 : 1.2) : 1) * (0.9 + 0.2 * hash01(`${key}|att`));
   const attendance = Math.round(Math.min(capacity, demand));

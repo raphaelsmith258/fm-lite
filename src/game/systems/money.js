@@ -91,7 +91,7 @@ export function tvMonthly(d) {
   return round1k((tier === 1 ? 40000 + u.reputation * 600 : tier === 2 ? 15000 + u.reputation * 300 : 8000 + u.reputation * 150) * CONFIG.ECONOMY.TV);
 }
 function lastResults(d, n = 5) {
-  return allFixtures(d).filter((f) => f.result && f.competition !== 'cup' && (f.homeId === d.userClubId || f.awayId === d.userClubId))
+  return allFixtures(d).filter((f) => f.result && !f.competition && (f.homeId === d.userClubId || f.awayId === d.userClubId))
     .sort((a, b) => b.day - a.day).slice(0, n)
     .map((f) => { const us = f.homeId === d.userClubId ? f.result.home : f.result.away; const them = f.homeId === d.userClubId ? f.result.away : f.result.home; return us > them ? 'W' : us < them ? 'L' : 'D'; });
 }
@@ -230,7 +230,7 @@ export function moneyMatch(d, match, gate) {
   }
   const us = match.score[match.userSide];
   const them = match.score[match.userSide === 'home' ? 'away' : 'home'];
-  if (match.competition !== 'cup' && us > them) {
+  if (!match.competition && us > them) {
     Object.values(m.sponsors).forEach((sp) => { if (sp && sp.perWin) { u.budget += sp.perWin; book(d, 'sponsor', sp.perWin); } });
   }
 }

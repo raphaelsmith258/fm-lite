@@ -269,10 +269,10 @@ export function createMatch(state, fixture) {
     kits: matchKits(home, away),
     userSide: null,
     competition: fixture.competition || 'league',
-    knockout: fixture.competition === 'cup',
+    knockout: fixture.competition === 'cup' || fixture.knockout === true, // 2.35: the new competitions' ties
     neutral: !!fixture.neutral,
-    roundName: fixture.competition === 'cup' ? fixture.roundName : `Round ${fixture.round}`,
-    cupName: fixture.competition === 'cup' ? cupNameFor((state.cup && state.cup.nation) || divNation((state.clubs[state.userClubId] && state.clubs[state.userClubId].division) || 1)) : null, // 2.34.1
+    roundName: fixture.competition ? fixture.roundName : `Round ${fixture.round}`,
+    cupName: fixture.compName || (fixture.competition === 'cup' ? cupNameFor((state.cup && state.cup.nation) || divNation((state.clubs[state.userClubId] && state.clubs[state.userClubId].division) || 1)) : null), // 2.34.1
     endMinute: 90, // becomes 120 when a knockout tie goes to extra time
     shootout: null,
     winner: null,

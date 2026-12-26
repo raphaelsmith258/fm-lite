@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { compAfterMatch, compPrize, compWinners, compsSeasonEnd, compsState, drawComps, startComps } from './comps.js';
 import { ensureReviewSnapshot } from './review.js';
 import { applicationsDay, courseDay, ensureMgr, mgrAfterMatch, mgrSeasonEnd, summerVacancy, vacancyDay, weeklyAiSackings } from './mgr.js';
 import { expireStaffApproaches, traitFx, weeklyStaffApproaches } from './staffplus.js';
@@ -488,7 +489,7 @@ export function matchAchievements(d, match, fx) {
   const gf = match.score[us];
   const ga = match.score[them];
   const won = match.winner ? match.winner === us : gf > ga;
-  const isCup = match.competition === 'cup';
+  const isCup = !!match.competition;
   const A = (id) => unlockAchievement(d, id);
   d.achievements.games = (d.achievements.games || 0) + 1;
   if (d.achievements.games >= 100) A('centurion');
@@ -544,6 +545,7 @@ export const MODULES = [
       activeDivs(d).forEach((div) => { const t = ctx.tables[div]; if (t && t[0] && t[0].p > 0) award(t[0].clubId, `${DIVISION_NAMES[div]} champion (S${season})`); });
       (ctx.promoted || []).forEach((id) => award(id, `Promoted (S${season})`));
       if (cupActive(d) && d.cup.winnerId) award(d.cup.winnerId, `${cupName(d)} winner (S${season})`);
+      compWinners(d).forEach((w) => award(w.clubId, w.text)); // 2.35
       const boots = activeDivs(d).map((div) => getTopScorers(d, 1, div)[0]).filter(Boolean);
       Object.values(d.players).forEach((p) => {
         if (!p.clubId || !Array.isArray(p.career)) return;
@@ -689,6 +691,7 @@ export const MODULES = [
       if ((ctx.promoted || []).includes(d.userClubId)) { delta += 4; if (pos !== 1) st.honours.push(`Promoted (S${d.calendar.season})`); }
       if ((ctx.relegated || []).includes(d.userClubId)) delta -= 6;
       if (cupActive(d) && d.cup.winnerId === d.userClubId) { delta += 4; st.honours.push(`${cupName(d)} winners (S${d.calendar.season})`); }
+      compWinners(d).filter((w) => w.clubId === d.userClubId).forEach((w) => { delta += w.kind === 'league' ? 2 : 1; st.honours.push(`${w.name} winners (S${d.calendar.season})`); }); // 2.35
       const club = getUserClub(d);
       delta += (club.reputation - 60) * 0.03; // managing a big club raises your profile
       d.manager.reputation = clamp(Math.round(d.manager.reputation + delta), 1, 99);
@@ -764,7 +767,7 @@ export const MODULES = [
       const ga = match.score[other(us)];
       const won = match.winner === us;
       const lost = match.winner === other(us);
-      const isCup = match.competition === 'cup';
+      const isCup = !!match.competition;
       // Judged against expectations: the opponent's reputation (and division) relative to ours.
       const ours = getUserClub(d);
       const opp = d.clubs[us === 'home' ? match.awayId : match.homeId];
@@ -878,7 +881,7 @@ export const MODULES = [
         ctx.attendance = g.attendance;
         d.facilities.lastGate = { ...g, season: d.calendar.season, day: d.calendar.day, opponent: ctx.match.names.away, competition: ctx.match.competition };
       } else {
-        const cupF = ctx.match.competition === 'cup' ? 1.2 : 1;
+        const cupF = ctx.match.competition ? 1.2 : 1;
         ctx.gate = round1k((30000 + home.reputation * 1200) * cupF * rand(0.9, 1.1) * CONFIG.ECONOMY.GATE);
       }
       home.budget += ctx.gate;
@@ -1237,6 +1240,16 @@ export const MODULES = [
     onDay(d, ctx) {
       if (ctx.day % 7 === 0) runWeeklyTraining(d);
     },
+  },
+  {
+    id: 'comps', // 2.35: league cups and super cups (systems/comps.js)
+    onSeasonStart(d) { startComps(d, pushInbox); },
+    onDay(d) { compsState(d); drawComps(d, pushInbox); },
+    onMatch(d, ctx) {
+      if (!ctx.fixture || !ctx.fixture.competition || ctx.fixture.competition === 'cup') return;
+      compAfterMatch(d, ctx.fixture, ctx.match, { pushInbox, logNews, prize: compPrize });
+    },
+    onSeasonEnd(d, ctx) { compsSeasonEnd(d, ctx.tables || {}); },
   },
   {
     id: 'cup',

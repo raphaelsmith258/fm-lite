@@ -99,7 +99,7 @@ export function computeUserGate(d, club, match) {
   const table = computeTable(d);
   const pos = table.findIndex((r) => r.clubId === club.id);
   const posF = pos < 3 ? 1.15 : pos >= table.length - 3 ? 0.9 : 1;
-  const compF = match.competition === 'cup' ? (match.neutral ? 1.6 : 1.2) : 1;
+  const compF = match.competition ? (match.neutral ? 1.6 : 1.2) : 1;
   const fanF = 1 + ((d.board && d.board.fanMood) || 0);
   const demand = Math.round((4000 + club.reputation * 180) * formF * posF * compF * ticket.demand * fanF * rand(0.92, 1.08));
   const attendance = Math.min(capacity, demand);
@@ -136,7 +136,7 @@ export function buildPressQuestions(d, phase, fixture) {
   const oppId = fixture.homeId === club.id ? fixture.awayId : fixture.homeId;
   const opp = d.clubs[oppId];
   const home = fixture.homeId === club.id;
-  const isCup = fixture.competition === 'cup';
+  const isCup = !!fixture.competition;
   const qs = [];
   const A = (label, tone, hint, effects = {}) => ({ label, tone, hint, effects });
   const q = (text, answers) => qs.push({ id: `q${qs.length}`, text, answers: shuffled(answers).map((a, i) => ({ id: `a${i}`, ...a })), answered: null });
@@ -435,7 +435,7 @@ export function buildPressQuestions(d, phase, fixture) {
   const next = getNextUserFixture(d);
   if (next && next.id !== fixture.id) {
     const nOpp = d.clubs[next.homeId === club.id ? next.awayId : next.homeId];
-    addExtra(1, () => q(`Next up is ${nOpp.name}${next.competition === 'cup' ? ` in the ${cupName(d)}` : ''}. Thinking about that yet?`, [
+    addExtra(1, () => q(`Next up is ${nOpp.name}${next.competition ? ` in the ${next.compName || cupName(d)}` : ''}. Thinking about that yet?`, [
       A("We'll enjoy tonight, then switch on tomorrow.", 'Relaxed', 'Small squad boost', { squad: 1 }),
       A("Already. Preparation started the moment the whistle went.", 'Driven', 'Board impressed', { board: 1 }),
       A(`${nOpp.name} will be tough. We respect them.`, 'Respectful', 'No real effect'),

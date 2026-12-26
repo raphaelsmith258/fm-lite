@@ -203,7 +203,7 @@ export function FacilitiesTab({ state, dispatch, ui }) {
           </p>
           {gate ? (
             <dl className="mt-4 grid grid-cols-2 gap-y-1.5 text-sm">
-              <dt className="text-slate-400">Last home match</dt><dd className="text-right">vs {gate.opponent}{gate.competition === 'cup' ? ' (Cup)' : ''}</dd>
+              <dt className="text-slate-400">Last home match</dt><dd className="text-right">vs {gate.opponent}{gate.competition ? ' (Cup)' : ''}</dd>
               <dt className="text-slate-400">Attendance</dt><dd className="text-right font-semibold">{gate.attendance.toLocaleString('en-GB')} / {gate.capacity.toLocaleString('en-GB')}</dd>
               <dt className="text-slate-400">Fan demand</dt><dd className={`text-right font-semibold ${gate.demand > gate.capacity ? 'text-amber-300' : ''}`}>{gate.demand.toLocaleString('en-GB')}{gate.demand > gate.capacity ? ' (sold out)' : ''}</dd>
               <dt className="text-slate-400">Gate receipts</dt><dd className="text-right font-semibold text-emerald-300">{formatMoney(gate.income)}</dd>

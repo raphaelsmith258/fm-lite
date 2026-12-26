@@ -621,7 +621,7 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
 
   const ftLabel = match.shootout && view.pens ? 'FT · PENS' : match.endMinute === 120 ? 'AET' : 'FT';
   const minuteLabel = match.phase === 'pre' ? "0'" : match.phase === 'ht' ? 'HT' : match.phase === 'ft' ? ftLabel : `${match.minute}'${match.minute > 90 ? ' ET' : ''}`;
-  const compLabel = match.competition === 'cup' ? `${match.cupName || 'Cup'} · ${match.roundName}${match.neutral ? ' · Neutral venue' : ''}` : `League · ${match.roundName}`;
+  const compLabel = match.competition ? `${match.cupName || 'Cup'} · ${match.roundName}${match.neutral ? ' · Neutral venue' : ''}` : `League · ${match.roundName}`;
 
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-slate-950 pb-[env(safe-area-inset-bottom)] text-slate-100">

@@ -10,6 +10,7 @@ import { SupportersTab } from '../screens/Supporters.jsx';
 import { ManagerTab } from '../screens/Manager.jsx';
 import { SearchTab } from '../screens/Search.jsx';
 import { ReviewTab, SeasonReviewModal } from '../screens/Review.jsx';
+import { CompsTab } from '../screens/Comps.jsx';
 import { CompareTray } from '../panels/Compare.jsx';
 import { PersonalTermsModal } from '../panels/PersonalTerms.jsx';
 import { SaleCounterModal } from '../panels/Sales.jsx';
@@ -412,7 +413,7 @@ export function TrainingCalendar({ state, ui }) {
                   return (
                     <div className="rounded-md border border-white/10 bg-slate-800/80 p-1.5">
                       <div className="flex items-center gap-1"><ClubDot color={o.primary} /><span className="truncate font-bold text-white">{o.short}</span><span className="text-slate-400">{home ? 'H' : 'A'}</span></div>
-                      <div className="mt-0.5 truncate text-[10px] text-slate-400">{f.competition === 'cup' ? f.roundName : `League R${f.round}`}</div>
+                      <div className="mt-0.5 truncate text-[10px] text-slate-400">{f.competition ? `${f.compName ? `${f.compName} ` : ''}${f.roundName}` : `League R${f.round}`}</div>
                       {f.result && <div className="mt-0.5 font-bold tabular-nums text-slate-200">{f.result.home}-{f.result.away}</div>}
                     </div>
                   );
@@ -921,6 +922,7 @@ export const NAV_SECTIONS = [
     { id: 'portal.competitions', label: 'Competitions', children: [
       { id: 'comp.league', label: 'League', tab: 'league' },
       { id: 'comp.cup', label: 'Cup', tab: 'cup' },
+      { id: 'comp.more', label: 'Other Cups', tab: 'comps' }, // 2.35: league cups and super cups
       { id: 'comp.international', label: 'International', tab: 'internationals' },
     ] },
   ] },
@@ -1444,6 +1446,7 @@ export const TABS = [
   { id: 'manager', label: 'Manager', icon: Landmark, Component: ManagerTab },
   { id: 'search', label: 'Player Database', icon: Telescope, Component: SearchTab },
   { id: 'review', label: 'Season Review', icon: Landmark, Component: ReviewTab },
+  { id: 'comps', label: 'Other Cups', icon: Medal, Component: CompsTab },
 ];
 
 export default function FootballManagerGame() {

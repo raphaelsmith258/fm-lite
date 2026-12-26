@@ -19,11 +19,13 @@ export const getWageBill = (s, clubId) => getSquad(s, clubId).reduce((t, p) => t
 export const cupActive = (s) => !!(s.cup && s.cup.season === s.calendar.season);
 export const cupTies = (s) => (cupActive(s) ? s.cup.rounds.flatMap((r) => r.ties) : []);
 /** League fixtures plus this season's drawn cup ties (cup ties carry competition: 'cup'). */
-export const allFixtures = (s) => [...s.fixtures, ...cupTies(s)];
+/** 2.35: ties of this season's other competitions (league cups, super cups; systems/comps.js). */
+export const compTies = (s) => (s.comps && s.comps.season === s.calendar.season ? s.comps.list.flatMap((c) => c.rounds.flatMap((r) => r.ties)) : []);
+export const allFixtures = (s) => [...s.fixtures, ...cupTies(s), ...compTies(s)];
 export const getTodayUserFixture = (s) => allFixtures(s).find((f) => f.day === s.calendar.day && !f.result && involves(f, s.userClubId)) || null;
 export const getNextUserFixture = (s) => allFixtures(s).filter((f) => !f.result && involves(f, s.userClubId)).sort((a, b) => a.day - b.day)[0] || null;
 export const isSeasonOver = (s) => s.fixtures.length > 0 && s.fixtures.every((f) => f.result) && (!cupActive(s) || !!s.cup.winnerId);
-export const fixtureLabel = (f, s) => (f.competition === 'cup' ? `${s ? cupName(s) : 'Cup'} ${f.roundName}` : `League · Round ${f.round}`);
+export const fixtureLabel = (f, s) => (f.competition ? `${f.compName || (s ? cupName(s) : 'Cup')} ${f.roundName}` : `League · Round ${f.round}`);
 
 export const clubDivision = (s, clubId) => (s.clubs[clubId] && s.clubs[clubId].division) || 1;
 export const userDivision = (s) => clubDivision(s, s.userClubId);

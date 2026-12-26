@@ -676,6 +676,20 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Fix: the cup-final news line shows the winner's score first (it was home-away, e.g. "beating X 0-1").
 - Text only: RESULTS 59d94b8059216b24 unchanged; FINGERPRINT 1d149646e7975043.
 
+
+### 2.35 League cups and super cups
+- `systems/comps.js`: a knockout engine for extra competitions, kept in `d.comps` ({ season, list, history, last }). Ties are ordinary fixtures (`competition` = comp id, `knockout: true`, `compName`); `selectors.compTies` adds them to `allFixtures`, so the match engine, quick sim, match day and results work unchanged.
+- League cups run in the user's nation only, like the main cup: EFL Cup (ENG, every tier), Taça da Liga (POR, every tier), Carling Knockout (RSA, top flight). Seeded byes; ties on Tuesdays (day % 7 === 4).
+- Super cups run in every active nation, seeded from `comps.last[nation]`, which is saved at season end (top-flight order plus main-cup finalists; reputation order in season 1).
+  - Champion vs cup winner (or runner-up), early weekend: Community Shield (Wembley), DFL-Supercup (champion at home), Trophée des Champions, Johan Cruyff Shield, Supertaça, Supercopa do Brasil. Trofeo de Campeones is the same format at season end.
+  - Four-team neutral SF + F mid-season (Riyadh): Supercopa de España, Supercoppa Italiana.
+  - MTN8 (RSA): last season's top 8, QF/SF/F.
+- Rounds take free days (weekends = day % 7 === 1/2, Tuesdays = 4) and avoid international breaks; `pickBreakDays` avoids every competition round day.
+- Prize money (`COMP_PRIZES`), winner/runner-up news and inbox, player honours, manager stint honours (+2/+1 reputation), and a roll of honour (`comps.history`, 20 seasons).
+- Generalised checks that meant "the cup": any `competition` tag now counts as a cup match (stats, gates, atmosphere, press, fans); `match.knockout` drives the knockout lines and rivalry heat; `fixtureLabel` and the match header use `compName`.
+- UI: `ui/screens/Comps.jsx` (Competitions > Other Cups: brackets for the user's nation, super cups around the world, roll of honour).
+- New matches change results: FINGERPRINT bc0cda012466c7e5, RESULTS 6e8b2aa15e29a5be (batch PASS; no club plays twice on a day in the classic or big worlds).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

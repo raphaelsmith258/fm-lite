@@ -83,7 +83,7 @@ export function messageEntities(state, msg) {
   // Scoreline: from the stored ref, or the first line of an older match report ("Home 2-1 Away").
   let score = null;
   if (ref.score && ref.homeId) {
-    score = { home: state.clubs[ref.homeId], away: state.clubs[ref.awayId], hg: ref.score.home, ag: ref.score.away, pens: ref.pens, cup: ref.competition === 'cup' };
+    score = { home: state.clubs[ref.homeId], away: state.clubs[ref.awayId], hg: ref.score.home, ag: ref.score.away, pens: ref.pens, cup: !!ref.competition };
   } else if (msg.category === 'match') {
     const m = /^(.+?) (\d+)-(\d+) (.+)$/.exec(msg.body.split('\n')[0] || '');
     if (m) {
@@ -220,7 +220,7 @@ export function newsQuickActions(state, msg, ents, ui, dispatch) {
     if (msg.title.startsWith('Matchday')) add('tactics', 'Set tactics', Shield, () => ui.goTo('tactics'));
     else add('table', score && score.cup ? 'Cup' : 'League table', score && score.cup ? Medal : Trophy, () => ui.goTo(score && score.cup ? 'cup' : 'league'));
   }
-  if (msg.category === 'cup') add('cup', 'Cup', Medal, () => ui.goTo('cup'));
+  if (msg.category === 'cup') { if (String(msg.id).startsWith('msg_comp')) add('comps', 'Other cups', Medal, () => ui.goTo('comps')); else add('cup', cupName(state), Medal, () => ui.goTo('cup')); }
   if (msg.category === 'training') add('training', 'Training', Dumbbell, () => ui.goTo('training'));
   if (msg.category === 'scouting') add('shortlistView', 'Open shortlist', BookmarkPlus, () => ui.jump('shortlist'));
   if (msg.category === 'academy') add('youth', 'Youth academy', GraduationCap, () => ui.jump('youth'));
@@ -718,7 +718,7 @@ export function HomeTab({ state, dispatch, ui }) {
                     <li key={f.id} className="flex items-center gap-2 text-[13px]">
                       <FormChip r={r} />
                       <span className="min-w-0 flex-1 truncate">{home.name} <span className="font-bold tabular-nums text-white">{f.result.home}-{f.result.away}</span> {away.name}</span>
-                      <span className="shrink-0 text-[11px] text-slate-500">{f.competition === 'cup' ? cupName(state) : `R${f.round}`}</span>
+                      <span className="shrink-0 text-[11px] text-slate-500">{f.competition === 'cup' ? cupName(state) : f.competition ? (f.compName || 'Cup') : `R${f.round}`}</span>
                     </li>
                   );
                 })}

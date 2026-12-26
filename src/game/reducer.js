@@ -75,12 +75,12 @@ export function pushMatchReport(d, match, ctx) {
   const ours = match.appeared[us].map((pid) => ({ pid, r: match.ratings[pid] })).sort((a, b) => b.r - a.r);
   if (ours.length) lines.push(`Our best: ${match.playerInfo[ours[0].pid].short} (${ours[0].r.toFixed(1)}) · Our worst: ${match.playerInfo[ours[ours.length - 1].pid].short} (${ours[ours.length - 1].r.toFixed(1)})`);
   if (us === 'home' && ctx.gate) lines.push(`Gate receipts: ${formatMoney(ctx.gate)}`);
-  const prefix = match.competition === 'cup' ? `${cupName(d)} ${match.roundName}: ` : '';
+  const prefix = match.competition ? `${match.cupName || cupName(d)} ${match.roundName}: ` : '';
   let resultWord = outcome;
   if (match.shootout) resultWord = match.winner === us ? 'Won on penalties' : 'Lost on penalties';
   else if (match.endMinute === 120) resultWord = `${outcome} (a.e.t.)`;
   if (match.shootout) lines.splice(1, 0, `Penalties: ${match.shootout.home}-${match.shootout.away}`);
-  if (match.competition === 'cup') lines.push(match.winner === us ? 'We are through to the next round!' : 'We are out of the Cup.');
+  if (match.knockout) lines.push(match.winner === us ? (/Final/.test(match.roundName) && !/Semi|Quarter/.test(match.roundName) ? `We have won the ${match.cupName || 'Cup'}!` : 'We are through to the next round!') : `We are out of the ${match.cupName || 'Cup'}.`);
   pushInbox(d, {
     category: 'match', title: `${prefix}${resultWord} ${gf}-${ga} vs ${match.names[them]}`, body: lines.join('\n'),
     ref: { fixtureId: match.fixtureId, homeId: match.homeId, awayId: match.awayId, clubId: us === 'home' ? match.awayId : match.homeId, score: { ...match.score }, pens: match.shootout ? { ...match.shootout } : null, competition: match.competition || 'league', motm: match.motm || null },
@@ -99,7 +99,7 @@ export const DETAIL_STATS = ['min', 'sot', 'xa', 'kp', 'pas', 'pc', 'tkl', 'int'
 export function applyMatchResult(d, match) {
   const fx = allFixtures(d).find((f) => f.id === match.fixtureId);
   if (!fx || fx.result) return null;
-  const isCup = match.competition === 'cup';
+  const isCup = !!match.competition; // 2.35: every cup competition counts as cup stats
   const totalPoss = Math.max(1, match.possMinutes.home + match.possMinutes.away);
   fx.result = {
     home: match.score.home,

@@ -123,7 +123,7 @@ export function rivalryAfterMatch(d, match, ctx = {}) {
   if (Math.abs(gf - ga) >= 3) addHeat(d, oppId, 1, gf > ga ? 'A thrashing they won\'t forget' : 'A humiliating defeat');
   const late = (match.goals || []).filter((g) => g.minute >= 85);
   if (late.length && Math.abs(gf - ga) <= 1 && gf !== ga) addHeat(d, oppId, 1, 'A late winner');
-  if (match.competition === 'cup' && (match.winner || gf !== ga)) addHeat(d, oppId, 2, 'A cup knockout');
+  if (match.knockout && (match.winner || gf !== ga)) addHeat(d, oppId, 2, 'A cup knockout');
   const heat = heatOf(d, oppId);
   if (!derby && heat >= 8 && gf !== ga) fanMoodTo(d, (gf > ga ? 0.02 : -0.02) * Math.min(1.5, heat / 10));
 }
@@ -204,7 +204,7 @@ export function weeklyHeadline(d) {
   const rel = d.media.rel;
   const kind = rel >= 15 ? 'kind' : rel <= -15 ? 'harsh' : 'plain';
   const pick3 = (kindTxt, plainTxt, harshTxt) => (kind === 'kind' ? kindTxt : kind === 'harsh' ? harshTxt : plainTxt);
-  const r = lastResults(d, (f) => f.competition !== 'cup', 6);
+  const r = lastResults(d, (f) => !f.competition, 6);
   const streakW = r.findIndex((x) => x !== 'W'); const wins = streakW === -1 ? r.length : streakW;
   const streakL = r.findIndex((x) => x !== 'L'); const losses = streakL === -1 ? r.length : streakL;
   const table = computeTable(d);

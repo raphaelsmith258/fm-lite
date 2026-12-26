@@ -1,4 +1,5 @@
 // FM-Lite · game/factories.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { startComps } from './systems/comps.js';
 import { ALL_CLUB_SEEDS, CONFIG, DIVISION_NAMES, DIV_IDS, WORLDS, activeDivs, divAbove, divBelow, FIRST_NAMES, FORMATIONS, LAST_NAMES, NATIONS, PROMOTION_PLACES, SHIRT_POOLS, applySeasonCalendar, promotionPlaces, divNation, divTier, nameFor, randomNation } from './config.js';
 import { autoSelectLineup, generateAttrs } from './engine/match.js';
 import { aiChooseFormations, assignDpos, randomPersonality } from './engine/tactics.js';
@@ -410,6 +411,7 @@ export function createNewGame(userIndex, db = null, opts = {}) {
   youthIntake(state, 'intake'); // 2.22: the academy's own random stream
   state.academy.nextIntakeDay = 1 + CONFIG.ACADEMY_INTAKE_DAYS;
   startCup(state);
+  startComps(state, pushInbox); // 2.35: league cups and super cups
 
   const target = boardExpectation(state).text;
   pushInbox(state, {

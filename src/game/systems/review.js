@@ -71,7 +71,7 @@ export function beginReview(d, { table, userPos, expectation }) {
     const gf = home ? f.result.home : f.result.away; const ga = home ? f.result.away : f.result.home;
     const pensWin = f.result.pens ? (home ? f.result.pens.home > f.result.pens.away : f.result.pens.away > f.result.pens.home) : null;
     const opp = d.clubs[home ? f.awayId : f.homeId];
-    return { day: f.day, gf, ga, home, opp: opp ? opp.name : '?', oppId: opp ? opp.id : null, cup: f.competition === 'cup', round: f.roundName || null, out: gf > ga || pensWin === true ? 'W' : gf < ga || pensWin === false ? 'L' : 'D' };
+    return { day: f.day, gf, ga, home, opp: opp ? opp.name : '?', oppId: opp ? opp.id : null, cup: !!f.competition, comp: f.competition || null, round: f.roundName || null, out: gf > ga || pensWin === true ? 'W' : gf < ga || pensWin === false ? 'L' : 'D' };
   });
   const league = res.filter((r) => !r.cup);
   // runs and months
@@ -87,7 +87,7 @@ export function beginReview(d, { table, userPos, expectation }) {
   const bestWin = pick(res.filter((r) => r.out === 'W'), (r) => (r.gf - r.ga) * 10 + r.gf);
   const worst = pick(res.filter((r) => r.out === 'L'), (r) => (r.ga - r.gf) * 10 + r.ga);
   // cup
-  const cupGames = res.filter((r) => r.cup);
+  const cupGames = res.filter((r) => r.comp === 'cup');
   const lastCup = cupGames[cupGames.length - 1];
   const cupWon = !!(d.cup && d.cup.winnerId === d.userClubId);
   const cup = !cupGames.length ? null : cupWon ? 'Winners' : lastCup && lastCup.out !== 'L' ? `Reached the ${lastCup.round || 'later rounds'}` : `Out in the ${lastCup ? lastCup.round || 'cup' : 'cup'}`;

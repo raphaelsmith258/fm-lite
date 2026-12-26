@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/career.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { compRoundDays } from './comps.js';
 import { canManage, hasMgrTrait } from './mgr.js';
 import { jobBreakMatch, jobSackCheck, jobSquad, recordLeagueMatch } from './intl.js';
 import { CONFIG, DIVISION_NAMES, NATIONS, NATION_CODES, divNation, isTransferWindow, nextWindowStart, sharpOf } from '../config.js';
@@ -98,7 +99,7 @@ export function nationalSquad(d, code) {
 
 /** Days for this season's international breaks: free days (no league or cup games) around 30%, 55% and 80% of the season. */
 export function pickBreakDays(d) {
-  const busy = new Set(allFixtures(d).map((f) => f.day));
+  const busy = new Set([...allFixtures(d).map((f) => f.day), ...compRoundDays(d)]); // 2.35: and every competition round
   const last = Math.max(...d.fixtures.map((f) => f.day));
   return [0.3, 0.55, 0.8].map((frac) => {
     const target = Math.round(last * frac);
