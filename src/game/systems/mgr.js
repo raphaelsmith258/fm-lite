@@ -5,14 +5,15 @@
 // - Traits earned from the manager's record, each with a small perk.
 // - Job Centre: vacancies (clubs that have sacked their manager, mid-season or in the summer) the manager can apply for.
 // Everything here uses hashUnit (never Math.random) and fixed ids, so it never shifts the club game's random stream.
+import { M } from '../moneyScale.js';
 import { DIVISION_NAMES, NATIONS, divNation } from '../config.js';
 import { clamp, hashUnit } from '../utils.js';
 
 export const LICENCES = [
   { id: 'C', name: 'National C Licence', weeks: 0, cost: 0, fam: 1, rep: 0 },
-  { id: 'B', name: 'National B Licence', weeks: 6, cost: 15000, fam: 1.04, rep: 1 },
-  { id: 'A', name: 'Continental A Licence', weeks: 10, cost: 40000, fam: 1.08, rep: 2 },
-  { id: 'Pro', name: 'Pro Licence', weeks: 16, cost: 90000, fam: 1.12, rep: 3 },
+  { id: 'B', name: 'National B Licence', weeks: 6, get cost() { return M(15000); }, fam: 1.04, rep: 1 },
+  { id: 'A', name: 'Continental A Licence', weeks: 10, get cost() { return M(40000); }, fam: 1.08, rep: 2 },
+  { id: 'Pro', name: 'Pro Licence', weeks: 16, get cost() { return M(90000); }, fam: 1.12, rep: 3 },
 ];
 export const LICENCE_NEEDED = [{ rep: 82, level: 3 }, { rep: 72, level: 2 }];
 

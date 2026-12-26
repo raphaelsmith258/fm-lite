@@ -6,6 +6,7 @@
 // transfer market is unchanged), and it never rolls dice. Every figure comes from a formula or a hash of the
 // season and club, so the game's random sequence, and therefore every match result, stays exactly the same
 // (tools/fingerprint.js prints a RESULTS hash to check that).
+import { M } from '../moneyScale.js';
 import { trimInbox } from './scouting.js';
 import { CONFIG, DIVISION_NAMES, divTier } from '../config.js';
 import { allFixtures, getSquad, getUserClub } from '../selectors.js';
@@ -48,7 +49,7 @@ export function moneyDefaults(s) {
     sponsors: { shirt: null, kit: null },
     offers: user ? buildOffers(s, { shirt: null, kit: null }) : [],
     loans: [],
-    wageBudget: round1k(Math.max(bill * 1.12, bill + 5000)),
+    wageBudget: round1k(Math.max(bill * 1.12, bill + M(5000))),
   };
 }
 /** Note money that has already moved for the user's club, under a category. */
@@ -88,7 +89,7 @@ export function setWageBudget(d, weekly) {
 export function tvMonthly(d) {
   const u = getUserClub(d);
   const tier = divTier(u.division || 1);
-  return round1k((tier === 1 ? 40000 + u.reputation * 600 : tier === 2 ? 15000 + u.reputation * 300 : 8000 + u.reputation * 150) * CONFIG.ECONOMY.TV);
+  return round1k(M((tier === 1 ? 40000 + u.reputation * 600 : tier === 2 ? 15000 + u.reputation * 300 : 8000 + u.reputation * 150) * CONFIG.ECONOMY.TV));
 }
 function lastResults(d, n = 5) {
   return allFixtures(d).filter((f) => f.result && !f.competition && (f.homeId === d.userClubId || f.awayId === d.userClubId))
@@ -100,7 +101,7 @@ export function merchWeekly(d) {
   const form = lastResults(d);
   const winShare = form.length ? form.filter((r) => r === 'W').length / form.length : 0.4;
   const star = getSquad(d, u.id).some((p) => p.ovr >= 80) ? 0.2 : 0;
-  return round1k(u.reputation * 45 * (1 + 0.5 * winShare + star));
+  return round1k(M(u.reputation * 45 * (1 + 0.5 * winShare + star)));
 }
 
 /* ---------- sponsors ---------- */
@@ -109,7 +110,7 @@ export const SLOTS = { shirt: 'Shirt sponsor', kit: 'Kit supplier' };
 function sponsorBase(s, slot) {
   const u = getUserClub(s);
   const tierF = { 1: 1, 2: 0.6, 3: 0.4 }[divTier(u.division || 1)] || 0.4;
-  return round1k(u.reputation * (slot === 'shirt' ? 700 : 350) * tierF);
+  return round1k(M(u.reputation * (slot === 'shirt' ? 700 : 350) * tierF));
 }
 /** Three offers per empty slot: big fixed money for a season, performance-based, or three steady seasons. Pure. */
 export function buildOffers(s, sponsors) {
@@ -143,7 +144,7 @@ export function signSponsor(d, offerId) {
 export function loanLimit(s) {
   const u = getUserClub(s);
   const outstanding = s.money ? s.money.loans.reduce((t, l) => t + l.weekly * l.weeksLeft, 0) : 0;
-  return Math.max(0, round1k(u.reputation * 40000 - outstanding));
+  return Math.max(0, round1k(M(u.reputation * 40000) - outstanding));
 }
 export const loanRate = (s) => MONEY.LOAN_RATE + (getUserClub(s).budget < 0 ? 0.04 : 0);
 export function takeLoan(d, amount, weeks) {
@@ -206,7 +207,7 @@ function closeMonth(d, { partial = false } = {}) {
   const cats = { ...m.month.cats };
   const net = u.budget - m.month.startBudget;
   const known = Object.values(cats).reduce((t, v) => t + v, 0);
-  if (Math.abs(net - known) >= 1000) cats.other = net - known;
+  if (Math.abs(net - known) >= M(1000)) cats.other = net - known;
   // Borrowing and repaying aren't income or spending: they're shown on their own.
   const trading = Object.entries(cats).filter(([k]) => k !== 'bank').map(([, v]) => v);
   const income = trading.filter((v) => v > 0).reduce((t, v) => t + v, 0);

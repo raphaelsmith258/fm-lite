@@ -14,6 +14,7 @@
 // Save data: `d.negotiations` = { deals: [...], blocks: { playerId: { season, day } } }, created on your first bid,
 // so games that never negotiate are unchanged (the determinism fingerprint depends on that).
 // Free agents and the old quick paths keep their instant behaviour.
+import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG, SQUAD_ROLES, isTransferWindow, nextWindowStart, seasonWindows } from '../config.js';
 import { defaultContract, squadStrength } from '../factories.js';
@@ -40,7 +41,7 @@ export const windowEndFor = (day) => { const w = seasonWindows().find(([a, b]) =
 /** Pulls a due day in to the window's last day (deadline day: clubs move fast). */
 const byDeadline = (neg, day) => (neg.windowEnd != null ? Math.min(day, neg.windowEnd) : day);
 const OPEN = ['awaiting', 'open', 'terms', 'medical', 'medicalFail', 'agreed'];
-const round5k = (x) => Math.max(0, Math.round(x / 5000) * 5000);
+const round5k = (x) => Math.max(0, Math.round(x / M(5000)) * M(5000));
 
 /* ---------- how the seller values a package (moved here from reducer.js in 2.15) ---------- */
 export function evaluateDeal(s, p, deal) {
@@ -210,7 +211,7 @@ export function sendBid(d, playerId, rawDeal) {
   neg.round += 1;
   neg.offer = deal;
   neg.status = 'awaiting';
-  neg.replyDay = byDeadline(neg, d.calendar.day + 1 + (deal.fee >= 10000000 ? 1 : 0) + (Math.random() < 0.4 ? 1 : 0));
+  neg.replyDay = byDeadline(neg, d.calendar.day + 1 + (deal.fee >= M(10000000) ? 1 : 0) + (Math.random() < 0.4 ? 1 : 0));
   neg.history.push({ day: d.calendar.day, who: 'us', text: `${neg.round === 1 ? 'Opening bid' : 'Improved bid'}: ${describeDeal(d, deal)}.` });
   syncMessages(d, neg, 'superseded');
   // 2.17: on deadline day the club answers straight away.
@@ -284,7 +285,7 @@ function clubReply(d, neg) {
     const sellOnValue = evaluateDeal(d, p, { ...ours, sellOnPct: 15 }).sellOnValue;
     counter.fee = round5k(Math.max(ours.fee, neg.demand - extras - sellOnValue));
   } else {
-    counter.fee = round5k(Math.max(ours.fee + 5000, neg.demand - extras));
+    counter.fee = round5k(Math.max(ours.fee + M(5000), neg.demand - extras));
   }
   neg.counter = counter;
   neg.status = 'open';

@@ -1,4 +1,5 @@
 // FM-Lite · game/config.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { M, scaled } from './moneyScale.js';
 import { CONFED, EXTRA_CUP_NAMES, EXTRA_DIVISIONS, EXTRA_NAME_POOLS, EXTRA_NATIONS, EXTRA_SEEDS, INTL_NAME_POOLS, INTL_NATIONS, WORLD_SLOT_BASE } from './worldLeagues.js';
 import { pushEvent } from './engine/match.js';
 import { DPOS } from './engine/tactics.js';
@@ -61,11 +62,11 @@ export const CONFIG = {
   AI_RUNNING_COST: 1.0, // weekly running costs for AI clubs, as a share of reputation x 1,000 (scaled by ECONOMY.AI_COST)
   // 2.24: the economy. A season is about 17 weeks, so weekly wages are a small bill next to season-long income;
   // these scales bring income in line (a passive mid-table club roughly breaks even).
-  ECONOMY: { GATE: 0.7, TV: 0.5, LEAGUE_PRIZE: { 1: [60000, 45000], 2: [25000, 20000] }, AI_COST: 0.3 },
+  ECONOMY: scaled({ GATE: 0.7, TV: 0.5, LEAGUE_PRIZE: { 1: [60000, 45000], 2: [25000, 20000] }, AI_COST: 0.3 }, { only: ['LEAGUE_PRIZE'] }),
   ACADEMY_MAX_PROSPECTS: 8,
   ACADEMY_INTAKE_DAYS: 30,
   YOUTH_TRIAL_COOLDOWN: 14,
-  YOUTH_TRIAL_COST: 25000,
+  get YOUTH_TRIAL_COST() { return M(25000); },
   YOUTH_MIN_PROMOTE_AGE: 16,
   YOUTH_MAX_AGE: 19,
   SCOUT_ASSIGNMENT_DAYS: 7,
@@ -106,7 +107,7 @@ export const CONFIG = {
   // Cup: every club enters. With 20 clubs: 8 lowest seeds play a Preliminary Round, 12 get byes to the Round of 16.
   // Midweek dates (day % 7 === 6); the last N are used when fewer rounds are needed.
   CUP_DAYS: [13, 20, 41, 69, 111],
-  CUP_PRIZES: { exitEarly: 25000, exitQF: 70000, exitSF: 140000, runnerUp: 280000, winner: 500000 }, // 2.24: economy
+  CUP_PRIZES: scaled({ exitEarly: 25000, exitQF: 70000, exitSF: 140000, runnerUp: 280000, winner: 500000 }), // 2.24: economy
 };
 
 export const POSITIONS = ['GK', 'DEF', 'MID', 'FWD'];
@@ -532,13 +533,13 @@ export const promotionPlaces = (topSize, lowSize) => {
   return Math.max(1, Math.min(small >= 16 ? 3 : PROMOTION_PLACES, Math.floor(small / 4)));
 };
 
-export const ACADEMY_LEVELS = {
+export const ACADEMY_LEVELS = scaled({
   1: { label: 'Basic', upgradeCost: 400000, upkeep: 4000 },
   2: { label: 'Developing', upgradeCost: 900000, upkeep: 8000 },
   3: { label: 'Established', upgradeCost: 1800000, upkeep: 14000 },
   4: { label: 'Advanced', upgradeCost: 3200000, upkeep: 22000 },
   5: { label: 'Elite', upgradeCost: null, upkeep: 32000 },
-};
+}, { only: ['upgradeCost', 'upkeep'] });
 export const academyGrowthChance = (level) => 0.2 + 0.08 * level;
 
 // Scout assignment focuses. match(player, ctx) filters the pool, score(player) ranks it.
@@ -549,7 +550,7 @@ export const SCOUT_FOCI = {
   FWD: { label: 'Forwards', match: (p) => p.position === 'FWD', score: (p) => p.ovr + (p.potential - p.ovr) * 0.4 },
   Wonderkids: { label: 'Wonderkids (21 & under, high potential)', match: (p) => p.age <= 21 && p.potential >= 72, score: (p) => p.potential + (p.potential - p.ovr) * 0.3 },
   'First-Team Ready': { label: 'First-team ready (21–31)', match: (p, ctx) => p.age >= 21 && p.age <= 31 && p.ovr >= ctx.teamLevel - 2, score: (p) => p.ovr },
-  Bargains: { label: 'Bargains (useful & cheap)', match: (p, ctx) => p.ovr >= ctx.teamLevel - 6 && p.value <= 1500000, score: (p) => p.ovr - p.value / 150000 },
+  Bargains: { label: 'Bargains (useful & cheap)', match: (p, ctx) => p.ovr >= ctx.teamLevel - 6 && p.value <= M(1500000), score: (p) => p.ovr - p.value / M(150000) },
 };
 
 // Morale is stored as 0–100 and shown as five tiers, each with an on-pitch effect.
@@ -584,7 +585,7 @@ export const POSITION_NAMES = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfiel
 export const posName = (p) => (p && p.dpos && DPOS[p.dpos] ? DPOS[p.dpos].name : POSITION_NAMES[p.position]);
 export const NEED_REASONS = { GK: 'end their goalkeeping woes', DEF: 'shore up the defence', MID: 'take control of midfield', FWD: 'solve their goal drought' };
 
-export const FACILITIES = {
+export const FACILITIES = scaled({
   stadium: {
     label: 'Stadium',
     desc: 'Bigger capacity means more fans through the gates on home matchdays.',
@@ -609,7 +610,7 @@ export const FACILITIES = {
     buildDays: 14,
     upkeep: 2000,
   },
-};
+}, { only: ['cost', 'upkeep'] });
 /** Backroom staff. Stars 1–5; 2 stars matches the old baseline, so existing balance is unchanged. */
 /**
  * Backroom staff roles (2.3: real people at every club, see systems/staff.js). `weights` say which attributes make
@@ -633,7 +634,7 @@ export const STAFF_EFFECTS = {
   youth: [null, -3, 0, 2, 4, 6], // prospect potential bonus
   assistant: [null, 0.8, 1, 1.15, 1.3, 1.5], // tactical familiarity learning speed
 };
-export const STAFF_WAGES = [null, 500, 1000, 2500, 4500, 7500];
+export const STAFF_WAGES = scaled([null, 500, 1000, 2500, 4500, 7500]);
 
 /** Half-time team talks. Effects by situation: [attack mult, defence mult, morale]. */
 export const TEAM_TALKS = {

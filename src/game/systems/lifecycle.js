@@ -6,6 +6,7 @@
 // - Retirement: a real decision. Each season the user's veterans may say they're thinking of retiring; the manager can
 //   try to persuade them to play on, give them a farewell, or offer them a coaching job. AI players retire by age,
 //   playing time and curve. Notable retirements make the news and go in an archive.
+import { M } from '../moneyScale.js';
 import { CONFIG } from '../config.js';
 import { clamp, hashUnit } from '../utils.js';
 
@@ -151,7 +152,7 @@ export function answerRetirement(d, messageId, choice, { trustOf, fanMoodBump } 
     const chance = clamp(0.3 + share * 0.3 + (trust - 50) / 150 + (p.morale - 60) / 200 - Math.max(0, p.age - 34) * 0.08, 0.05, 0.9);
     if (hashUnit(`persuade:${p.id}:${season}`) < chance) {
       p.retiring = { season, status: 'stays' };
-      if (p.contractYears <= 1) { p.contractYears = 2; p.wage = Math.round(p.wage * 0.9 / 50) * 50; }
+      if (p.contractYears <= 1) { p.contractYears = 2; p.wage = Math.round(p.wage * 0.9 / M(50)) * M(50); }
       a.result = 'stayed';
       return `${p.name} agrees to play one more season${p.contractYears === 2 ? ' and signs a one-year extension at a slightly lower wage' : ''}.`;
     }

@@ -1,4 +1,6 @@
 // FM-Lite · game/systems/competitions.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { REAL_GATE, baseDemand, clubGround } from '../stadium.js';
+import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG, DIVISION_NAMES, FACILITIES, TICKET_PRICES, divBelow, divNation, divTier, isTransferWindow, pairedDiv, promotionPlaces, seasonCupDays } from '../config.js';
 import { clubsInDivision } from '../factories.js';
@@ -92,7 +94,8 @@ export function cupPrize(d, clubId, amount, reason) {
 
 export function computeUserGate(d, club, match) {
   const f = d.facilities;
-  const capacity = FACILITIES.stadium.levels[f.stadium].capacity;
+  const ground = clubGround(d, club); // 2.40: the club's real ground (plus upgrades)
+  const capacity = ground.capacity;
   const ticket = TICKET_PRICES[f.ticketPrice] || TICKET_PRICES.Normal;
   const recent = getRecentResults(d, club.id, 5).map((x) => resultLetter(x, club.id));
   const formF = 0.85 + recent.filter((r) => r === 'W').length * 0.06;
@@ -101,9 +104,9 @@ export function computeUserGate(d, club, match) {
   const posF = pos < 3 ? 1.15 : pos >= table.length - 3 ? 0.9 : 1;
   const compF = match.competition ? (match.neutral ? 1.6 : 1.2) : 1;
   const fanF = 1 + ((d.board && d.board.fanMood) || 0);
-  const demand = Math.round((4000 + club.reputation * 180) * formF * posF * compF * ticket.demand * fanF * rand(0.92, 1.08));
+  const demand = Math.round((ground.base ? baseDemand(club, ground.base) : 4000 + club.reputation * 180) * formF * posF * compF * ticket.demand * fanF * rand(0.92, 1.08));
   const attendance = Math.min(capacity, demand);
-  return { attendance, capacity, demand, income: round1k(attendance * ticket.price * CONFIG.ECONOMY.GATE), ticketPrice: ticket.price };
+  return { attendance, capacity, demand, income: round1k(M(attendance * ticket.price * CONFIG.ECONOMY.GATE * (ground.base ? REAL_GATE : 1))), ticketPrice: ticket.price };
 }
 
 /* ---------- board confidence ---------- */
@@ -250,7 +253,7 @@ export function buildPressQuestions(d, phase, fixture) {
   ]));
   if (Math.random() < 0.25) addExtra(1, () => q(pick(['What do you make of the standard of refereeing this season?', 'Should the league bring in video replays?']), [
     A("Referees have a tough job. I support them.", 'Diplomatic', 'Board approves', { board: 1 }),
-    A("Some of the decisions have been a disgrace.", 'Outspoken', `Squad likes it, but a ${formatMoney(10000)} fine`, { squad: 1, fine: 10000 }),
+    A("Some of the decisions have been a disgrace.", 'Outspoken', `Squad likes it, but a ${formatMoney(M(10000))} fine`, { squad: 1, fine: M(10000) }),
     A("Not my department.", 'Calm', 'No real effect'),
   ]));
 
@@ -366,7 +369,7 @@ export function buildPressQuestions(d, phase, fixture) {
       q(pick([`A ${score} defeat against ${opp.name}. What went wrong?`, `How do you explain that result against ${opp.name}?`, `Another setback against ${opp.name}. Where do you go from here?`]), [
         A("That's on me. I'll take responsibility.", 'Accountable', 'Players appreciate it; board less so', { board: -2, squad: 3 }),
         A('Simply not good enough from the players.', 'Critical', 'Board approves; squad stung', { squad: -3, board: 2 }),
-        A('Some of those refereeing decisions were baffling.', 'Deflect', `Squad likes it, but a ${formatMoney(10000)} fine`, { squad: 1, fine: 10000 }),
+        A('Some of those refereeing decisions were baffling.', 'Deflect', `Squad likes it, but a ${formatMoney(M(10000))} fine`, { squad: 1, fine: M(10000) }),
         A("We'll learn from it and move on.", 'Calm', 'Small board boost', { board: 1 }),
       ]);
     }

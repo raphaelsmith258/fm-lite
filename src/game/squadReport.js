@@ -1,4 +1,5 @@
 // FM-Lite · game/squadReport.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { M } from './moneyScale.js';
 import { knowledgeOf } from './systems/knowledge.js';
 import { CONFIG, FACILITIES, FORMATIONS, POSITIONS, POSITION_NAMES, moraleTier, planSchedule, sharpOf } from './config.js';
 import { autoSelectLineup } from './engine/match.js';
@@ -41,7 +42,7 @@ export function findTargets(s, { role, minOvr, maxFee, limit = 3, youthOnly = fa
     const fee = askingPriceFor(s, p);
     if (fee > maxFee) return;
     const known = isKnown(s, p);
-    const score = (vis - minOvr) * 2 - fee / 1e6 + (known ? 3 : 0) + (listed.has(p.id) ? 1 : 0) + (p.age <= 24 ? 1 : 0);
+    const score = (vis - minOvr) * 2 - fee / M(1e6) + (known ? 3 : 0) + (listed.has(p.id) ? 1 : 0) + (p.age <= 24 ? 1 : 0);
     out.push({ player: p, fee, known, vis, listed: listed.has(p.id), score });
   });
   return out.sort((a, b) => b.score - a.score).slice(0, limit);

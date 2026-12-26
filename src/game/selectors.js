@@ -1,4 +1,5 @@
 // FM-Lite · game/selectors.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { M } from './moneyScale.js';
 import { knowledgeOf, rangeFor } from './systems/knowledge.js';
 import { clubsInDivision } from './factories.js';
 import { sellerQuote } from './systems/aiSquads.js';
@@ -83,7 +84,7 @@ export function teamLevel(s) {
 export function askingPriceFor(s, p) {
   const listing = s.market.listings.find((l) => l.playerId === p.id);
   if (listing) return listing.askingPrice;
-  if (!p.clubId) return Math.max(5000, round1k(p.value * 0.3));
+  if (!p.clubId) return Math.max(M(5000), round1k(p.value * 0.3));
   const quote = sellerQuote(s, s.clubs[p.clubId], p, {});
   return quote ?? round1k(p.value * 1.6); // untouchable unless the offer is huge
 }

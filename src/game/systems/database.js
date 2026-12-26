@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/database.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { REAL_MONEY, moneyScale } from '../moneyScale.js';
 import readExcelFile from 'read-excel-file/universal-single-thread';
 import writeExcelFile from 'write-excel-file/universal-single-thread';
 import { ALL_CLUB_SEEDS, WORLD_SEEDS, isWorldSlot, CONFIG, DIVISIONS, DIVISION_NAMES, DIV_IDS, MAX_CLUB_SLOTS, MAX_LEAGUE_CLUBS, MIN_LEAGUE_CLUBS, NATIONS, POSITIONS, divNation, nationCode } from '../config.js';
@@ -33,6 +34,7 @@ export function exportDatabase(s) {
     note: 'Edit names, colours, reputation and squads, then import this file from the Editor or the new-game screen. Attributes are 1-20. Positions: GK, DEF, MID, FWD.',
     clubs: Object.values(s.clubs).sort((a, b) => clubSlot(a.id) - clubSlot(b.id)).map((c) => ({
       slot: clubSlot(c.id), name: c.name, short: c.short, primary: c.primary, secondary: c.secondary, reputation: c.reputation, division: c.division || 1,
+      stadium: c.stadium ? c.stadium.name : null, capacity: c.stadium ? c.stadium.capacity : null, budget: Math.max(0, Math.round((c.budget * REAL_MONEY) / moneyScale())), // 2.40
       players: getSquad(s, c.id).map((p) => ({ name: p.name, age: p.age, position: p.position, dpos: p.dpos || null, alt: p.dalt || [], nation: p.nation || null, ovr: p.ovr, potential: p.potential, attributes: Object.fromEntries(ATTR_KEYS.map((k, i) => [k, p.at ? p.at[i] : 10])) })),
     })),
   };
@@ -80,6 +82,9 @@ export function parseDatabase(text) {
       secondary: cleanColour(c.secondary),
       reputation: Number.isFinite(Number(c.reputation)) ? clamp(Math.round(Number(c.reputation)), 40, 95) : null,
       division: DIV_IDS.includes(c.division) || c.division === 0 ? c.division : null,
+      stadium: cleanText(c.stadium, 60) || null, // 2.40
+      capacity: Number.isFinite(Number(c.capacity)) && Number(c.capacity) > 0 ? clamp(Math.round(Number(c.capacity)), 500, 120000) : null,
+      budget: Number.isFinite(Number(c.budget)) && Number(c.budget) > 0 ? Math.round(Number(c.budget)) : null, // real-world euros
       players: players && players.length ? players : null,
     });
   });
@@ -107,7 +112,7 @@ export function checkLeagueSizes(clubs) {
 /* ---------- spreadsheet databases (.xlsx / .csv) ----------
    A spreadsheet is turned into the same database object as a JSON file, then checked by parseDatabase(),
    so both routes accept and reject exactly the same things. */
-export const SHEET_CLUB_COLS = [['slot', 'Slot'], ['name', 'Club'], ['short', 'Short'], ['primary', 'Primary colour'], ['secondary', 'Secondary colour'], ['reputation', 'Reputation'], ['division', 'Division']];
+export const SHEET_CLUB_COLS = [['slot', 'Slot'], ['name', 'Club'], ['short', 'Short'], ['primary', 'Primary colour'], ['secondary', 'Secondary colour'], ['reputation', 'Reputation'], ['division', 'Division'], ['stadium', 'Stadium'], ['capacity', 'Capacity'], ['budget', 'Budget']];
 export const SHEET_PLAYER_COLS = [['club', 'Club'], ['name', 'Name'], ['age', 'Age'], ['position', 'Position'], ['alt', 'Other positions'], ['nation', 'Nation'], ['ovr', 'OVR'], ['potential', 'Potential']];
 export const normHead = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
 /** Header text -> field key, for clubs, players and every attribute (by label or key). */
@@ -187,6 +192,9 @@ export function sheetsToDatabase(clubRows, playerRows) {
     if (o.secondary != null) c.secondary = String(o.secondary).startsWith('#') ? String(o.secondary) : `#${o.secondary}`;
     if (o.reputation != null) c.reputation = Number(o.reputation);
     if (o.division != null) c.division = Number(o.division);
+    if (o.stadium != null) c.stadium = String(o.stadium);
+    if (o.capacity != null) c.capacity = Number(o.capacity);
+    if (o.budget != null) c.budget = Number(o.budget);
     clubs.set(c.slot, c);
   });
   const unknown = [];
@@ -237,7 +245,7 @@ export const DATABASE_ACCEPT = '.json,.xlsx,.csv,application/json,text/csv,appli
 export async function exportDatabaseXlsx(state) {
   const db = exportDatabase(state);
   const head = (labels) => labels.map((v) => ({ value: v, fontWeight: 'bold', backgroundColor: '#1e293b', color: '#ffffff' }));
-  const clubRows = [head(SHEET_CLUB_COLS.map((c) => c[1]))].concat(db.clubs.map((c) => [c.slot, c.name, c.short, c.primary, c.secondary, c.reputation, c.division].map((v) => ({ value: v }))));
+  const clubRows = [head(SHEET_CLUB_COLS.map((c) => c[1]))].concat(db.clubs.map((c) => [c.slot, c.name, c.short, c.primary, c.secondary, c.reputation, c.division, c.stadium, c.capacity, c.budget].map((v) => ({ value: v }))));
   const attrLabels = ATTRS.map((a) => a[1]);
   const playerRows = [head([...SHEET_PLAYER_COLS.map((c) => c[1]), ...attrLabels])];
   db.clubs.forEach((c) => c.players.forEach((p) => {
@@ -289,6 +297,9 @@ export function mergedSeeds(db) {
     if (c.primary) seed.primary = c.primary;
     if (c.secondary) seed.secondary = c.secondary;
     if (c.reputation) seed.rep = c.reputation;
+    if (c.stadium) seed.stadium = c.stadium; // 2.40
+    if (c.capacity) seed.capacity = c.capacity;
+    if (c.budget) seed.budget = c.budget;
     if (c.division != null) seed.newDivision = c.division;
   });
   seeds.forEach((x) => { if (x && x.newDivision != null) x.division = x.newDivision; if (x) delete x.newDivision; });

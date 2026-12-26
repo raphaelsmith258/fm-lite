@@ -1,4 +1,6 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { facilityLevel } from '../stadium.js';
+import { M } from '../moneyScale.js';
 import { compAfterMatch, compPrize, compWinners, compsSeasonEnd, compsState, drawComps, startComps } from './comps.js';
 import { ensureReviewSnapshot } from './review.js';
 import { applicationsDay, courseDay, ensureMgr, mgrAfterMatch, mgrSeasonEnd, summerVacancy, vacancyDay, weeklyAiSackings } from './mgr.js';
@@ -19,7 +21,7 @@ import { ACADEMY_LEVELS, CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, FACILITIES
 import { ensureStaff, seasonStaffChanges, staffEffectFor, userStaffEffect, userStaffWageBill, weeklyStaffMarket } from './staff.js';
 import { ensureAttrs, generateAttrs, syncAttrs, tidyUserLineup } from '../engine/match.js';
 import { aiChooseFormations, ensurePlayerExtras, matchShots, persVal, trainFamiliarity } from '../engine/tactics.js';
-import { boardExpectation, calcMarketValue, calcWage, clubBaseRating, computeBoardExpectation, defaultContract, defaultScouts, generatePlayer, newPlayerFields } from '../factories.js';
+import { boardExpectation, calcMarketValue, calcWage, clubBaseRating, computeBoardExpectation, defaultContract, defaultScouts, generatePlayer, newPlayerFields, clubBudgetFor } from '../factories.js';
 import { allFixtures, clubDivision, computeTable, cupActive, fixtureLabel, getRecentResults, getSquad, getTodayUserFixture, getTopScorers, getUserClub, getWageBill, involves, playingClubId, resultLetter, teamLevel, userDivision, userLoanees, cupName } from '../selectors.js';
 import { logNews, runAiTransferWeek, runWeeklyTraining, tryAiSigning, userFacility } from './aiSquads.js';
 import { currentStint, loanLine, offerJobs, pickBreakDays, returnFromLoan, runInternationalBreak, sackManager, weeklyDressingRoom } from './career.js';
@@ -208,7 +210,7 @@ export const STORY_DEFS = {
     options: [
       { id: 'faith', label: 'Keep faith and keep starting him', hint: 'Confidence boost; pays off if he scores soon' },
       { id: 'drop', label: 'Drop him to take the pressure off', hint: 'He may come back hungrier, or sulk' },
-      { id: 'psych', label: 'Bring in a sports psychologist (€25K)', hint: 'Costs money; usually works' },
+      { id: 'psych', get label() { return `Bring in a sports psychologist (${formatMoney(M(25000))})`; }, hint: 'Costs money; usually works' },
     ],
   },
   homesick: {
@@ -216,7 +218,7 @@ export const STORY_DEFS = {
     title: (p) => `${p.name} is homesick`,
     body: (p) => `${p.name} (${p.age}) misses home${NATIONS[p.nation] ? ` (${NATIONS[p.nation].name})` : ''} and is struggling to settle. His agent says he's lonely and his form could suffer.\n\nWhat do you do?`,
     options: [
-      { id: 'family', label: 'Fly his family over (€40K)', hint: 'Costs money; very likely to settle him' },
+      { id: 'family', get label() { return `Fly his family over (${formatMoney(M(40000))})`; }, hint: 'Costs money; very likely to settle him' },
       { id: 'listen', label: 'Talk it through with him', hint: 'Might be enough, might not' },
       { id: 'tough', label: 'Tell him to toughen up', hint: 'Risky: he may ask to leave' },
     ],
@@ -245,7 +247,7 @@ export function maybeStartStory(d) {
   const story = { id: uid('story'), type, pid: p.id, stage: 'choice', created: d.calendar.day, season, start: { goals: p.stats.goals, apps: p.stats.apps } };
   st.active.push(story);
   st.done[doneKey(type, p, perCareer)] = true;
-  pushInbox(d, { category: def.category, title: def.title(p), body: def.body(p), action: { kind: 'story', storyId: story.id, status: 'pending', options: def.options }, ref: { playerId: p.id } });
+  pushInbox(d, { category: def.category, title: def.title(p), body: def.body(p), action: { kind: 'story', storyId: story.id, status: 'pending', options: def.options.map((o) => ({ ...o })) }, ref: { playerId: p.id } });
 }
 
 export const roll = (p) => Math.random() < p;
@@ -272,10 +274,10 @@ export function chooseStory(d, story, choice) {
   if (story.type === 'yips') {
     if (choice === 'faith') bump(p, 'conf', 4, -10, 10);
     if (choice === 'drop') bump(p, 'morale', -5, 1, 100);
-    if (choice === 'psych') { club.budget -= 25000; bump(p, 'conf', 5, -10, 10); }
+    if (choice === 'psych') { club.budget -= M(25000); bump(p, 'conf', 5, -10, 10); }
   }
   if (story.type === 'homesick') {
-    if (choice === 'family') { club.budget -= 40000; bump(p, 'morale', 12, 1, 100); }
+    if (choice === 'family') { club.budget -= M(40000); bump(p, 'morale', 12, 1, 100); }
     if (choice === 'listen') bump(p, 'morale', 3, 1, 100);
     if (choice === 'tough') bump(p, 'morale', -8, 1, 100);
   }
@@ -367,7 +369,7 @@ export function startDeadlineDay(d) {
   const hour = () => randInt(DEADLINE_OPEN, DEADLINE_CLOSE - 1);
   const ai = Object.values(d.clubs).filter((c) => c.id !== d.userClubId);
   // Panic sales: clubs short of money or overloaded dump decent players cheaply.
-  const strapped = new Set(ai.filter((c) => c.budget < 1000000 || c.playerIds.length > CONFIG.AI_MAX_SQUAD - 3).map((c) => c.id));
+  const strapped = new Set(ai.filter((c) => c.budget < M(1000000) || c.playerIds.length > CONFIG.AI_MAX_SQUAD - 3).map((c) => c.id));
   const panic = [];
   ai.forEach((c) => getSquad(d, c.id).forEach((p) => { if (!p.loan && p.ovr >= lv - 8 && p.age <= 31 && c.playerIds.length > CONFIG.AI_MIN_SQUAD) panic.push(p); }));
   // Clubs that really need the money come first.
@@ -380,7 +382,7 @@ export function startDeadlineDay(d) {
   const listed = new Set(d.market.listings.map((l) => l.playerId));
   const frees = Object.values(d.players).filter((p) => !p.clubId && listed.has(p.id) && p.ovr >= lv - 8).sort((a, b) => b.ovr - a.ovr).slice(0, 6);
   shuffled(frees).slice(0, randInt(1, 2)).forEach((p) => {
-    events.push({ id: uid('dl'), hour: hour(), type: 'agent', playerId: p.id, wage: Math.round(calcWage(p) * rand(1.0, 1.25) / 50) * 50, status: 'open' });
+    events.push({ id: uid('dl'), hour: hour(), type: 'agent', playerId: p.id, wage: Math.round(calcWage(p) * rand(1.0, 1.25) / M(50)) * M(50), status: 'open' });
   });
   // Late bids for your players.
   const mine = getSquad(d, d.userClubId).filter((p) => !p.loan && p.transferStatus !== 'untouchable' && p.ovr >= lv - 8).sort((a, b) => b.ovr - a.ovr).slice(0, 8);
@@ -463,9 +465,9 @@ export const ACHIEVEMENTS = [
   { id: 'cupWin', title: 'Cup Kings', desc: 'Win your domestic cup.', icon: 'Medal' },
   { id: 'double', title: 'The Double', desc: 'Win the league and the domestic cup in the same season.', icon: 'Crown' },
   { id: 'invincibles', title: 'Invincibles', desc: 'Go a whole league season unbeaten.', icon: 'Star' },
-  { id: 'bargain', title: 'Bargain Hunter', desc: 'Sign a first-team-level player for €100K or less.', icon: 'Tag' },
+  { id: 'bargain', title: 'Bargain Hunter', get desc() { return `Sign a first-team-level player for ${formatMoney(M(100000))} or less.`; }, icon: 'Tag' },
   { id: 'wonderkid', title: 'Wonderkid Spotter', desc: 'Sign a player aged 19 or under with 80+ potential.', icon: 'Sparkles' },
-  { id: 'bigSale', title: 'Cash Cow', desc: 'Sell a player for €5M or more.', icon: 'Wallet' },
+  { id: 'bigSale', title: 'Cash Cow', get desc() { return `Sell a player for ${formatMoney(M(5000000))} or more.`; }, icon: 'Wallet' },
   { id: 'deadlineDeal', title: 'Deadline Day Drama', desc: 'Complete a deal on deadline day.', icon: 'Timer' },
   { id: 'youthDebut', title: 'Academy Graduate', desc: 'Play a homegrown 18-year-old (or younger).', icon: 'GraduationCap' },
   { id: 'storyHappy', title: 'Man Manager', desc: 'Get a happy ending in a player storyline.', icon: 'Heart' },
@@ -861,7 +863,7 @@ export const MODULES = [
         const bill = getWageBill(d, c.id);
         c.budget -= bill;
         if (c.id === d.userClubId) book(d, 'wages', -bill);
-        if (c.id !== d.userClubId && CONFIG.AI_RUNNING_COST) c.budget -= round1k(CONFIG.AI_RUNNING_COST * CONFIG.ECONOMY.AI_COST * c.reputation * 1000);
+        if (c.id !== d.userClubId && CONFIG.AI_RUNNING_COST) c.budget -= round1k(M(CONFIG.AI_RUNNING_COST * CONFIG.ECONOMY.AI_COST * c.reputation * 1000));
         c.lastWeeklyWages = bill;
       });
       const u = getUserClub(d);
@@ -882,7 +884,7 @@ export const MODULES = [
         d.facilities.lastGate = { ...g, season: d.calendar.season, day: d.calendar.day, opponent: ctx.match.names.away, competition: ctx.match.competition };
       } else {
         const cupF = ctx.match.competition ? 1.2 : 1;
-        ctx.gate = round1k((30000 + home.reputation * 1200) * cupF * rand(0.9, 1.1) * CONFIG.ECONOMY.GATE);
+        ctx.gate = round1k(M((30000 + home.reputation * 1200) * cupF * rand(0.9, 1.1) * CONFIG.ECONOMY.GATE));
       }
       home.budget += ctx.gate;
       if (home.id === d.userClubId) book(d, 'gate', ctx.gate);
@@ -899,7 +901,7 @@ export const MODULES = [
           // 2.5: computer clubs sitting on far more than a club of their size usually holds reinvest part of it
           // (ground, wages, scouting), so money doesn't pile up season after season at the top.
           if (club.id !== d.userClubId) {
-            const normal = (club.reputation || 50) ** 2 * 600 * CONFIG.AI_BUDGET_COMFORT;
+            const normal = clubBudgetFor(club.reputation) * CONFIG.AI_BUDGET_COMFORT;
             if (club.budget > normal) club.budget = round1k(club.budget - (club.budget - normal) * CONFIG.AI_REINVEST_SHARE);
           }
           if (row.clubId === d.userClubId) {
@@ -1140,7 +1142,7 @@ export const MODULES = [
             p.contract = defaultContract();
             p.contractYears = 0;
             d.market.listings = d.market.listings.filter((l) => l.playerId !== id);
-            d.market.listings.push({ playerId: id, askingPrice: Math.max(5000, round1k(p.value * 0.1)), listedDay: d.calendar.day, free: true });
+            d.market.listings.push({ playerId: id, askingPrice: Math.max(M(5000), round1k(p.value * 0.1)), listedDay: d.calendar.day, free: true });
             freeAgents.push(p);
           }
         });
@@ -1298,7 +1300,7 @@ export const MODULES = [
       f.projects = f.projects.filter((pr) => ctx.day < pr.completeDay);
       done.forEach((pr) => {
         f[pr.facility] = pr.toLevel;
-        const lvl = FACILITIES[pr.facility].levels[pr.toLevel];
+        const lvl = facilityLevel(d, pr.facility, pr.toLevel);
         pushInbox(d, { category: 'facilities', title: `${FACILITIES[pr.facility].label} upgrade complete`, body: `Work is finished: our ${FACILITIES[pr.facility].label.toLowerCase()} is now level ${pr.toLevel} (${lvl.name}).` });
       });
       if (ctx.day % 7 === 0) {

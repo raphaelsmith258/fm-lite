@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/staffplus.js (2.29: assistant's team advice, staff personalities, poaching approaches)
+import { M } from '../moneyScale.js';
 import { managerFx } from './mgr.js';
 import { FORMATIONS, sharpOf } from '../config.js';
 import { dposFamiliarity, slotDpos } from '../engine/tactics.js';
@@ -109,7 +110,7 @@ export function assistantAdvice(s) {
 export function staffApproach(d, person, club) {
   if (!person || !club || person.clubId !== d.userClubId) return false;
   const fee = staffCompensation(person);
-  const wage = Math.round(staffDemand(person, person.role, club) * traitFx.wage(person) / 50) * 50;
+  const wage = Math.round(staffDemand(person, person.role, club) * traitFx.wage(person) / M(50)) * M(50);
   pushInbox(d, {
     id: `msg_staffap_${d.calendar.season}_${d.calendar.day}_${person.id}`,
     category: 'board', title: `${club.name} want ${person.name}`,
@@ -141,7 +142,7 @@ export function answerStaffApproach(d, messageId, choice) {
     const gap = club.reputation - user.reputation;
     const goes = staffTrait(person) === 'Ambitious' && gap >= 10;
     if (goes) return answerStaffApproach(d, messageId, 'release') && `${person.name} thanks you, but the chance at ${club.name} is too big to turn down. He leaves; we receive ${formatMoney(a.fee)}.`;
-    person.wage = Math.round(person.wage * 1.25 / 50) * 50;
+    person.wage = Math.round(person.wage * 1.25 / M(50)) * M(50);
     delete person.unsettled;
     text = `${person.name} accepts a raise to ${formatMoney(person.wage)} a week and stays.`;
   } else {

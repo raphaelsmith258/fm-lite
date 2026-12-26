@@ -16,6 +16,7 @@
 //  • Pro contracts and approaches: rival clubs bid for promising prospects. Refuse a 17+ prospect who is only on a
 //    scholarship and he can walk, with a tribunal setting the compensation, unless you give him a pro deal in time.
 //  • Graduates: every promoted or sold prospect is remembered, for the record and for the board (2.23).
+import { M } from '../moneyScale.js';
 import { traitFx } from './staffplus.js';
 import { ACADEMY_LEVELS, CLASSIC_LAST_DAY, CONFIG, FIRST_NAMES, LAST_NAMES, NAME_POOLS, NATION_CODES, academyGrowthChance, divNation, seasonWeekScale } from '../config.js';
 import { calcMarketValue, newPlayerFields, youthWage } from '../factories.js';
@@ -33,15 +34,15 @@ export const YOUTH = {
   MENTOR_MIN_AGE: 24,
   MENTEES_PER_MENTOR: 2,
   LEAGUE_ROUNDS: 14,
-  LEAGUE_PRIZE: 50000,
+  get LEAGUE_PRIZE() { return M(50000); },
   PREVIEW_DAYS: 10,
 };
 
 export const NETWORKS = {
   Local: { cost: 0, pot: 0, extra: 0, abroad: 0, desc: 'Boys from the town. Free.' },
-  Regional: { cost: 2500, pot: 2, extra: 0, abroad: 0, desc: 'Scouts across the region: a little more talent.' },
-  National: { cost: 6000, pot: 4, extra: 1, abroad: 0.1, desc: 'The best kids in the country: bigger, better intakes.' },
-  International: { cost: 14000, pot: 6, extra: 1, abroad: 0.5, desc: 'Scouting abroad: the widest net and the best talent.' },
+  Regional: { get cost() { return M(2500); }, pot: 2, extra: 0, abroad: 0, desc: 'Scouts across the region: a little more talent.' },
+  National: { get cost() { return M(6000); }, pot: 4, extra: 1, abroad: 0.1, desc: 'The best kids in the country: bigger, better intakes.' },
+  International: { get cost() { return M(14000); }, pot: 6, extra: 1, abroad: 0.5, desc: 'Scouting abroad: the widest net and the best talent.' },
 };
 export const YOUTH_FOCI = ['Any', 'GK', 'DEF', 'MID', 'FWD'];
 
@@ -339,7 +340,7 @@ function finishLeague(d) {
 export const proWageFor = (p) => round50(youthWage(p.ovr) * 0.5 * (1 + Math.max(0, prospectPers(p)[1] - 12) * 0.06));
 export function prospectValue(p) {
   const ageF = { 15: 0.7, 16: 0.85, 17: 1, 18: 1.1 }[p.age] || 1;
-  return round1k(8000 * Math.pow(1.11, Math.max(0, p.potential - 50)) * ageF);
+  return round1k(M(8000) * Math.pow(1.11, Math.max(0, p.potential - 50)) * ageF);
 }
 export const openApproaches = (s) => (s.academy.approaches || []).filter((x) => x.status === 'open' || x.status === 'tribunal');
 

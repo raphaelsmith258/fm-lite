@@ -8,6 +8,7 @@
 //    between the clubs; it cools a little each summer. Results against hot rivals move fan mood.
 //  • Media: a relationship built by how you handle press conferences, and weekly headlines whose tone follows it.
 //  • Fan forums: when fans turn, meet them.
+import { M } from '../moneyScale.js';
 import { DIVISION_NAMES, TICKET_PRICES } from '../config.js';
 import { computeTable, getSquad, getUserClub, userDivision } from '../selectors.js';
 import { clamp, formatMoney, ordinal } from '../utils.js';
@@ -96,7 +97,7 @@ export function transferReaction(d, p, toClubId, fee) {
   const gap = p.ovr - teamLevel(d);
   let delta = gap >= 4 ? 0.05 : gap >= 1 ? 0.02 : 0;
   if (rival) { delta += 0.02; addHeat(d, other, 1, `${p.name} signed from them`); }
-  if (p.age >= 33 && fee > 1000000) delta -= 0.01;
+  if (p.age >= 33 && fee > M(1000000)) delta -= 0.01;
   // A fan-forum promise of a signing is kept by a good one.
   if (d.fans.forum && d.fans.forum.promise && gap >= -1) { delta += 0.05; d.fans.forum.promise = null; d.fans.forum.kept = d.calendar.day; }
   if (delta < 0.015) return null;

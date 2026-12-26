@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Club.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { facilityLevel } from '../../game/stadium.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { ArrowLeftRight, BookmarkPlus, Building2, Dumbbell, Handshake, Medal, Play, Star, Stethoscope, Ticket, Trophy, Wallet } from 'lucide-react';
 import { useState } from 'react';
@@ -136,8 +137,8 @@ export function CupTab({ state, ui }) {
 
 /* ---------- facilities ---------- */
 
-export function facilityEffect(key, level) {
-  const l = FACILITIES[key].levels[level];
+export function facilityEffect(key, level, state = null) {
+  const l = state ? facilityLevel(state, key, level) : FACILITIES[key].levels[level];
   if (key === 'stadium') return `${l.capacity.toLocaleString('en-GB')} seats`;
   if (key === 'training') return `${l.devMult === 1 ? 'Standard' : `+${Math.round((l.devMult - 1) * 100)}%`} player development`;
   return `${l.injuryCut ? `-${Math.round(l.injuryCut * 100)}% injury time` : 'Standard treatment'}${l.recovery ? `, +${l.recovery} daily recovery` : ''}`;
@@ -165,8 +166,8 @@ export function FacilitiesTab({ state, dispatch, ui }) {
             <Panel key={key} title={def.label} icon={Icon}>
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-lg font-semibold">{def.levels[level].name}</div>
-                  <div className="text-xs text-slate-400">{facilityEffect(key, level)}</div>
+                  <div className="text-lg font-semibold">{facilityLevel(state, key, level).name}</div>
+                  <div className="text-xs text-slate-400">{facilityEffect(key, level, state)}</div>
                 </div>
                 <div className="flex">{Array.from({ length: 5 }, (_, k) => <Star key={k} className={`h-4 w-4 ${k < level ? 'fill-amber-400 text-amber-400' : 'text-slate-700'}`} />)}</div>
               </div>
@@ -174,14 +175,14 @@ export function FacilitiesTab({ state, dispatch, ui }) {
               <div className="mt-3 text-xs text-slate-500">Running cost: {formatMoney(level * def.upkeep)}/week</div>
               {project ? (
                 <div className="mt-4">
-                  <div className="flex justify-between text-xs text-slate-300"><span>Building: {def.levels[project.toLevel].name}</span><span>{Math.max(0, project.completeDay - state.calendar.day)} days left</span></div>
+                  <div className="flex justify-between text-xs text-slate-300"><span>Building: {facilityLevel(state, key, project.toLevel).name}</span><span>{Math.max(0, project.completeDay - state.calendar.day)} days left</span></div>
                   <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full bg-amber-400" style={{ width: `${progress * 100}%` }} /></div>
                 </div>
               ) : cost ? (
                 <div className="mt-4 space-y-2">
                   <div className="rounded-lg bg-slate-950/60 p-2 text-xs">
-                    <span className="text-slate-400">Next: </span><span className="font-semibold text-slate-100">{def.levels[level + 1].name}</span>
-                    <span className="text-slate-400"> · {facilityEffect(key, level + 1)}</span>
+                    <span className="text-slate-400">Next: </span><span className="font-semibold text-slate-100">{facilityLevel(state, key, level + 1).name}</span>
+                    <span className="text-slate-400"> · {facilityEffect(key, level + 1, state)}</span>
                   </div>
                   <Btn variant="primary" className="w-full" disabled={club.budget < cost}
                     onClick={() => { dispatch({ type: 'START_FACILITY_UPGRADE', payload: { facility: key } }); ui.notify(`${def.label} upgrade started.`, 'success'); }}>

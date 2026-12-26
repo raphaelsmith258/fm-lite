@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/scouting.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { M } from '../moneyScale.js';
 import { transferReaction } from './fans.js';
 import { book } from './money.js';
 import { CONFIG, FORMATIONS, NATIONS, POSITIONS, POSITION_NAMES, ROLE_WAGE_FACTOR, SCOUT_FOCI, divNation, isTransferWindow } from '../config.js';
@@ -84,10 +85,10 @@ export function transferPlayer(d, pid, toClubId, fee, opts = {}) {
   if (d.achievements && (toClubId === d.userClubId || p.clubId === d.userClubId)) {
     if (isDeadlineDay(d) && isTransferWindow(d.calendar.day)) unlockAchievement(d, 'deadlineDeal');
     if (toClubId === d.userClubId) {
-      if (fee <= 100000 && p.ovr >= teamLevel(d)) unlockAchievement(d, 'bargain');
+      if (fee <= M(100000) && p.ovr >= teamLevel(d)) unlockAchievement(d, 'bargain');
       if (p.age <= 19 && p.potential >= 80) unlockAchievement(d, 'wonderkid');
       if (p.clubId && d.clubs[p.clubId] && d.clubs[p.clubId].manager) changeGrudge(d, p.clubId, p.ovr >= squadStrength(d, d.clubs[p.clubId]) ? 12 : 4);
-    } else if (fee >= 5000000) unlockAchievement(d, 'bigSale');
+    } else if (fee >= M(5000000)) unlockAchievement(d, 'bigSale');
   }
   // Unpaid add-ons lapse when the player moves on.
   delete p.addOns;
@@ -113,7 +114,7 @@ export function transferPlayer(d, pid, toClubId, fee, opts = {}) {
   addPlayerToClub(d, pid, toClubId);
   p.lastTransfer = { season: d.calendar.season, day: d.calendar.day };
   p.contractYears = Math.max(p.contractYears, 3);
-  p.wage = Math.round(calcWage(p) * 1.1 / 50) * 50;
+  p.wage = Math.round(calcWage(p) * 1.1 / M(50)) * M(50);
   p.morale = clamp(p.morale + 8, 0, 100);
   p.value = calcMarketValue(p);
 }
@@ -209,7 +210,7 @@ export function refreshMarket(d, churn) {
     if (Math.random() < 0.35) {
       const p = generatePlayer({ position: pick(['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD']), base: randInt(Math.max(CONFIG.FREE_AGENT_BASE[0], floor + 4), Math.max(CONFIG.FREE_AGENT_BASE[1], floor + 10)), clubId: null, ageRange: [20, 31] });
       d.players[p.id] = p;
-      listings.push({ playerId: p.id, askingPrice: Math.max(5000, round1k(p.value * 0.3)), listedDay: d.calendar.day });
+      listings.push({ playerId: p.id, askingPrice: Math.max(M(5000), round1k(p.value * 0.3)), listedDay: d.calendar.day });
       listed.add(p.id);
     } else {
       const sellers = Object.values(d.clubs).filter((c) => c.id !== d.userClubId && c.playerIds.length > CONFIG.AI_MIN_SQUAD);
@@ -222,7 +223,7 @@ export function refreshMarket(d, churn) {
       } else {
         const p = generatePlayer({ position: pick(POSITIONS), base: randInt(Math.max(CONFIG.FREE_AGENT_BASE[0], floor + 4), Math.max(CONFIG.FREE_AGENT_BASE[1], floor + 10)), clubId: null, ageRange: [20, 31] });
         d.players[p.id] = p;
-        listings.push({ playerId: p.id, askingPrice: Math.max(5000, round1k(p.value * 0.3)), listedDay: d.calendar.day });
+        listings.push({ playerId: p.id, askingPrice: Math.max(M(5000), round1k(p.value * 0.3)), listedDay: d.calendar.day });
         listed.add(p.id);
       }
     }
@@ -361,7 +362,7 @@ export function buildScoutReport(d, scout0, b, p, briefText) {
     spec: scout.spec, home: fit.home, region: fit.region, gain, confidence: gain >= 70 ? 'High' : gain >= 45 ? 'Medium' : 'Low',
     truth: { rating: Math.round(trueRating), pot: p.potential }, // hidden: for the scout's track record
     brief: briefText, dpos: dp, grade, estRating, estPot, comp, diff,
-    notes: scoutNotes(p, dp), fee: p.clubId ? askingPriceFor(d, p) : 0, wage: Math.round(calcWage(p) * 1.1 / 50) * 50, interest,
+    notes: scoutNotes(p, dp), fee: p.clubId ? askingPriceFor(d, p) : 0, wage: Math.round(calcWage(p) * 1.1 / M(50)) * M(50), interest,
   };
 }
 
@@ -419,7 +420,7 @@ export function presetBrief(s, key) {
     return { ...BRIEF_DEFAULTS, pos: DPOS[dp].group, dpos: dp, role: weakest ? slotRole(t, weakest.i) : null, level: 'ready', maxFee: budget > 0 ? budget : null, ageMax: 30, days: 14 };
   }
   if (key === 'wonderkids') return { ...BRIEF_DEFAULTS, ageMax: 20, level: 'prospect', days: 28 };
-  if (key === 'bargains') return { ...BRIEF_DEFAULTS, level: 'squad', maxFee: Math.max(100000, round1k(Math.min(budget, 1500000) * 0.5)), days: 14 };
+  if (key === 'bargains') return { ...BRIEF_DEFAULTS, level: 'squad', maxFee: Math.max(M(100000), round1k(Math.min(budget, M(1500000)) * 0.5)), days: 14 };
   if (key === 'free') return { ...BRIEF_DEFAULTS, freeOnly: true, level: 'squad', days: 7 };
   return { ...BRIEF_DEFAULTS, level: lv ? 'ready' : 'any' };
 }
@@ -459,7 +460,7 @@ export function completeAssignment(d, a) {
   });
 }
 
-export const round50 = (v) => Math.round(v / 50) * 50;
+export const round50 = (v) => Math.round(v / M(50)) * M(50);
 
 /** Squad role per player: explicit promise if set, otherwise derived from OVR rank in the squad. */
 export function clubRoles(s, clubId) {

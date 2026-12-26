@@ -1,5 +1,6 @@
 // FM-Lite · ui/panels/Loans.jsx (2.19)
 // The loan window (borrowing or lending, with terms) and the Loans view of the Transfer Centre.
+import { M } from '../../game/moneyScale.js';
 import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Repeat, Send } from 'lucide-react';
 import { CONFIG, DIVISION_NAMES } from '../../game/config.js';
@@ -77,7 +78,7 @@ export function LoanModal({ state, playerId, dir, clubId: club0, dispatch, ui, o
                 <input type="range" min={0} max={100} step={10} value={wagePct} onChange={(e) => setWagePct(Number(e.target.value))} className="w-full accent-emerald-400" />
                 <span className="text-[11px] text-slate-500">{formatWage(Math.round(p.wage * wagePct / 100))}/wk {inbound ? 'from us' : 'from them'}</span></label>
               <label className="block"><span className={label}>Loan fee {inbound ? '(we pay)' : '(they pay)'}</span>
-                <input type="number" inputMode="numeric" min={0} step={5000} value={fee} onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
+                <input type="number" inputMode="numeric" min={0} step={M(5000)} value={fee} onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
               <label className="block"><span className={label}>Playing-time promise</span>
                 <select value={playTime} onChange={(e) => setPlayTime(e.target.value)} className={input}>{PLAY_TIME.map((x) => <option key={x} value={x}>{x}{x === 'Starter' ? ' (60% of games)' : x === 'Rotation' ? ' (30%)' : ' (no promise)'}</option>)}</select></label>
               <label className="block"><span className={label}>Length</span>
@@ -92,7 +93,7 @@ export function LoanModal({ state, playerId, dir, clubId: club0, dispatch, ui, o
               <div className={box}>
                 <label className="flex items-start gap-2"><input type="checkbox" checked={option} onChange={(e) => setOption(e.target.checked)} className="mt-1" />
                   <span><span className="block font-medium">Option to buy</span><span className="text-xs text-slate-500">{inbound ? 'We can sign him for this fee during the loan.' : 'They can sign him at the end of the season if he does well.'}</span></span></label>
-                {option && <input type="number" inputMode="numeric" min={0} step={10000} value={optionFee} onChange={(e) => setOptionFee(Math.max(0, Number(e.target.value) || 0))} className={`${input} mt-2`} />}
+                {option && <input type="number" inputMode="numeric" min={0} step={M(10000)} value={optionFee} onChange={(e) => setOptionFee(Math.max(0, Number(e.target.value) || 0))} className={`${input} mt-2`} />}
               </div>
             </div>
             {outlook && (

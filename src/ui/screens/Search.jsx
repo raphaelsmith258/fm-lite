@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Search.jsx (2.33): search every player in the game, with saved searches.
+import { scaled } from '../../game/moneyScale.js';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Bookmark, BookmarkCheck, GitCompare, RotateCcw, Save, SearchIcon, SlidersHorizontal, X } from 'lucide-react';
 import { DIVISION_NAMES, NATIONS, POSITIONS, activeDivs } from '../../game/config.js';
@@ -8,8 +9,8 @@ import { formatMoney } from '../../game/utils.js';
 import { PlayerName, RatingCell } from '../panels/Features.jsx';
 import { Btn, Panel, PosBadge, Segmented } from '../primitives.jsx';
 
-const VALUE_STEPS = [0, 250000, 500000, 1000000, 2500000, 5000000, 10000000, 25000000];
-const WAGE_STEPS = [0, 2000, 5000, 10000, 20000, 40000, 80000];
+const VALUE_STEPS = scaled([0, 250000, 500000, 1000000, 2500000, 5000000, 10000000, 25000000]);
+const WAGE_STEPS = scaled([0, 2000, 5000, 10000, 20000, 40000, 80000]);
 const input = 'w-full rounded-lg bg-slate-950/60 px-2.5 py-1.5 text-[13px] text-slate-100 ring-1 ring-inset ring-white/10 focus:outline-none focus:ring-emerald-400/50';
 const label = 'mb-1 block text-[10.5px] font-semibold uppercase tracking-wider text-slate-500';
 

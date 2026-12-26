@@ -1,4 +1,5 @@
 // FM-Lite · ui/shell/App.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { setMoneyScale } from '../../game/moneyScale.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { Activity, ArrowLeftRight, Handshake, ArrowUpRight, BookmarkPlus, Building2, Calendar, Check, ChevronLeft, ChevronRight, ChevronsDown, ClipboardList, Dumbbell, FileSignature, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home, Landmark, Mail, MailOpen, Medal, MessageSquare, Play, PlusCircle, Repeat, Search, Shield, Stethoscope, Telescope, Timer, Trophy, UserCog, Users, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -1459,6 +1460,7 @@ export default function FootballManagerGame() {
   });
   // 2.6: transfer windows and cup dates on screen follow this career's calendar.
   applySeasonCalendar(state);
+  setMoneyScale(state); // 2.40: amounts on screen use this career's money scale
   // Slow actions (Continue, quick-sim, new season) run in a background worker so the screen never freezes.
   // While one runs, the game shows "Processing" and ignores other clicks, so nothing can change the world mid-way.
   const stateRef = useRef(state);

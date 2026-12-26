@@ -13,6 +13,7 @@
 //     be stepping down can refuse), and the buyer can pull out after a medical. Then he moves.
 //   - Player reaction: turning down a good bid from a bigger club upsets him.
 // Everything is stored on the bid messages (`action.kind = 'transferOffer'`), so there's no new save data.
+import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG } from '../config.js';
 import { defaultContract } from '../factories.js';
@@ -115,9 +116,9 @@ function buyerReply(d, msg) {
   const clauses = buyerCost(p, { ...ask, fee: 0 });
   let next;
   if (clauses > 0 && target - clauses >= a.fee) next = { fee: round1k(target - clauses), sellOnPct: ask.sellOnPct, addOn: ask.addOn };
-  else next = { fee: round1k(Math.max(a.fee + 1000, target)), sellOnPct: 0, addOn: null };
+  else next = { fee: round1k(Math.max(a.fee + M(1000), target)), sellOnPct: 0, addOn: null };
   next.fee = Math.min(next.fee, round1k(max));
-  const final = a.patience < 35 || buyerCost(p, next) >= max - 1000;
+  const final = a.patience < 35 || buyerCost(p, next) >= max - M(1000);
   a.fee = next.fee; a.sellOnPct = next.sellOnPct; a.addOn = next.addOn;
   a.final = final;
   a.status = 'pending';

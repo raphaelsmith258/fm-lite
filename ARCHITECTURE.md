@@ -740,6 +740,15 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `dposLabel`: AM shows as CAM everywhere. Database export writes the new columns.
 - Familiarity changes AI selection: FINGERPRINT 6b5b5837053a508c, RESULTS 59235b37a93d34e9 (batch PASS).
 
+
+### 2.40 Real-world money and real stadiums
+- `moneyScale.js`: new careers store `meta.moneyScale = REAL_MONEY` (10); old saves have none (1) and play exactly as before. `gameReducer` and the screen call `setMoneyScale(state)` first. Every amount is scaled: `M(x)` for inline amounts; `scaled(table, { only, skip })` (a Proxy) for money tables (CUP/COMP/CONT prizes, LEAGUE_PRIZE, FACILITIES cost/upkeep, ACADEMY_LEVELS, STAFF_WAGES). Rounding steps (`round1k`, the €50 wage steps, `round5k`) follow the scale too. Text amounts are getters, so they're built after the scale is known.
+- Check: with the wealth curve off, three seasons of Classic and Big played at scale 1 and 10 gave identical results, transfers, budgets, values and wages (÷10), day by day.
+- Wealth: `clubBudgetFor(rep)` is the one budget curve (starting budget, and the level above which AI clubs reinvest). On real money it is multiplied by max(0.35, (rep/75)^4), e.g. Real Madrid €139M, Man Utd €82M, Celtic €24M, a League Two club €4M. A database Budget (real euros) wins.
+- `stadium.js`: every club has `club.stadium { name, capacity }` (database Stadium/Capacity, else "<club> Stadium" sized by reputation: `defaultCapacity`). On a real ground, your stadium levels are expansions (+8/16/25/35%: `EXPANSION`), named after the ground (`facilityLevel`). Demand is a share of the ground that grows with reputation (`baseDemand`), and income per fan is halved (`REAL_GATE`) because real grounds are bigger than the old ladder. `clubGround` drives the gate, the 3D venue, board goals and the Club screen. Old saves keep the Community Ground → Elite Arena ladder.
+- Database: Clubs sheet gains Stadium, Capacity and Budget; the World clubs without squads have rows for their grounds. All ~450 real clubs have their ground (capacities rounded).
+- Results change (wealth curve): FINGERPRINT 12fd697ed7e0c283, RESULTS ada7539637d7a88a (batch PASS). Autopilot check, two seasons: Man Utd +€10–16M a season with Old Trafford sold out (€3.9M a game); Millwall breaks even; Walsall €4.1M → €2.8M in season 1.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

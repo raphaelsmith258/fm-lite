@@ -13,6 +13,8 @@
 //    change to the vision. Decided by rules (confidence, owner wealth and patience), never by dice.
 //
 // Randomness (owner generation, takeovers) runs on the board's own stream (state.board.rng), like the academy.
+import { facilityLevel } from '../stadium.js';
+import { M } from '../moneyScale.js';
 import { ACADEMY_LEVELS, CLASSIC_LAST_DAY, DIVISION_NAMES, FACILITIES, divTier, seasonWeekScale } from '../config.js';
 import { boardExpectation, clubsInDivision, computeBoardExpectation } from '../factories.js';
 import { computeTable, cupActive, getUserClub, userDivision, cupName } from '../selectors.js';
@@ -73,7 +75,7 @@ function makePhilosophy(d, owner) {
   // The club's own character picks the second principle.
   let second;
   if (d.academy && d.academy.level >= 3 && first !== 'youth') second = 'youth';
-  else if (club.budget < 1500000 && first !== 'stable') second = 'stable';
+  else if (club.budget < M(1500000) && first !== 'stable') second = 'stable';
   else if (club.reputation >= 72 && first !== 'win') second = 'win';
   else second = bPick(d, opts.filter((p) => p !== 'win' || club.reputation >= 60));
   return [first, second];
@@ -126,7 +128,7 @@ export function buildObjectives(d) {
     const profit = round1k(annualWages * 0.25);
     list.push({ id: 'money', kind: 'money', weight: phil.includes('stable') ? 2 : 1, limit: profit, slack, label: `Finances: make a profit of at least ${formatMoney(profit)}` });
   } else if (owner && owner.wealth >= 14) {
-    const limit = round1k(owner.wealth * 20000);
+    const limit = round1k(M(owner.wealth * 20000));
     list.push({ id: 'money', kind: 'money', weight: 1, limit: -limit, slack, label: `Finances: lose no more than ${formatMoney(limit)} this season` });
   } else {
     list.push({ id: 'money', kind: 'money', weight: 1, limit: 0, slack, label: 'Finances: don\'t make a loss this season' });
@@ -177,9 +179,9 @@ export function objectiveStatus(d, o, { atEnd = false, finalPos = 0 } = {}) {
     case 'money': {
       const net = seasonTrading(d);
       const now = `${net >= 0 ? 'Profit' : 'Loss'} so far: ${formatMoney(Math.abs(net))}`;
-      if (atEnd) return { status: net >= o.limit + (o.slack || 500000) ? 'exceeded' : net >= o.limit ? 'met' : 'missed', now };
+      if (atEnd) return { status: net >= o.limit + (o.slack || M(500000)) ? 'exceeded' : net >= o.limit ? 'met' : 'missed', now };
       // Judge the pace: a loss early in the season is normal (wages before prize money), so allow some slack.
-      const slack = 300000 * (1 - share);
+      const slack = M(300000) * (1 - share);
       return { status: net >= o.limit ? 'on' : net >= o.limit - slack ? 'risk' : 'behind', now };
     }
     case 'youth': {
@@ -218,8 +220,8 @@ const VISION_KINDS = {
   title: (d, s) => ({ label: `Win the league by season ${s + 3}`, deadline: s + 3 }),
   academy: (d, s) => ({ label: `Build a level ${Math.min(5, (d.academy ? d.academy.level : 1) + 2)} academy by season ${s + 3}`, deadline: s + 3, level: Math.min(5, (d.academy ? d.academy.level : 1) + 2) }),
   graduates: (d, s) => ({ label: `Have 3 academy graduates in the first-team squad by season ${s + 3}`, deadline: s + 3, n: 3 }),
-  debtfree: (d, s) => { const amt = round1k(Math.max(1000000, getUserClub(d).budget * 1.3)); return { label: `No bank debt and ${formatMoney(amt)} in the bank by season ${s + 3}`, deadline: s + 3, amount: amt }; },
-  stadium: (d, s) => { const lv = Math.min(5, ((d.facilities && d.facilities.stadium) || 1) + 1); return { label: `Expand the stadium to "${FACILITIES.stadium.levels[lv].name}" by season ${s + 3}`, deadline: s + 3, level: lv }; },
+  debtfree: (d, s) => { const amt = round1k(Math.max(M(1000000), getUserClub(d).budget * 1.3)); return { label: `No bank debt and ${formatMoney(amt)} in the bank by season ${s + 3}`, deadline: s + 3, amount: amt }; },
+  stadium: (d, s) => { const lv = Math.min(5, ((d.facilities && d.facilities.stadium) || 1) + 1); return { label: `Expand the stadium to "${facilityLevel(d, 'stadium', lv).name}" by season ${s + 3}`, deadline: s + 3, level: lv }; },
   reputation: (d, s) => { const rep = Math.min(99, getUserClub(d).reputation + 6); return { label: `Raise the club's reputation to ${rep} by season ${s + 4}`, deadline: s + 4, rep }; },
   trophy: (d, s) => ({ label: `Win a trophy (league or cup) by season ${s + 3}`, deadline: s + 3 }),
 };
@@ -266,7 +268,7 @@ export function visionProgress(d, v, ctx = {}) {
     case 'academy': return { done: (d.academy ? d.academy.level : 1) >= v.level, now: `Academy level ${d.academy ? d.academy.level : 1} (${ACADEMY_LEVELS[d.academy ? d.academy.level : 1].label})` };
     case 'graduates': { const k = squadOf(d).filter((p) => p.homegrown).length; return { done: k >= v.n, now: `${k} in the squad` }; }
     case 'debtfree': { const debt = (d.money && d.money.loans || []).length; return { done: !debt && club.budget >= v.amount, now: `${formatMoney(club.budget)} in the bank${debt ? `, ${debt} bank loan${debt === 1 ? '' : 's'}` : ', no debt'}` }; }
-    case 'stadium': { const lv = (d.facilities && d.facilities.stadium) || 1; return { done: lv >= v.level, now: `Now "${FACILITIES.stadium.levels[lv].name}"` }; }
+    case 'stadium': { const lv = (d.facilities && d.facilities.stadium) || 1; return { done: lv >= v.level, now: `Now "${facilityLevel(d, 'stadium', lv).name}"` }; }
     case 'reputation': return { done: club.reputation >= v.rep, now: `Reputation ${club.reputation}` };
     case 'trophy': {
       const won = (d.board.trophies || []).filter((t) => t >= v.set).length;
@@ -370,7 +372,7 @@ function takeover(d) {
   const club = getUserClub(d);
   let money = '';
   if (owner.wealth > old.wealth + 3) {
-    const amt = round1k(owner.wealth * 60000);
+    const amt = round1k(M(owner.wealth * 60000));
     club.budget += amt; book(d, 'owner', amt);
     money = `\n\nThe new owners are putting ${formatMoney(amt)} into the club straight away.`;
   }
@@ -389,7 +391,7 @@ export const REQUESTS = {
   time: { label: 'Ask for more time', desc: 'During an ultimatum: three more games to turn it around.', once: false },
   vision: { label: 'Ask to change a long-term goal', desc: 'Swap one vision goal for another. Costs confidence.', once: true },
 };
-export const fundsAmount = (d) => round1k((d.board.owner ? d.board.owner.wealth : 8) * 16000 * (1 + getUserClub(d).reputation / 100));
+export const fundsAmount = (d) => round1k(M((d.board.owner ? d.board.owner.wealth : 8) * 16000 * (1 + getUserClub(d).reputation / 100)));
 const used = (d, k) => d.board.requests && d.board.requests.season === d.calendar.season && d.board.requests.used[k];
 
 /** Whether a request can be made now, and the likely answer (shown to the player: the board is predictable). */
@@ -493,7 +495,7 @@ export function upgradeOptions(d) {
   Object.entries(FACILITIES).forEach(([k, def]) => {
     const lv = d.facilities[k];
     const cost = def.cost[lv];
-    if (cost && !d.facilities.projects.some((p) => p.facility === k)) out.push({ id: k, label: `${def.label}: ${def.levels[lv + 1].name}`, cost });
+    if (cost && !d.facilities.projects.some((p) => p.facility === k)) out.push({ id: k, label: `${def.label}: ${facilityLevel(d, k, lv + 1).name}`, cost });
   });
   const al = d.academy.level;
   if (ACADEMY_LEVELS[al].upgradeCost) out.push({ id: 'academy', label: `Academy: level ${al + 1} (${ACADEMY_LEVELS[al + 1].label})`, cost: ACADEMY_LEVELS[al].upgradeCost });

@@ -3,6 +3,7 @@
 // role is a weighted mix of them. A club's staff drive its player development (coaches, goalkeeping coach), injuries
 // and recovery (physio, fitness coach), academy intakes (head of youth), how fast tactics sink in (assistant) and
 // scouting (scouts). Staff have contracts, move between clubs, improve, age and retire.
+import { M } from '../moneyScale.js';
 import { staffApproach, traitFx } from './staffplus.js';
 import { scoutSpec } from './scouting.js';
 import { book } from './money.js';
@@ -112,13 +113,13 @@ export function generateStaffPerson({ role, quality, nation = 'RSA', age = null 
 }
 
 /** Weekly wage for a rating: the old staff wages (500 / 1,000 / 2,500 / 4,500 / 7,500) on the new scale. */
-export const baseWage = (r) => Math.round(interpEffect(STAFF_WAGES, effectLevel(r)) / 50) * 50;
+export const baseWage = (r) => Math.round(interpEffect(STAFF_WAGES, effectLevel(r)) / M(50)) * M(50);
 
 /** What a person asks to join (or stay at) a club: more from a smaller club, less from a bigger one. */
 export function staffDemand(person, role, club) {
   const repGap = (person.rep - (club ? club.reputation : 50)) / 100;
   const home = club && person.exPlayerOf === club.id ? 0.7 : 1; // 2.30: a former player joins his old club for less
-  return Math.max(250, Math.round((baseWage(roleRating(person, role)) * clamp(1 + repGap, 0.8, 1.5) * home) / 50) * 50);
+  return Math.max(M(250), Math.round((baseWage(roleRating(person, role)) * clamp(1 + repGap, 0.8, 1.5) * home) / M(50)) * M(50));
 }
 
 /** Would this person join this club? (free agents are keen; staff at clubs want a step up) */
@@ -134,7 +135,7 @@ export function staffWouldJoin(s, person, club) {
 }
 
 /** Compensation another club wants for its member of staff (about half a year's wages). */
-export const staffCompensation = (person) => Math.round((person.wage * 26) / 1000) * 1000;
+export const staffCompensation = (person) => Math.round((person.wage * 26) / M(1000)) * M(1000);
 /** Paying off a contract: half the wages still owed, up to a year's worth. */
 export const staffPayoff = (s, person) => Math.round((person.wage * 0.5 * Math.min(52, Math.max(0, person.contractEnd - s.calendar.season + 1) * 52 - Math.floor((s.calendar.day || 1) / 7))) / 1000) * 1000;
 

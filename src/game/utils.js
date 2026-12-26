@@ -1,4 +1,5 @@
 // FM-Lite · game/utils.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { M } from './moneyScale.js';
 import { CONFIG, POS_ORDER } from './config.js';
 
 
@@ -11,7 +12,7 @@ export const rand = (a, b) => a + Math.random() * (b - a);
 export const randInt = (a, b) => Math.floor(rand(a, b + 1));
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-export const round1k = (v) => Math.round(v / 1000) * 1000;
+export const round1k = (v) => Math.round(v / M(1000)) * M(1000); // 2.40: steps follow the money scale
 // 2.20: ids no longer use Math.random. They used to draw from the game's dice, so any extra inbox message shifted
 // every later random roll (and so match results). Now: a per-session salt from crypto (not the game's dice), a
 // counter and the clock.

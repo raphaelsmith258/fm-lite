@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { M } from '../../game/moneyScale.js';
 import { NationalJobPanel, NationsLeaguePanel, SummerPanel, TournamentPanel } from './Intl.jsx';
 import { CareerArc, RetirementsPanel } from './Lifecycle.jsx';
 import { NeedsAWordPanel, TeamMeetingPanel, TrustOverview } from './Talks.jsx';
@@ -346,7 +347,7 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
           <>
             <label className="block">
               <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{neg ? 'New upfront fee' : 'Upfront fee'}</span>
-              <input type="number" inputMode="numeric" min={0} step={10000} value={fee} onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} className={`${input} ${fee > club.budget ? 'text-rose-300 ring-rose-500/60' : ''}`} />
+              <input type="number" inputMode="numeric" min={0} step={M(10000)} value={fee} onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} className={`${input} ${fee > club.budget ? 'text-rose-300 ring-rose-500/60' : ''}`} />
             </label>
 
             <div className={box}>
@@ -354,7 +355,7 @@ export function DealModal({ state, playerId, dispatch, ui, onClose }) {
               <p className="mt-0.5 text-xs text-slate-500">Paid later, only if he plays enough games for us. The seller counts it for part of its value.</p>
               {addOnOn && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <input type="number" inputMode="numeric" min={0} step={10000} value={addOnAmount} onChange={(e) => setAddOnAmount(Math.max(0, Number(e.target.value) || 0))} className={input} />
+                  <input type="number" inputMode="numeric" min={0} step={M(10000)} value={addOnAmount} onChange={(e) => setAddOnAmount(Math.max(0, Number(e.target.value) || 0))} className={input} />
                   <select value={addOnApps} onChange={(e) => setAddOnApps(Number(e.target.value))} className={input}>
                     {[10, 25, 50].map((n) => <option key={n} value={n}>after {n} apps</option>)}
                   </select>

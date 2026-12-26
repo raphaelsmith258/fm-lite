@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Academy.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { M } from '../../game/moneyScale.js';
 import { SCOUT_SPECS, scoutMeta, scoutableRegions, trackRecord } from '../../game/systems/scouting.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { BookmarkPlus, ClipboardList, GraduationCap, Handshake, Hourglass, Sprout, Star, Telescope, UserMinus, UserPlus, Users, X } from 'lucide-react';
@@ -104,8 +105,8 @@ export function ScoutBriefModal({ state, scout, initial, dispatch, ui, onClose }
   const roleOpts = b.dpos ? rolesForDpos(b.dpos) : [];
   const nations = [...new Set(Object.values(state.players).map((p) => p.nation).filter(Boolean))].filter((n) => NATIONS[n]).sort();
   const field = 'w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100';
-  const fees = [null, 250000, 500000, 1000000, 2000000, 5000000, 10000000];
-  const wages = [null, 1000, 2000, 5000, 10000, 20000];
+  const fees = [null, 250000, 500000, 1000000, 2000000, 5000000, 10000000].map((v) => (v == null ? v : M(v)));
+  const wages = [null, 1000, 2000, 5000, 10000, 20000].map((v) => (v == null ? v : M(v)));
   const send = () => {
     dispatch({ type: 'ASSIGN_SCOUT', payload: { scoutId: scout.id, brief: b } });
     ui.notify(`${scout.name} is on his way: ${briefLabel(b)}.`, 'success');
@@ -374,7 +375,7 @@ export function ScoutingPanel({ state, dispatch, ui }) {
                     <span>Asking <span className="font-semibold text-slate-200">{formatMoney(ask)}</span></span>
                   </div>
                   <div className="mt-2 flex items-center gap-1.5">
-                    <input type="number" inputMode="numeric" min={0} step={10000} value={bid}
+                    <input type="number" inputMode="numeric" min={0} step={M(10000)} value={bid}
                       onChange={(e) => setBids((b) => ({ ...b, [p.id]: Math.max(0, Number(e.target.value) || 0) }))}
                       className={`min-w-0 flex-1 rounded-md border bg-slate-950 px-2 py-1.5 text-sm tabular-nums ${bid > club.budget ? 'border-rose-500 text-rose-300' : 'border-slate-700'}`} />
                     <Btn size="sm" variant="primary" disabled={!canBid} onClick={() => dispatch({ type: 'MAKE_OFFER', payload: { playerId: p.id, bid } })}>Offer</Btn>
@@ -409,7 +410,7 @@ export function ScoutingPanel({ state, dispatch, ui }) {
                     <td className="px-3 py-1.5 tabular-nums text-slate-300">{formatMoney(p.value)}</td>
                     <td className="px-3 py-1.5 font-semibold tabular-nums">{formatMoney(ask)}</td>
                     <td className="px-3 py-1.5">
-                      <input type="number" min={0} step={10000} value={bid}
+                      <input type="number" min={0} step={M(10000)} value={bid}
                         onChange={(e) => setBids((b) => ({ ...b, [p.id]: Math.max(0, Number(e.target.value) || 0) }))}
                         className={`w-28 rounded-md border bg-slate-950 px-2 py-1 text-sm tabular-nums ${bid > club.budget ? 'border-rose-500 text-rose-300' : 'border-slate-700'}`} />
                     </td>

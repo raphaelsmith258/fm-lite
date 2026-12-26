@@ -7,6 +7,7 @@
 // match engine, match day, quick sim and results all work unchanged. Rounds use weekdays the calendar leaves free
 // (super cups at weekends, day % 7 === 1/2 = Sat/Sun; league cups on Tuesdays, day % 7 === 4; leagues play on 3 and 6,
 // the main cup on 6; international breaks avoid every competition day).
+import { scaled } from '../moneyScale.js';
 import { DIVISION_NAMES, activeDivs, divNation, divTier, nationDivs } from '../config.js';
 import { clubsInDivision } from '../factories.js';
 import { involves } from '../selectors.js';
@@ -40,10 +41,10 @@ export const SUPER_CUPS = {
   KSA: { name: 'Saudi Super Cup', format: 'four' },
   EGY: { name: 'Egyptian Super Cup', format: 'four', venue: 'Abu Dhabi' },
 };
-export const COMP_PRIZES = {
+export const COMP_PRIZES = scaled({
   league: { winner: 300000, runnerUp: 120000, exitSF: 60000, exitQF: 30000, exitEarly: 10000 },
   super: { winner: 120000, runnerUp: 50000, exitSF: 20000, exitQF: 10000, exitEarly: 5000 },
-};
+});
 const ROUND_NAMES = { 2: ['Final', 'F'], 4: ['Semi-finals', 'SF'], 8: ['Quarter-finals', 'QF'], 16: ['Round of 16', 'R16'], 32: ['Round of 32', 'R32'], 64: ['Round of 64', 'R64'] };
 
 export function compsState(d) {
@@ -342,7 +343,7 @@ export const SLOTS32 = {
   ENG: [4, 3, 3], ESP: [4, 3, 3], GER: [4, 3, 3], ITA: [4, 3, 3], FRA: [3, 3, 3], NED: [2, 3, 3], POR: [2, 3, 3],
   BEL: [2, 2, 3], TUR: [2, 2, 3], SCO: [1, 2, 2], AUT: [1, 2, 2], SUI: [1, 2, 2], GRE: [1, 2, 2], DEN: [1, 2, 2],
 };
-export const CONT_PRIZES = {
+export const CONT_PRIZES = scaled({
   ucl: { entry: 400000, win: 50000, draw: 15000, exitQF: 250000, exitSF: 450000, runnerUp: 700000, winner: 1200000, rep: 3, mgr: 6 },
   uel: { entry: 200000, win: 25000, draw: 8000, exitQF: 120000, exitSF: 220000, runnerUp: 350000, winner: 600000, rep: 2, mgr: 4 },
   uecl: { entry: 100000, win: 12000, draw: 4000, exitQF: 60000, exitSF: 110000, runnerUp: 170000, winner: 300000, rep: 1, mgr: 3 },
@@ -353,7 +354,7 @@ export const CONT_PRIZES = {
   acl: { entry: 200000, win: 25000, draw: 8000, exitQF: 120000, exitSF: 220000, runnerUp: 350000, winner: 600000, rep: 2, mgr: 4 },
   ccc: { entry: 150000, win: 20000, draw: 6000, exitQF: 90000, exitSF: 160000, runnerUp: 250000, winner: 450000, rep: 2, mgr: 4 },
   icc: { entry: 0, win: 0, draw: 0, exitQF: 0, exitSF: 0, runnerUp: 150000, winner: 400000, rep: 2, mgr: 3 },
-};
+}, { skip: ['rep', 'mgr'] });
 export const isContinental = (comp) => !!(comp && (comp.kind === 'continental' || comp.kind === 'world'));
 
 const contTie = (d, comp, round, homeId, awayId, extra = {}) => ({

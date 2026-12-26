@@ -1,4 +1,6 @@
 // FM-Lite · game/systems/aiSquads.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { facilityLevel } from '../stadium.js';
+import { M } from '../moneyScale.js';
 import { curveFx, curveLateAge, curveVetStart } from './lifecycle.js';
 import { traitFx } from './staffplus.js';
 import { coachUnitEffect } from './staff.js';
@@ -83,7 +85,7 @@ export function updateAiFinance(d, c, rank, n) {
   const standingF = rank < n / 3 ? 1.15 : rank >= (n * 2) / 3 ? 0.85 : 1;
   const share = clamp(0.25 + c.reputation / 400, 0.3, 0.5);
   c.ai.transferBudget = round1k(Math.max(0, c.budget) * share * standingF);
-  c.ai.wageCap = round50(getWageBill(d, c.id) + c.reputation * 90 * standingF);
+  c.ai.wageCap = round50(getWageBill(d, c.id) + M(c.reputation * 90 * standingF));
 }
 
 export const needQualifies = (p, need) => (need.type === 'upgrade'
@@ -117,7 +119,7 @@ export function executeAiSigning(d, c, p, fee, need, cache) {
   logNews(d, { type: 'signing', clubId: c.id, text: `${text} (${feeText}).`, ovr: p.ovr, fee });
   const table = computeTable(d, c.division || 1);
   const rival = table.findIndex((r) => r.clubId === c.id) < 4;
-  if (p.ovr >= 74 || fee >= 1500000 || (rival && p.ovr >= 70)) {
+  if (p.ovr >= 74 || fee >= M(1500000) || (rival && p.ovr >= 70)) {
     pushInbox(d, {
       category: 'news',
       title: text,
@@ -150,7 +152,7 @@ export function tryAiSigning(d, c, cache, { freeAgentsOnly = false } = {}) {
       if (fee > maxFee || calcWage(p) * 1.1 > wageRoom) return;
       // Clubs watch form too: a player rated well over 6+ league games is worth a little more to them.
       const form = p.ratingCount >= 6 ? clamp((p.avgRating - 6.7) * CONFIG.AI_FORM_WEIGHT, -3, 3) : 0;
-      const score = (p.ovr - need.currentOvr) + (p.age < 21 ? (p.potential - need.currentOvr) * 0.3 : 0) - (fee / 1e6) * 1.5 - (p.age >= 31 ? 2 : 0) + form;
+      const score = (p.ovr - need.currentOvr) + (p.age < 21 ? (p.potential - need.currentOvr) * 0.3 : 0) - (fee / M(1e6)) * 1.5 - (p.age >= 31 ? 2 : 0) + form;
       cands.push({ p, fee, score });
     });
     if (cands.length) {
@@ -174,7 +176,7 @@ export function listAiSurplus(d, c, cache) {
     d.market.listings = d.market.listings.filter((l) => l.playerId !== cut.id);
     // Released players only reach the market if they're good enough to interest anyone; the rest retire quietly.
     delete cache.marketFloor; // this squad just changed, so the weakest XI may have too
-    if (marketWorthy(cut, floorOf(d, cache))) d.market.listings.push({ playerId: cut.id, askingPrice: Math.max(5000, round1k(cut.value * 0.3)), listedDay: d.calendar.day });
+    if (marketWorthy(cut, floorOf(d, cache))) d.market.listings.push({ playerId: cut.id, askingPrice: Math.max(M(5000), round1k(cut.value * 0.3)), listedDay: d.calendar.day });
     logNews(d, { type: 'release', clubId: c.id, text: `${c.name} release ${cut.name} (${cut.age}, ${cut.ovr} OVR) to trim the squad.` });
     delete cache[c.id];
   }
@@ -298,7 +300,7 @@ export function weeklyDevelopmentGain(p, schedule, isUser, facilityMult = 1) {
   return gain * facilityMult;
 }
 
-export const userFacility = (s, key) => FACILITIES[key].levels[(s.facilities && s.facilities[key]) || 1];
+export const userFacility = (s, key) => facilityLevel(s, key, (s.facilities && s.facilities[key]) || 1);
 
 export function runWeeklyTraining(d) {
   const userPlan = planSchedule(d.training); // 2.21

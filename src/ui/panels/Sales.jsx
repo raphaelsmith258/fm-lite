@@ -1,5 +1,6 @@
 // FM-Lite · ui/panels/Sales.jsx (2.18)
 // Selling: the counter-offer window, the Selling view of the Transfer Centre, and the asking-price box.
+import { M } from '../../game/moneyScale.js';
 import { useState } from 'react';
 import { Check, Clock, Megaphone, Send, Tag, X } from 'lucide-react';
 import { sellOnPctFor } from '../../game/reducer.js';
@@ -84,7 +85,7 @@ export function SaleCounterModal({ state, messageId, dispatch, ui, onClose }) {
           <>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Your fee</span>
-                <input type="number" inputMode="numeric" min={0} step={10000} value={fee} onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
+                <input type="number" inputMode="numeric" min={0} step={M(10000)} value={fee} onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
               <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Sell-on clause</span>
                 <select value={sellOnPct} onChange={(e) => setSellOnPct(Number(e.target.value))} className={input}>{[0, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n ? `${n}% of his next fee` : 'None'}</option>)}</select></label>
             </div>
@@ -93,7 +94,7 @@ export function SaleCounterModal({ state, messageId, dispatch, ui, onClose }) {
               <p className="mt-0.5 text-xs text-slate-500">Paid to us once he plays enough games for them.</p>
               {addOnOn && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <input type="number" inputMode="numeric" min={0} step={10000} value={addOnAmount} onChange={(e) => setAddOnAmount(Math.max(0, Number(e.target.value) || 0))} className={input} />
+                  <input type="number" inputMode="numeric" min={0} step={M(10000)} value={addOnAmount} onChange={(e) => setAddOnAmount(Math.max(0, Number(e.target.value) || 0))} className={input} />
                   <select value={addOnApps} onChange={(e) => setAddOnApps(Number(e.target.value))} className={input}>{[10, 25, 50].map((n) => <option key={n} value={n}>after {n} apps</option>)}</select>
                 </div>
               )}
@@ -122,7 +123,7 @@ export function AskingPriceBox({ p, dispatch, ui }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="asking-price">
       <Tag className="h-3.5 w-3.5 text-amber-300" /><span className="text-slate-400">Asking price</span>
-      <input type="number" inputMode="numeric" min={0} step={10000} value={val} onChange={(e) => setVal(Math.max(0, Number(e.target.value) || 0))} className="w-28 rounded-md bg-black/30 px-2 py-1 tabular-nums ring-1 ring-inset ring-white/10" />
+      <input type="number" inputMode="numeric" min={0} step={M(10000)} value={val} onChange={(e) => setVal(Math.max(0, Number(e.target.value) || 0))} className="w-28 rounded-md bg-black/30 px-2 py-1 tabular-nums ring-1 ring-inset ring-white/10" />
       <Btn size="sm" onClick={() => { dispatch({ type: 'SET_TRANSFER_STATUS', payload: { playerId: p.id, status: 'listed', askingPrice: val } }); ui.notify(`Asking price for ${p.name}: ${formatMoney(val)}.`); }}>Set</Btn>
       {p.askingPrice ? <span className="text-slate-500">now {formatMoney(p.askingPrice)}</span> : <span className="text-slate-500">none set</span>}
     </div>

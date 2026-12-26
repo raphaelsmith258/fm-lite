@@ -14,6 +14,7 @@
 //
 // Wage splits are settled weekly. Everything new lives on the player (`p.loanIn`, `p.loan.terms`) and in
 // `d.loans.in`, created on first use, so games without these loans are unchanged.
+import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG, isTransferWindow, seasonWindows } from '../config.js';
 import { getSquad, getUserClub } from '../selectors.js';
@@ -209,7 +210,7 @@ export function evaluateLoanOut(s, p, clubId, raw) {
   const reasons = [];
   let score = 0;
   if (t.wagePct > max.wagePct) { score -= (t.wagePct - max.wagePct) / 10; reasons.push(`they'll pay at most ${max.wagePct}% of his wages`); }
-  if (t.fee > max.fee) { score -= Math.min(3, ((t.fee - max.fee) / Math.max(10000, max.fee || 10000)) * 2); reasons.push(max.fee ? `their limit on a fee is ${formatMoney(max.fee)}` : 'they won\'t pay a loan fee'); }
+  if (t.fee > max.fee) { score -= Math.min(3, ((t.fee - max.fee) / Math.max(M(10000), max.fee || M(10000))) * 2); reasons.push(max.fee ? `their limit on a fee is ${formatMoney(max.fee)}` : 'they won\'t pay a loan fee'); }
   if (t.recall && !max.recallOk) { score -= 1; reasons.push('they don\'t want a recall clause'); }
   if (t.option) score += 1; // an option to buy sweetens it
   else if (max.wantsOption) { score -= 0.5; reasons.push('they\'d like an option to buy'); }

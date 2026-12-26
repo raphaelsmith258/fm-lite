@@ -1,6 +1,7 @@
 // FM-Lite · ui/match/venue.js — what the 3D view needs to build the ground (2.11). See ARCHITECTURE.md.
 // Pure and repeatable: it never calls the game's random numbers, so it can't change a match. Kick-off time and
 // weather are visual only (the match engine has neither).
+import { baseDemand, clubGround } from '../../game/stadium.js';
 import { CONFIG, FACILITIES, divNation } from '../../game/config.js';
 
 /** A stable 0–1 number from a string. */
@@ -15,11 +16,7 @@ const SNOWY = new Set(['GER', 'NED', 'ENG', 'FRA', 'ITA']); // snow possible in 
 
 /** Ground size for a club: your stadium from Facilities; other clubs scale with reputation (5k–80k). */
 export function stadiumCapacity(state, club) {
-  if (club.id === state.userClubId && state.facilities && FACILITIES.stadium.levels[state.facilities.stadium]) {
-    return FACILITIES.stadium.levels[state.facilities.stadium].capacity;
-  }
-  const rep = club.reputation || 50;
-  return Math.max(5000, Math.min(80000, Math.round((3000 + Math.max(0, rep - 40) ** 2 * 22) / 500) * 500));
+  return clubGround(state, club).capacity; // 2.40: real grounds
 }
 
 /**
@@ -32,7 +29,8 @@ export function matchVenue(state, fixture) {
   const key = String(fixture.id || `${fixture.homeId}-${fixture.awayId}-${fixture.day}`);
   const cup = !!fixture.competition; // 2.35: any cup or super cup tie
   const capacity = fixture.neutral ? 60000 : stadiumCapacity(state, home);
-  const demand = (4000 + (home.reputation || 50) * 180) * (cup ? (fixture.neutral ? 1.6 : 1.2) : 1) * (0.9 + 0.2 * hash01(`${key}|att`));
+  const ground = clubGround(state, home);
+  const demand = (ground.base && !fixture.neutral ? baseDemand(home, ground.base) : 4000 + (home.reputation || 50) * 180) * (cup ? (fixture.neutral ? 1.6 : 1.2) : 1) * (0.9 + 0.2 * hash01(`${key}|att`));
   const attendance = Math.round(Math.min(capacity, demand));
 
   const season = fixture.season || (state.calendar && state.calendar.season) || 1;
@@ -53,6 +51,7 @@ export function matchVenue(state, fixture) {
   else if (roll < wet + 0.25) weather = 'cloudy';
 
   return {
+    ground: fixture.neutral ? null : ground.name,
     capacity,
     attendance,
     evening,

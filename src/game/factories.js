@@ -1,4 +1,6 @@
 // FM-Lite · game/factories.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { M, REAL_MONEY, moneyScale, setMoneyScale } from './moneyScale.js';
+import { seedStadium } from './stadium.js';
 import { startComps } from './systems/comps.js';
 import { ALL_CLUB_SEEDS, allSeedSlots, CONFIG, DIVISION_NAMES, DIV_IDS, WORLDS, activeDivs, divAbove, divBelow, FIRST_NAMES, FORMATIONS, LAST_NAMES, NATIONS, PROMOTION_PLACES, SHIRT_POOLS, applySeasonCalendar, promotionPlaces, divNation, divTier, nameFor, randomNation } from './config.js';
 import { autoSelectLineup, generateAttrs } from './engine/match.js';
@@ -58,15 +60,15 @@ export const newPlayerFields = () => ({
 });
 
 export function calcMarketValue(p) {
-  const base = 10000 * Math.pow(1.15, p.ovr - 40);
+  const base = M(10000) * Math.pow(1.15, p.ovr - 40);
   const ageF = p.age <= 21 ? 1.35 : p.age <= 25 ? 1.15 : p.age <= 29 ? 1 : p.age <= 31 ? 0.75 : 0.45;
   const potF = p.age <= 24 ? 1 + Math.max(0, p.potential - p.ovr) * 0.03 : 1;
   const contractF = p.contractYears <= 1 ? 0.75 : 1;
-  return Math.max(10000, round1k(base * ageF * potF * contractF));
+  return Math.max(M(10000), round1k(base * ageF * potF * contractF));
 }
 
 export function calcWage(p) {
-  return Math.round((300 + 80 * Math.pow(1.12, p.ovr - 40)) / 50) * 50;
+  return Math.round(M(300 + 80 * Math.pow(1.12, p.ovr - 40)) / M(50)) * M(50);
 }
 
 export function nextShirtNumber(taken, position) {
@@ -142,7 +144,7 @@ export function prospectRange(p) {
   return [low, clamp(Math.max(low + width, p.potential), low, 99)];
 }
 
-export const youthWage = (ovr) => Math.round((350 + Math.max(0, ovr - 40) * 15) / 50) * 50;
+export const youthWage = (ovr) => Math.round(M(350 + Math.max(0, ovr - 40) * 15) / M(50)) * M(50);
 
 export const defaultScouts = () => [
   { id: 'scout_1', name: `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`, judging: 4 },
@@ -150,6 +152,13 @@ export const defaultScouts = () => [
 ];
 
 export const clubBaseRating = (rep) => 30 + rep * 0.48;
+
+/** 2.40: a club's normal budget for its reputation (the same curve AI clubs reinvest above). */
+export const clubBudgetFor = (rep) => {
+  const r = rep || 50;
+  // Real-world money (new careers) also spreads wealth like real football: the giants have many times a small club's money.
+  return round1k(M(r * r * 600) * (moneyScale() > 1 ? Math.max(0.35, (r / 75) ** 4) : 1)); // floor: small clubs keep a cushion
+};
 
 export function createClub(seed, index) {
   return {
@@ -160,7 +169,8 @@ export function createClub(seed, index) {
     secondary: seed.secondary,
     reputation: seed.rep,
     division: seed.division || 1,
-    budget: round1k(seed.rep * seed.rep * 600),
+    stadium: seedStadium(seed), // 2.40: real ground (database) or one sized by reputation
+    budget: seed.budget ? round1k(seed.budget) : clubBudgetFor(seed.rep), // 2.40: a database Budget wins
     lastWeeklyWages: 0,
     playerIds: [],
     tactics: {
@@ -379,7 +389,7 @@ export function createNewGame(userIndex, db = null, opts = {}) {
   const worldKey = WORLDS[opts.world] ? opts.world : 'classic';
   const divisions = WORLDS[worldKey].divisions;
   const state = {
-    meta: { version: CONFIG.STATE_VERSION, createdAt: new Date().toISOString(), gameId: uid('game') },
+    meta: { version: CONFIG.STATE_VERSION, createdAt: new Date().toISOString(), gameId: uid('game'), moneyScale: REAL_MONEY },
     calendar: { season: 1, day: 1 },
     userClubId: `club_${userIndex}`,
     clubs: {},
@@ -390,6 +400,7 @@ export function createNewGame(userIndex, db = null, opts = {}) {
     history: [],
     modules: {},
   };
+  setMoneyScale(state); // 2.40: real-world money from here on
   if (worldKey !== 'classic') state.world = { key: worldKey, divisions: divisions.slice() };
   // Clubs keep their slot number as their id (club_<slot>), whichever leagues are running.
   mergedSeeds(db).forEach((seed, i) => { if (seed && divisions.includes(seed.division)) addSeededClub(state, seed, i); });

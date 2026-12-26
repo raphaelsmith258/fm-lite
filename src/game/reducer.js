@@ -1,4 +1,6 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { facilityLevel } from './stadium.js';
+import { setMoneyScale, M } from './moneyScale.js';
 import { beginReview, finishReview } from './systems/review.js';
 import { MAX_COMPARE } from './systems/search.js';
 import { applyForJob, ensureMgr, startCourse } from './systems/mgr.js';
@@ -587,7 +589,7 @@ export const ACTIONS = {
     if (!person || !STAFF_ROLES[role] || person.clubId === club.id) return s;
     const full = staffInRole(s, club.id, role).length >= STAFF_ROLES[role].slots;
     const fee = person.clubId ? staffCompensation(person) : 0;
-    const wage = Math.round(staffDemand(person, role, club) * traitFx.wage(person) / 50) * 50; // 2.29
+    const wage = Math.round(staffDemand(person, role, club) * traitFx.wage(person) / M(50)) * M(50); // 2.29
     return produce(s, (d) => {
       const p = d.people[personId];
       const user = getUserClub(d);
@@ -630,7 +632,7 @@ export const ACTIONS = {
       const p = d.people[personId];
       const user = getUserClub(d);
       // 2.29: personalities change the price; an unsettled member of staff wants 20% more to stay.
-      p.wage = Math.round(Math.max(p.wage, staffDemand(p, p.role, user) * traitFx.wage(p)) * (p.unsettled ? 1.2 : 1) / 50) * 50;
+      p.wage = Math.round(Math.max(p.wage, staffDemand(p, p.role, user) * traitFx.wage(p)) * (p.unsettled ? 1.2 : 1) / M(50)) * M(50);
       delete p.unsettled;
       p.contractEnd = d.calendar.season + clamp(years, 1, 4);
       pushInbox(d, { category: 'board', title: `${p.name} signs a new contract`, body: `${p.name} stays as ${STAFF_ROLES[p.role].label} until the end of season ${p.contractEnd}, on ${formatMoney(p.wage)}/week.`, ref: { staffId: p.id } });
@@ -1197,7 +1199,7 @@ export const ACTIONS = {
       book(d, 'building', -cost);
       const completeDay = d.calendar.day + def.buildDays;
       d.facilities.projects.push({ facility, toLevel: level + 1, startDay: d.calendar.day, completeDay });
-      pushInbox(d, { category: 'facilities', title: `${def.label} upgrade started`, body: `Building work on "${def.levels[level + 1].name}" has begun at a cost of ${formatMoney(cost)}. Expected completion: ${gameDate(d.calendar.season, completeDay)} (${def.buildDays} days).` });
+      pushInbox(d, { category: 'facilities', title: `${def.label} upgrade started`, body: `Building work on "${facilityLevel(d, facility, level + 1).name}" has begun at a cost of ${formatMoney(cost)}. Expected completion: ${gameDate(d.calendar.season, completeDay)} (${def.buildDays} days).` });
     });
   },
 
@@ -1230,6 +1232,7 @@ export const ACTIONS = {
 };
 
 export function gameReducer(state, action) {
+  setMoneyScale(state); // 2.40: old saves 1, new careers 10
   const handler = ACTIONS[action.type];
   if (!handler) return state;
   if (state === null && !['NEW_GAME', 'LOAD_STATE'].includes(action.type)) return state;

@@ -1,5 +1,6 @@
 // FM-Lite · ui/screens/Finances.jsx (2.20)
 // Club → Finances: balance and projection, monthly income and spending, sponsorship, wage budget, bank loans.
+import { M } from '../../game/moneyScale.js';
 import { useState } from 'react';
 import { BadgeDollarSign, Banknote, BarChart3, Handshake, Landmark, Wallet } from 'lucide-react';
 import { getUserClub } from '../../game/selectors.js';
@@ -44,7 +45,7 @@ export function FinancesTab({ state, dispatch, ui }) {
   const m = state.money;
   const club = getUserClub(state);
   const [wb, setWb] = useState(() => (m ? m.wageBudget : 0));
-  const [loanAmt, setLoanAmt] = useState(500000);
+  const [loanAmt, setLoanAmt] = useState(() => M(500000));
   const [loanWeeks, setLoanWeeks] = useState(52);
   if (!m) return <Panel title="Finances" icon={Wallet}><p className="text-sm text-slate-400">Finances appear once the season is under way.</p></Panel>;
   const bill = userWageBill(state);
@@ -130,7 +131,7 @@ export function FinancesTab({ state, dispatch, ui }) {
           <p className="text-[13px] text-slate-300">The board allows {formatMoney(m.wageBudget)}/wk. Our bill is {formatMoney(bill)}/wk{room < 0 ? `, which is ${formatMoney(-room)} over` : `, leaving ${formatMoney(room)} for new wages`}. Signings, renewals and loans that would break it are blocked.</p>
           <div className="mt-3 flex items-end gap-2">
             <label className="flex-1"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Ask for (per week)</span>
-              <input type="number" inputMode="numeric" min={0} step={1000} value={wb} onChange={(e) => setWb(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
+              <input type="number" inputMode="numeric" min={0} step={M(1000)} value={wb} onChange={(e) => setWb(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
             <Btn onClick={() => dispatch({ type: 'SET_WAGE_BUDGET', payload: { weekly: wb } })}>Ask the board</Btn>
           </div>
           <p className="mt-2 text-[11px] text-slate-500">The board approves a rise only if the club could carry a year of it with half its balance. It resets each season: higher if the books are healthy.</p>
@@ -149,7 +150,7 @@ export function FinancesTab({ state, dispatch, ui }) {
           )}
           <div className="grid grid-cols-3 items-end gap-2">
             <label className="col-span-1"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Amount</span>
-              <input type="number" inputMode="numeric" min={0} step={50000} value={loanAmt} onChange={(e) => setLoanAmt(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
+              <input type="number" inputMode="numeric" min={0} step={M(50000)} value={loanAmt} onChange={(e) => setLoanAmt(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
             <label><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Repay over</span>
               <select value={loanWeeks} onChange={(e) => setLoanWeeks(Number(e.target.value))} className={input}>{MONEY.LOAN_TERMS.map((w) => <option key={w} value={w}>{w / 4.33 < 13 ? `${Math.round(w / 4.33)} months` : `${w / 52} years`}</option>)}</select></label>
             <Btn variant="primary" disabled={loanAmt <= 0 || loanAmt > loanLimit(state)} onClick={() => dispatch({ type: 'TAKE_BANK_LOAN', payload: { amount: loanAmt, weeks: loanWeeks } })}>Borrow</Btn>
