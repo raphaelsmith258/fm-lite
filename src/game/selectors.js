@@ -4,7 +4,7 @@ import { knowledgeOf, rangeFor } from './systems/knowledge.js';
 import { clubsInDivision } from './factories.js';
 import { sellerQuote } from './systems/aiSquads.js';
 import { clamp, hashUnit, round1k } from './utils.js';
-import { cupNameFor, divNation } from './config.js';
+import { CONFIG, cupNameFor, divNation } from './config.js';
 
 
 
@@ -58,6 +58,17 @@ export function computeTable(s, division = userDivision(s)) {
 export const playingClubId = (p) => (p && p.loan ? p.loan.toClubId : p && p.clubId);
 export const userLoanees = (s) => ((s.loans && s.loans.out) || []).map((id) => s.players[id]).filter((p) => p && p.loan);
 export const loaneesAt = (s, clubId) => userLoanees(s).filter((p) => p.loan.toClubId === clubId);
+/**
+ * 2.44: would player p start for this club on loan (make their best XI at full fitness)? The loan list and the
+ * loan talks both use this, so "Would start" and "they'll promise he starts" always agree.
+ */
+export function wouldStartOnLoan(s, p, clubId, pick) {
+  const c = s.clubs[clubId];
+  if (!c) return false;
+  const fresh = (x) => ({ ...x, fitness: 100, injuryDays: 0 });
+  const squad = [...getSquad(s, c.id), ...loaneesAt(s, c.id).filter((x) => x.id !== p.id).map((x) => (x.loan.role === 'Starter' ? { ...fresh(x), selBonus: CONFIG.LOAN.STARTER_PREF } : fresh(x))), { ...fresh(p), selBonus: CONFIG.LOAN.PREDICT_PREF }];
+  return pick(squad, c.tactics.formation).lineup.includes(p.id);
+}
 
 export const getTopScorers = (s, n = 10, division = null) => Object.values(s.players)
   .filter((p) => p.clubId && p.stats.goals > 0 && (division === null || clubDivision(s, playingClubId(p)) === division))

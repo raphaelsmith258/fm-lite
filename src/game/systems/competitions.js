@@ -102,7 +102,7 @@ export function computeUserGate(d, club, match) {
   const table = computeTable(d);
   const pos = table.findIndex((r) => r.clubId === club.id);
   const posF = pos < 3 ? 1.15 : pos >= table.length - 3 ? 0.9 : 1;
-  const compF = match.competition ? (match.neutral ? 1.6 : 1.2) : 1;
+  const compF = match.neutral ? 1.6 : 1.2; // 2.44: league and cup crowds keep the 1.2 the economy was tuned with (league games used to pass as cups)
   const fanF = 1 + ((d.board && d.board.fanMood) || 0);
   const demand = Math.round((ground.base ? baseDemand(club, ground.base) : 4000 + club.reputation * 180) * formF * posF * compF * ticket.demand * fanF * rand(0.92, 1.08));
   const attendance = Math.min(capacity, demand);

@@ -2,7 +2,7 @@
 import { M } from '../moneyScale.js';
 import { managerFx } from './mgr.js';
 import { FORMATIONS, sharpOf } from '../config.js';
-import { dposFamiliarity, slotDpos } from '../engine/tactics.js';
+import { dposFamiliarity, slotDpos, slotRatingFor } from '../engine/tactics.js';
 import { getSquad, getUserClub } from '../selectors.js';
 import { formatMoney, hashUnit } from '../utils.js';
 import { STAFF_ROLES } from '../config.js';
@@ -61,13 +61,15 @@ export function assistantAdvice(s) {
   const slots = FORMATIONS[t.formation] || [];
   const squad = getSquad(s, club.id).filter((p) => !p.loanOut);
   const inXI = new Set(t.lineup.filter(Boolean));
+  // 2.44: with the second XI out (or being edited), the first-team starters are being rested: never suggest them.
+  const resting = new Set(((t.editing === 'second' && t.editStash ? t.editStash.lineup : t.firstSaved ? t.firstSaved.lineup : []) || []).filter(Boolean));
   const week = Math.floor(s.calendar.day / 7);
   const score = (p, i, why) => {
     const slot = slots[i];
     if (!p) return -99;
     if (p.injuryDays > 0) { why && why.push(`${p.name} is injured`); return -99; }
     if ((slot.role === 'GK') !== (p.position === 'GK')) return -90;
-    let v = p.ovr * dposFamiliarity(p, slotDpos(slots[i]));
+    let v = p.at ? slotRatingFor(p, slot, (t.roles || [])[i]) : p.ovr * dposFamiliarity(p, slotDpos(slots[i])); // 2.44: the pitch's own rating for this slot
     if (r >= 7) {
       if (p.fitness < 80) { v -= (80 - p.fitness) * 0.35; if (why && p.fitness < 75) why.push(`${p.name} is tired (${Math.round(p.fitness)}%)`); }
       const sh = sharpOf(p);
@@ -87,7 +89,7 @@ export function assistantAdvice(s) {
     const base = score(cur, i);
     let best = null;
     squad.forEach((p) => {
-      if (inXI.has(p.id) || used.has(p.id)) return;
+      if (inXI.has(p.id) || used.has(p.id) || resting.has(p.id)) return;
       const v = score(p, i);
       if (v > -50 && (!best || v > best.v)) best = { p, v };
     });

@@ -294,7 +294,8 @@ export function briefRating(p, b) {
   const group = DPOS[dp].group;
   if (!p.at) return p.ovr * (p.position === group ? 1 : 0.85);
   const roles = b.role && ROLES[b.role] && ROLES[b.role].dpos.includes(dp) ? [b.role] : rolesForDpos(dp);
-  return Math.max(...roles.map((r) => roleSlotValue(p.at, group, r))) * dposFamiliarity(p, dp);
+  const wgroup = ['LM', 'RM'].includes(dp) ? 'WIDE' : group; // 2.44: wide midfield weights
+  return Math.max(...roles.map((r) => roleSlotValue(p.at, wgroup, r))) * dposFamiliarity(p, dp);
 }
 
 /** Players a brief matches (not yours, signable, not already reported on). */
@@ -389,7 +390,7 @@ export function completeBrief(d, a) {
     return;
   }
   const reports = found.map((p) => buildScoutReport(d, scout, b, p, text)).sort((x, y) => x.grade.localeCompare(y.grade) || y.estRating - x.estRating);
-  sc.reports = [...reports, ...(sc.reports || [])].slice(0, 60);
+  addReports(sc, reports);
   reports.forEach((r) => {
     addKnowledge(d, r.playerId, r.gain); // 2.25: a report teaches you a lot, not everything
     if ((r.grade === 'A' || r.grade === 'B') && !sc.shortlist.includes(r.playerId)) sc.shortlist.push(r.playerId);
@@ -591,6 +592,12 @@ export function scoutableRegions(s) {
   return [...seen].filter(Boolean).sort((a, b) => ((NATIONS[a] && NATIONS[a].name) || a).localeCompare((NATIONS[b] && NATIONS[b].name) || b));
 }
 
+/** 2.44: new reports replace older ones on the same players (no duplicates with different numbers). */
+function addReports(sc, list) {
+  const ids = new Set(list.map((r) => r.playerId));
+  sc.reports = [...list, ...(sc.reports || []).filter((r) => !ids.has(r.playerId))].slice(0, 60);
+}
+
 /** Days a single-player report takes: a week at home, ten days away. */
 export const singleDays = (s, scout, p) => (scoutFit(s, scoutMeta(s, scout), p).home ? 7 : 10);
 
@@ -601,7 +608,7 @@ function completeSingle(d, a) {
   if (!scout || !p || p.clubId === d.userClubId) return;
   const b = { ...BRIEF_DEFAULTS, pos: p.position, dpos: p.dpos || null };
   const r = buildScoutReport(d, scout, b, p, `Report on ${p.name}`);
-  sc.reports = [r, ...(sc.reports || [])].slice(0, 60);
+  addReports(sc, [r]);
   const before = knowledgeOf(d, p);
   addKnowledge(d, p.id, r.gain);
   const after = knowledgeOf(d, p);

@@ -303,7 +303,7 @@ export function ScoutReportCard({ state, r, dispatch, ui }) {
 
 export function ScoutReportsPanel({ state, dispatch, ui }) {
   const [grade, setGrade] = useState('All');
-  const reports = (state.scouting.reports || []).filter((r) => state.players[r.playerId]);
+  const reports = (state.scouting.reports || []).filter((r, i, all) => state.players[r.playerId] && all.findIndex((x) => x.playerId === r.playerId) === i); // 2.44: newest per player
   const shown = reports.filter((r) => grade === 'All' || r.grade === grade);
   return (
     <Panel title={`Scout Reports · ${reports.length}`} icon={ClipboardList}

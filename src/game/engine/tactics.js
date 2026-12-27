@@ -101,7 +101,8 @@ export const slotDuty = (lu, i) => {
 };
 export const roleTag = (lu, i) => `${ROLE_META[slotRole(lu, i)].abbr}-${slotDuty(lu, i)}`;
 
-export const DEFAULT_ROLE = { GK: 'gk', CB: 'cd', LB: 'fb', RB: 'fb', DM: 'anc', CM: 'b2b', LM: 'wm', RM: 'wm', AM: 'ap', LW: 'w', RW: 'w', ST: 'af' };
+export const DEFAULT_ROLE = { GK: 'gk', CB: 'cd', LB: 'fb', RB: 'fb', DM: 'anc', CM: 'b2b', LM: 'w', RM: 'w', // 2.44: Winger by default on the flanks of midfield
+  AM: 'ap', LW: 'w', RW: 'w', ST: 'af' };
 export const rolesForDpos = (dp) => Object.entries(ROLES).filter(([, r]) => r.dpos.includes(dp)).map(([id]) => id);
 export const slotRole = (lu, i) => {
   const slot = FORMATIONS[lu.formation][i];
@@ -134,9 +135,12 @@ export const dposLabel = (dp) => (dp === 'AM' ? 'CAM' : dp);
 export const DPOS_ALIASES = { GK: 'GK', CB: 'CB', LB: 'LB', RB: 'RB', LWB: 'LB', RWB: 'RB', DM: 'DM', CDM: 'DM', CM: 'CM', AM: 'AM', CAM: 'AM', LM: 'LM', RM: 'RM', LW: 'LW', RW: 'RW', ST: 'ST', CF: 'ST', LF: 'LW', RF: 'RW' };
 export const famLabel = (f) => (f >= 1 ? 'Natural' : f >= 0.97 ? 'Accomplished' : f >= 0.89 ? 'Unconvincing' : 'Awkward');
 /** A player's rating in a given slot and role (used in the tactics screen and the match engine). */
+/** 2.44: the attribute weights a slot uses: wide midfield slots have their own, otherwise the slot's unit. */
+export const slotGroup = (slot) => (WIDE_DPOS.includes(slotDpos(slot)) ? 'WIDE' : slot.role);
+export const WIDE_DPOS = ['LM', 'RM'];
 export function slotRatingFor(p, slot, roleId) {
   const dp = slotDpos(slot);
-  const base = p.at ? roleSlotValue(p.at, slot.role, roleId || DEFAULT_ROLE[dp]) : p.ovr * positionFactor(p.position, slot.role);
+  const base = p.at ? roleSlotValue(p.at, slotGroup(slot), roleId || DEFAULT_ROLE[dp]) : p.ovr * positionFactor(p.position, slot.role);
   return base * dposFamiliarity(p, dp);
 }
 

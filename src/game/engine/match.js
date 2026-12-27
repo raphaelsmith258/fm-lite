@@ -1,7 +1,7 @@
 // FM-Lite · game/engine/match.js (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { traitFx } from '../systems/staffplus.js';
 import { CONFIG, cupNameFor, divNation, FORMATIONS, GOAL_LINES, MENTALITY, MISS_LINES, PLAY_LINES, PRESSING, ROLE_ASSIST_WEIGHT, ROLE_SHOT_WEIGHT, SAVE_LINES, moraleTier, sharpFactor, sharpOf, matchPrepFor } from '../config.js';
-import { DEFAULT_INSTR, OI_DEFS, userMatchPlans, DPOS_STYLE, DUTY_FX, INSTRUCTIONS, ROLES, SET_PIECE_DEFAULTS, aiInGameTactics, aiPlan, aiPlayerInstructions, aiSetPieces, chanceQuality, dposFamiliarity, instrOf, makeShot, matchProfile, piOf, piShotWeight, positionFactor, resolveCorner, resolveFreeKick, roleSlotValue, sideMods, slotDpos, slotDuty, slotRatingFor, slotRole, spOf, spTaker, transitionFactor, turnoverRate } from './tactics.js';
+import { DEFAULT_INSTR, OI_DEFS, userMatchPlans, DPOS_STYLE, DUTY_FX, INSTRUCTIONS, ROLES, SET_PIECE_DEFAULTS, aiInGameTactics, aiPlan, aiPlayerInstructions, aiSetPieces, chanceQuality, dposFamiliarity, instrOf, makeShot, matchProfile, piOf, piShotWeight, positionFactor, resolveCorner, resolveFreeKick, roleSlotValue, sideMods, slotDpos, slotDuty, slotRatingFor, slotRole, spOf, spTaker, transitionFactor, turnoverRate, slotGroup } from './tactics.js';
 import { getSquad, isAvailable, loaneesAt } from '../selectors.js';
 import { isDerby, personaAdjust } from '../systems/fun.js';
 import { SIDES, clamp, colorDistance, deepClone, other, pick, rand, randInt, shortName, uid, weightedPick } from '../utils.js';
@@ -35,6 +35,8 @@ export const ROLE_WEIGHTS = {
   DEF: { tackling: 3, marking: 3, positioning: 3, heading: 2, strength: 2, pace: 2, decisions: 1, composure: 1, passing: 1, aggression: 1, workRate: 1, stamina: 1 },
   MID: { passing: 3, vision: 2, decisions: 2, firstTouch: 2, workRate: 2, stamina: 2, dribbling: 1, tackling: 1, longShots: 1, composure: 1, positioning: 1, agility: 1, crossing: 1 },
   FWD: { finishing: 3, composure: 2, firstTouch: 2, dribbling: 2, pace: 2, heading: 1, strength: 1, decisions: 1, longShots: 1, agility: 1, vision: 1 },
+  // 2.44: wide midfield slots (LM/RM) used the central-midfield weights, so wingers looked poor there.
+  WIDE: { crossing: 3, pace: 3, dribbling: 3, passing: 2, firstTouch: 2, stamina: 1, workRate: 1, decisions: 1, agility: 1, vision: 1, finishing: 1 },
 };
 export const ROLE_W = Object.fromEntries(Object.entries(ROLE_WEIGHTS).map(([r, w]) => [r, { list: Object.entries(w).map(([k, v]) => [AI[k], v]), total: Object.values(w).reduce((a, b) => a + b, 0) }]));
 
@@ -268,7 +270,7 @@ export function createMatch(state, fixture) {
     shorts: { home: home.short, away: away.short },
     kits: matchKits(home, away),
     userSide: null,
-    competition: fixture.competition || 'league',
+    competition: fixture.competition || null, // 2.44: league games have none ("'league'" made every check think it was a cup)
     knockout: fixture.competition === 'cup' || fixture.knockout === true, // 2.35: the new competitions' ties
     agg: fixture.agg || null, // 2.36: second leg of a two-legged tie: first-leg goals for this match's home / away side
     neutral: !!fixture.neutral,
@@ -427,7 +429,7 @@ export function effRating(m, pid, role, side = null, i = null) {
     const roleId = slotRole(lu, i);
     const key = `${pid}|${roleId}|${slot.role}|${slot.label}`;
     m.rcache = m.rcache || {};
-    if (m.rcache[key] === undefined) m.rcache[key] = roleSlotValue(info.a, slot.role, roleId) * dposFamiliarity({ dpos: info.dpos, dalt: info.dalt, position: info.position }, slotDpos(slot));
+    if (m.rcache[key] === undefined) m.rcache[key] = roleSlotValue(info.a, slotGroup(slot), roleId) * dposFamiliarity({ dpos: info.dpos, dalt: info.dalt, position: info.position }, slotDpos(slot));
     base = m.rcache[key];
   } else {
     // With attributes, the rating in a slot comes from the attributes that matter there (so out-of-position play hurts naturally).

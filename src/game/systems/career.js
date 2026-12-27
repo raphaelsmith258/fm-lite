@@ -2,12 +2,12 @@
 import { compRoundDays } from './comps.js';
 import { canManage, hasMgrTrait } from './mgr.js';
 import { ensureIntl, hashPoisson, jobBreakMatch, jobSackCheck, jobSquad, recordLeagueMatch } from './intl.js';
-import { CONFIG, DIVISION_NAMES, INTL_CODES, NATIONS, NATION_CODES, confedOf, divNation, isTransferWindow, nextWindowStart, sharpOf } from '../config.js';
+import { CONFIG, DIVISION_NAMES, INTL_CODES, NATIONS, NATION_CODES, confedOf, divNation, divTier, isTransferWindow, nextWindowStart, sharpOf } from '../config.js';
 import { syncScouts } from './staff.js';
 import { AI, autoSelectLineup, tidyUserLineup } from '../engine/match.js';
 import { DEFAULT_INSTR, initFamMap, recomputeFam } from '../engine/tactics.js';
 import { computeBoardExpectation } from '../factories.js';
-import { allFixtures, getSquad, getUserClub, loaneesAt, userLoanees } from '../selectors.js';
+import { allFixtures, getSquad, getUserClub, loaneesAt, userLoanees, wouldStartOnLoan } from '../selectors.js';
 import { logNews } from './aiSquads.js';
 import { MODULES } from './fun.js';
 import { addPlayerToClub, pushInbox } from './scouting.js';
@@ -314,16 +314,14 @@ export function loanEligibility(s, p) {
 /** Clubs willing to take the player as a starter (a bench loan gives almost no minutes). Best first. */
 export function loanDestinations(s, p) {
   const out = [];
+  const home = divNation(s.clubs[s.userClubId].division || 1);
   Object.values(s.clubs).forEach((c) => {
     if (c.id === s.userClubId || loaneesAt(s, c.id).length >= CONFIG.LOAN.MAX_PER_CLUB) return;
-    // Judge at full fitness so a rested player doesn't look like a starter just for today.
-    const fresh = (x) => ({ ...x, fitness: 100, injuryDays: 0 });
-    const squad = [...getSquad(s, c.id), ...loaneesAt(s, c.id).map((x) => (x.loan.role === 'Starter' ? { ...fresh(x), selBonus: CONFIG.LOAN.STARTER_PREF } : fresh(x))), { ...fresh(p), selBonus: CONFIG.LOAN.PREDICT_PREF }];
-    const sel = autoSelectLineup(squad, c.tactics.formation);
-    const role = sel.lineup.includes(p.id) ? 'Starter' : null;
-    if (role) out.push({ clubId: c.id, name: c.name, short: c.short, primary: c.primary, division: c.division || 1, reputation: c.reputation, role });
+    if (wouldStartOnLoan(s, p, c.id, autoSelectLineup)) out.push({ clubId: c.id, name: c.name, short: c.short, primary: c.primary, division: c.division || 1, reputation: c.reputation, role: 'Starter' });
   });
-  return out.sort((a, b) => a.division - b.division || b.reputation - a.reputation).slice(0, 6);
+  // 2.44: clubs in your own country first, then the highest leagues, then the biggest clubs.
+  const tier = (div) => divTier(div);
+  return out.sort((a, b) => (divNation(a.division) !== home) - (divNation(b.division) !== home) || tier(a.division) - tier(b.division) || b.reputation - a.reputation).slice(0, 8);
 }
 
 /** Stats since the loan started (same season), for reports. */

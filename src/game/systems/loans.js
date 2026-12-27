@@ -17,7 +17,8 @@
 import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG, isTransferWindow, seasonWindows } from '../config.js';
-import { getSquad, getUserClub } from '../selectors.js';
+import { getSquad, getUserClub, wouldStartOnLoan } from '../selectors.js';
+import { autoSelectLineup } from '../engine/match.js';
 import { clamp, formatMoney, gameDate, round1k, uid } from '../utils.js';
 import { logNews } from './aiSquads.js';
 import { wageCheck } from './money.js';
@@ -200,7 +201,7 @@ export function hostOffer(s, p, clubId) {
     fee: round1k(p.value * 0.04 * keen * rich),
     wantsOption: keen >= 0.6,
     recallOk: keen < 0.8, // a club that badly wants him resists a recall clause
-    promiseOk: keen >= 0.4, // they'll only promise he starts if he's good enough for their side
+    promiseOk: wouldStartOnLoan(s, p, clubId, autoSelectLineup), // 2.44: the same test as the loan list's "Would start"
   };
 }
 

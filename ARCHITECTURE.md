@@ -772,6 +772,16 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - UI: `SecondTeamBar` above the Tactics pitch: First XI / Second XI switch, Pick a rotation XI, "Second XI plays in" chips named for this career (league, cup, league cup, super cup, continental), and today's match with a one-click swap.
 - Nothing changes until a second XI exists: FINGERPRINT/RESULTS unchanged (batch PASS). Season test: every cup and league-cup tie used the second XI; league and super-cup games never did; the first team was back after every match.
 
+
+### 2.44 Fixes: league matches as cups, wide midfielders, loans, assistant, scout reports
+- League matches had `competition: 'league'` (createMatch, since the first version), and every check was `!!match.competition`. Since 2.35 (`isCup = !!match.competition` in applyMatchResult), league goals were counted as cup goals and league apps, assists, ratings, shots and xG weren't recorded. League reports were titled "<Cup> Round n"; per-win sponsor bonuses never paid; post-match morale and achievements treated league games as cups. Now league matches have `competition: null`. Gate factors keep their old effective value of 1.2 for league and cup (neutral 1.6), so the economy is unchanged.
+- Wide midfield slots (LM/RM) rated players with the central-midfield weights, so wingers were far worse there (Rashford 78 at LW, 67 at LM). New `ROLE_WEIGHTS.WIDE` (crossing, pace, dribbling, passing, first touch...) used via `slotGroup(slot)` in `slotRatingFor`, the engine's role cache and scout briefs. Default LM/RM role is now Winger. Rashford is now 75 at LM, 78 at LW.
+- Loans: `wouldStartOnLoan` (selectors) is the one test for the loan list's "Would start" and for `hostOffer.promiseOk`, which used a stricter average-rating rule before. `loanDestinations` lists your own country's clubs first, then by league tier and reputation (it sorted by division id, which put the South African clubs first), and shows up to 8.
+- Assistant advice: uses `slotRatingFor` (the pitch's own rating) and never suggests first-team starters while the second XI is out or being edited (`firstSaved` / `editStash`).
+- Scout reports: `addReports` replaces older reports on the same players; the Academy list shows the newest per player (old saves).
+- CSS: buttons, inputs and selects inherit the text colour (`color-scheme: dark`, dark options). They were browser-default black on dark in the loan picker and loan form.
+- Results change: FINGERPRINT 50778162995a20c9, RESULTS 6766da46e349ff29 (batch PASS). Check: league reports never titled as cup; player league goals = league table goals; cup goals = cup results.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

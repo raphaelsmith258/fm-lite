@@ -42,6 +42,10 @@ input, textarea, select, pre { user-select: text; }
 
 /* Tables: quieter headers and hover rows wherever tables are used. */
 @layer base {
+  /* 2.44: form fields and buttons take the text colour around them (they were browser-default black on dark). */
+  :root { color-scheme: dark; }
+  button, input, select, textarea { color: inherit; }
+  option { background-color: #0f172a; color: #e2e8f0; }
   th { font-weight: 600; }
   tbody tr { transition: background-color 120ms ease; }
 }

@@ -883,7 +883,7 @@ export const MODULES = [
         ctx.attendance = g.attendance;
         d.facilities.lastGate = { ...g, season: d.calendar.season, day: d.calendar.day, opponent: ctx.match.names.away, competition: ctx.match.competition };
       } else {
-        const cupF = ctx.match.competition ? 1.2 : 1;
+        const cupF = 1.2; // 2.44: as before for league and cup games (league games used to pass as cups)
         ctx.gate = round1k(M((30000 + home.reputation * 1200) * cupF * rand(0.9, 1.1) * CONFIG.ECONOMY.GATE));
       }
       home.budget += ctx.gate;
