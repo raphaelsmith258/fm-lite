@@ -764,6 +764,14 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Converted: profile tiles and scouting ranges, both compare views, tactics player instructions, tight-marking, set-piece takers and aerial list, captain pickers, pre-match marking advice, scout notes, staff attributes, coach and youth-eye ratings, the Editor (edits keep the exact value) and the Search attribute filter.
 - Training: Individual Development was squeezed into the 320px column because a scroll anchor sat first in the grid. It is now full width, with the focus guide and last report side by side below.
 
+
+### 2.43 Second XI for rotation
+- `systems/rotation.js`: a second team next to your first one, on the user's tactics. `second` { lineup, bench, formation } is the template; `teamRules` sets 'first' or 'second' per kind of match (`fixtureKind`: league, cup, leaguecup = comps kind 'league', super, continental = continental/world). Defaults: domestic cup and league cup use the second XI.
+- Matchday: at the end of `advanceOneDay`, `prepareUserTeam` stores the first team (`firstSaved`) and puts out the second XI (`putOut`). Unavailable players are dropped and `tidyUserLineup` fills gaps with the best available; if the formation changed since saving, the same players are re-arranged with `autoSelectLineup`. `teamFor` marks the fixture. `restoreFirstTeam` runs after COMMIT_MATCH and QUICK_SIM_MATCH, and at the start of the next day as a safety.
+- Editing: `EDIT_TEAM` { team } swaps the template onto the pitch (`editing: 'second'`, your team kept in `editStash`), so all existing lineup editing works on it. Switching back, leaving the Tactics screen (unmount effect), advancing a day or simming saves it (`finishEditingSecond`). `PICK_ROTATION_XI`: the best XI from players outside the first XI (`rotationXI`, borrows the weakest first-teamers if short of 11 or a keeper), with a bench from the whole squad. `SET_TEAM_RULE` { kind, team }. `SWAP_TODAY_TEAM` { team } switches today's match only.
+- UI: `SecondTeamBar` above the Tactics pitch: First XI / Second XI switch, Pick a rotation XI, "Second XI plays in" chips named for this career (league, cup, league cup, super cup, continental), and today's match with a one-click swap.
+- Nothing changes until a second XI exists: FINGERPRINT/RESULTS unchanged (batch PASS). Season test: every cup and league-cup tie used the second XI; league and super-cup games never did; the first team was back after every match.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

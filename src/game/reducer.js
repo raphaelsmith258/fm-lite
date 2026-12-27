@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { TEAM_KINDS, editTeam, finishEditingSecond, prepareUserTeam, restoreFirstTeam, rotationXI, swapTodayTeam } from './systems/rotation.js';
 import { facilityLevel } from './stadium.js';
 import { setMoneyScale, M } from './moneyScale.js';
 import { beginReview, finishReview } from './systems/review.js';
@@ -229,9 +230,12 @@ export const dayBlocked = (s) => !!(getTodayUserFixture(s) || isSeasonOver(s) ||
 
 /** One day of the world: today's matches (except yours, which waits for you), then the daily systems. */
 export function advanceOneDay(d) {
+  finishEditingSecond(d); // 2.43: never leave the day with the second-XI editor open
+  restoreFirstTeam(d, true);
   simulateFixturesOnDay(d, d.calendar.day);
   d.calendar.day += 1;
   runHook(d, 'onDay', { day: d.calendar.day });
+  prepareUserTeam(d); // 2.43: matchday morning: second XI out if this competition uses it
 }
 
 export const normaliseLineup = (t) => {
@@ -298,14 +302,17 @@ export const ACTIONS = {
     applyMatchResult(d, match);
     simulateFixturesOnDay(d, d.calendar.day);
     queuePostMatchPress(d, match.fixtureId);
+    restoreFirstTeam(d); // 2.43
   }),
 
   QUICK_SIM_MATCH: (s) => {
     const f = getTodayUserFixture(s);
     if (!f || (s.manager && s.manager.sacked)) return s;
     return produce(s, (d) => {
+      finishEditingSecond(d);
       simulateFixturesOnDay(d, d.calendar.day);
       queuePostMatchPress(d, f.id);
+      restoreFirstTeam(d); // 2.43
     });
   },
 
@@ -863,6 +870,24 @@ export const ACTIONS = {
     t.bench[index] = playerId;
     t.bench = t.bench.filter(Boolean).slice(0, CONFIG.BENCH_SIZE);
   }),
+
+  // 2.43 second XI: edit it on the Tactics screen, pick one automatically, choose its competitions, or switch
+  // today's match between the two teams.
+  EDIT_TEAM: (s, { team }) => produce(s, (d) => editTeam(d, team)),
+  PICK_ROTATION_XI: (s) => produce(s, (d) => {
+    const t = getUserClub(d).tactics;
+    if (t.editing !== 'second') editTeam(d, 'second');
+    const first = (t.editStash && t.editStash.lineup) || [];
+    const firstTeam = (t.firstSaved && t.firstSaved.lineup) || first;
+    const sel = rotationXI(d, firstTeam);
+    t.lineup = sel.lineup; t.bench = sel.bench;
+  }),
+  SET_TEAM_RULE: (s, { kind, team }) => produce(s, (d) => {
+    if (!TEAM_KINDS.includes(kind) || !['first', 'second'].includes(team)) return;
+    const t = getUserClub(d).tactics;
+    t.teamRules = { ...(t.teamRules || {}), [kind]: team };
+  }),
+  SWAP_TODAY_TEAM: (s, { team }) => produce(s, (d) => swapTodayTeam(d, team)),
 
   AUTO_PICK: (s) => produce(s, (d) => {
     const club = getUserClub(d);

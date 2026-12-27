@@ -1,11 +1,12 @@
 // FM-Lite · ui/screens/Tactics.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { SecondTeamBar } from '../panels/SecondTeam.jsx';
 import { showAttr, showVal } from '../attrDisplay.js';
 import { FORMATION_HELP, TACTIC_HELP } from '../../game/tacticsHelp.js';
 import { AssistantPanel } from '../panels/Assistant.jsx';
 import { MatchPlansPanel, StylesPanel, TacticSlotsPanel } from '../panels/TacticsExtras.jsx';
 import { FK_ROUTINES, dposLabel } from '../../game/engine/tactics.js';
 import { AlertTriangle, Flag, Gauge, Repeat, Shield, Target, Telescope, Users, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CONFIG, FORMATIONS, MENTALITY, PRESSING, sharpOf } from '../../game/config.js';
 import { AI, ATTRS, attrTile, attrTone, roleRating } from '../../game/engine/match.js';
 import { CORNER_ROUTINES, DPOS, DUTY_NAMES, INSTRUCTIONS, INSTRUCTION_PHASES, PI_DEFS, PI_KEYS, ROLES, ROLE_META, SP_FORWARD, SP_MARKING, SP_TAKER_KEY, WIDE_LABELS, aerialOf, dposFamiliarity, famLabel, instrOf, likelyXI, piCount, piOf, piSuits, positionFactor, roleTag, rolesForDpos, slotDpos, slotDuty, slotRatingFor, slotRole, spOf, spSkill } from '../../game/engine/tactics.js';
@@ -364,6 +365,8 @@ export function SetPiecesPanel({ state, dispatch, ui }) {
 }
 
 export function TacticsTab({ state, dispatch, ui }) {
+  // 2.43: leaving the screen while editing the second XI saves it and brings your team back.
+  useEffect(() => () => dispatch({ type: 'EDIT_TEAM', payload: { team: 'first' } }), [dispatch]);
   const club = getUserClub(state);
   const t = club.tactics;
   const squad = useMemo(() => getSquad(state, club.id).sort(sortByPosition), [state, club.id]);
@@ -466,6 +469,7 @@ export function TacticsTab({ state, dispatch, ui }) {
 
       {/* ---- centre: pitch ---- */}
       <div className="space-y-4">
+      <SecondTeamBar state={state} dispatch={dispatch} />
       <Panel title={`${t.formation} · ${t.mentality}`} icon={Target} right={<span className="text-xs text-slate-400">XI rating <span className="font-bold text-emerald-300">{avgXI}</span></span>}>
         <TacticsPitch t={t} club={club} byId={byId} selected={selected} onSelect={setSelected} onDropTo={onDropTo} />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-slate-400">
