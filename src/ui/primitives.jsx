@@ -100,7 +100,7 @@ export function Panel({ title, icon: Icon, right, info, children, className = ''
   );
 }
 
-export function Btn({ children, onClick, variant = 'default', size = 'md', disabled = false, className = '', title }) {
+export function Btn({ children, onClick, variant = 'default', size = 'md', disabled = false, className = '', title, 'data-testid': testId }) {
   const variants = {
     primary: 'bg-gradient-to-b from-emerald-400 to-emerald-500 text-emerald-950 shadow-[0_6px_18px_-6px_rgba(16,185,129,0.55)] hover:from-emerald-300 hover:to-emerald-400',
     default: 'bg-white/[0.06] text-slate-100 ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.1] hover:ring-white/[0.14]',
@@ -110,7 +110,7 @@ export function Btn({ children, onClick, variant = 'default', size = 'md', disab
   };
   const sizes = { sm: 'px-2.5 py-1.5 text-xs md:px-2 md:py-1', md: 'px-3 py-2 text-sm md:py-1.5', lg: 'px-4 py-2 text-sm' };
   return (
-    <button type="button" title={title} onClick={onClick} disabled={disabled}
+    <button type="button" title={title} onClick={onClick} disabled={disabled} data-testid={testId}
       className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${variants[variant]} ${sizes[size]} ${className}`}>
       {children}
     </button>

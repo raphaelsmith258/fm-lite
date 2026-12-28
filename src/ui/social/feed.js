@@ -196,14 +196,15 @@ function clubPosts(state, userId) {
     out.push({ id: `hype-${next.id}`, day, author: fanAccount(club, hash(next.id) % 3), text: derby ? `DERBY ${when.toUpperCase()} 🔥🔥 ${tagOf(club)} v ${tagOf(opp)}. Nothing else matters.` : pick(`hype${next.id}`, [`${opp.name} ${when}. Need a big performance 💪 ${tagOf(club)}`, `Matchday ${when}! ${club.short} v ${opp.short}. Predictions? 👇`, `Can't wait for ${when}. Three points or bust.`]), weight: derby ? 0.7 : 0.35, tags: ['club'] });
   }
   const conf = state.board ? state.board.confidence : 60;
+  const mgrName = state.manager && state.manager.profile && state.manager.profile.name ? state.manager.profile.name : '';
   const mood = fanScore(state);
   const tableNow = computeTable(state, clubDivision(state, userId));
   const pos = tableNow.findIndex((r) => r.clubId === userId) + 1;
   const played = tableNow[0] ? tableNow[0].p : 0;
   const weekDay = day - (day % 7);
   if (played >= 3) {
-    if (conf < 35 || mood < 35) out.push({ id: `mgr-out-${weekDay}`, day: weekDay, author: fanAccount(club, 4), text: `${ordinal(pos)} in the league. Board confidence on the floor. Time for a change? #${club.short}ManagerOut`, weight: 0.6, tags: ['club'] });
-    else if (conf > 75 && mood > 60) out.push({ id: `mgr-in-${weekDay}`, day: weekDay, author: fanAccount(club, 5), text: `Say what you want, the manager has us flying. ${ordinal(pos)} and playing proper football 👏 ${tagOf(club)}`, weight: 0.5, tags: ['club'] });
+    if (conf < 35 || mood < 35) out.push({ id: `mgr-out-${weekDay}`, day: weekDay, author: fanAccount(club, 4), text: `${ordinal(pos)} in the league. Board confidence on the floor. Time for a change? #${mgrName ? `${clean(surname(mgrName))}Out` : `${club.short}ManagerOut`}`, weight: 0.6, tags: ['club'] });
+    else if (conf > 75 && mood > 60) out.push({ id: `mgr-in-${weekDay}`, day: weekDay, author: fanAccount(club, 5), text: `Say what you want, ${mgrName ? surname(mgrName) : 'the manager'} has us flying. ${ordinal(pos)} and playing proper football 👏 ${tagOf(club)}`, weight: 0.5, tags: ['club'] });
     const top = tableNow[0];
     if (top) out.push({ id: `table-${weekDay}`, day: weekDay, author: MEDIA.stats, text: `${DIVISION_NAMES[clubDivision(state, userId)]} after ${played} games: ${top.name} lead on ${top.pts} pts. ${tableNow[1] ? (top.pts === tableNow[1].pts ? `${tableNow[1].name} level on points.` : `${tableNow[1].name} ${top.pts - tableNow[1].pts} behind.`) : ''} 📊`, card: { type: 'table', rows: tableNow.slice(0, 5), userId }, weight: 0.35, tags: ['league'] });
     const pundit = pos <= 2 ? `${club.name} look the real deal this season. Hard to see anyone stopping them.` : pos > tableNow.length - 3 ? `I'll be honest, ${club.name} are in trouble. No identity, no confidence.` : null;

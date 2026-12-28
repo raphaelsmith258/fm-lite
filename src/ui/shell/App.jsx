@@ -16,6 +16,7 @@ import { ReviewTab, SeasonReviewModal } from '../screens/Review.jsx';
 import { DataHubTab } from '../screens/DataHub.jsx';
 import { SocialTab } from '../screens/Social.jsx';
 import { MomentsHost } from '../moments/MomentsHost.jsx';
+import { TitleScreen } from '../front/TitleScreen.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
 import { ContinentalTab } from '../screens/Continental.jsx';
 import { CompareTray } from '../panels/Compare.jsx';
@@ -1479,6 +1480,8 @@ export default function FootballManagerGame() {
   stateRef.current = state;
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [titleOpen, setTitleOpen] = useState(() => !!state); // 2.53: the title screen greets you when the game opens with a career
+  const titleFileRef = useRef(null);
   const dispatch = useCallback((action) => {
     if (busyRef.current) return;
     if (!stateRef.current || !BACKGROUND_ACTIONS.has(action.type)) { baseDispatch(action); return; }
@@ -1627,7 +1630,7 @@ export default function FootballManagerGame() {
           {(() => { const t = TABS.find((x) => x.id === tab) || TABS[0]; const Icon = t.icon; return <><Icon className="h-5 w-5 text-emerald-400" /><h1 className="text-lg font-semibold">{t.label}</h1></>; })()}
         </div>
         <TabErrorBoundary tab={tab} onHome={() => setTab('home')}>
-          <Active state={state} dispatch={dispatch} ui={ui} />
+          <div key={tab} className="fm-page-in"><Active state={state} dispatch={dispatch} ui={ui} /></div>
         </TabErrorBoundary>
       </main>
       <MobileNav tab={tab} setTab={setTab} unread={unread} />
@@ -1678,7 +1681,19 @@ export default function FootballManagerGame() {
       )}
       {!liveMatch && <CompareTray state={state} dispatch={dispatch} ui={ui} />}
       <Toast toast={toast} />
-      <MomentsHost state={state} blocked={!!liveMatch || busy} ui={ui} />
+      <MomentsHost state={state} blocked={!!liveMatch || busy || titleOpen} ui={ui} />
+      {titleOpen && !liveMatch && (
+        <>
+          <input ref={titleFileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => {
+            const file = e.target.files && e.target.files[0]; e.target.value = '';
+            if (file) Persistence.readFile(file).then((s) => { dispatch({ type: 'LOAD_STATE', payload: { state: s } }); setTitleOpen(false); notify('Save imported.', 'success'); }).catch((err) => notify(err.message || 'Could not read that file.', 'error'));
+          }} />
+          <TitleScreen state={state} onContinue={() => setTitleOpen(false)}
+            onNew={() => { setTitleOpen(false); dispatch({ type: 'QUIT_TO_MENU' }); }}
+            onLoad={Persistence.has(CONFIG.SAVE_KEY_MANUAL) ? () => { const s = Persistence.load(CONFIG.SAVE_KEY_MANUAL); if (s) { dispatch({ type: 'LOAD_STATE', payload: { state: s } }); setTitleOpen(false); } } : null}
+            onImport={() => titleFileRef.current && titleFileRef.current.click()} />
+        </>
+      )}
       {busy && <ProcessingOverlay state={state} />}
     </div>
   );

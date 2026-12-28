@@ -837,6 +837,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Stakes appear as a banner in the pre-match window and as a badge on the TV intro's title card.
 - Persistence: `deserialize` turns the file's version into a whole number in range, so a hand-edited version like "2.52" can't loop forever in `migrateState`.
 
+### 2.53 — front end
+- `ui/front/TitleScreen.jsx`: `StadiumBackdrop` (night stadium: floodlight beams, pitch in perspective, drifting light), `Logo`, and `TitleScreen` (career card with club, date, position and next match; Continue / Enter, New career with a confirm step, Load game, Import save, cloud save, Quit on desktop, version from `__APP_VERSION__` defined in vite.config.js). App shows it when the game opens with a career (`titleOpen`), and moments wait behind it.
+- `screens/NewGame.jsx` is now a flow: title → World (cards with counts; load / clear your database) → Club (country chips, search, cards, sticky preview: budget the career will really get, board expectation from reputation rank in the league, stadium, key players from the database; double-click to go on) → Manager (name, saved to `manager.profile.name`) → Building (NEW_GAME runs in the sim worker via `runInBackground(null, …)` and arrives as LOAD_STATE; rotating tips).
+- Page fade on every screen change (`fm-page-in`, off with reduced motion). `Btn` passes `data-testid`. Social uses the manager's name in #…Out and praise posts.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
