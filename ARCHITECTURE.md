@@ -862,6 +862,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - New topics: a new signing settling in, a first-teamer left out, the captain, fixture congestion, a clean-sheet run, the rivals' league position, the board's target, and (pre-match) the opponent's best player.
 - The press uses its own seeded random numbers (`pressRng`, from fixture, phase and day), never the game's, so conferences can't change results. Fingerprint baseline moved to RESULTS 91193b483f65e21d / FINGERPRINT 342a29d7dd89a9e9 for that reason.
 
+### 2.57 — partnerships (chemistry)
+- `game/chemistry.js`: neighbouring formation slots (distance < 0.45, depth weighted 1.6) form pairs in units def / mid / att (def+mid pairs count for both). A pair's link (0–100) = 0.12 per day as team-mates + 5 per game started side by side. Your club records games together (`state.chem = { clubId, g: { 'a|b': n } }`, counted when both play 60+ minutes, from `lu.startSlots`); other clubs estimate 0.85 games a week together. Players at a club before the career began count 300 days together. The first time counting starts (update, new career, new job) `seedChemistry` estimates the squad's games so far the same way. Weekly prune of players who left.
+- Engine: `createMatch` caches `lu.linkVals` for the matchday squad; `sideMods` turns each unit's chemistry into a multiplier 0.975–1.02 on att / mid / def (with familiarity and captain), recomputed from the players on the pitch, so substitutions count. Applies to full and quick matches, every club.
+- UI: the Tactics pitch lines now show real links (green strong ≥75, amber building, red new < 45) with a chemistry summary (team, units, % effect, newest partnerships); player profiles list best and still-building partnerships; pre-match checks note new partnerships in a unit. League stats unchanged in tests (goals ~2.9–3.0, home wins 43–45%).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

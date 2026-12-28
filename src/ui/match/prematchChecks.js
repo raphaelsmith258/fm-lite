@@ -3,6 +3,7 @@
 // game random numbers, so it can't affect results.
 import { FORMATIONS, sharpOf } from '../../game/config.js';
 import { getUserClub } from '../../game/selectors.js';
+import { clubChemistry } from '../../game/chemistry.js';
 
 const surname = (name) => (name || '').split(' ').slice(-1)[0];
 const list = (ps, extra = () => '') => ps.map((p) => `${surname(p.name)}${extra(p)}`).join(', ');
@@ -39,6 +40,10 @@ export function prematchChecks(state) {
   const rusty = xi.filter((x) => x.p && x.p.injuryDays <= 0 && sharpOf(x.p) < 55).map((x) => x.p);
   if (rusty.length) out.push({ id: 'rusty', level: 'warn', text: `Lacking match sharpness: ${list(rusty, (p) => ` (${Math.round(sharpOf(p))}%)`)}.` });
 
+  // 2.57: partnerships
+  const ch = clubChemistry(state, club.id, t.formation, slots.map((_, i) => t.lineup[i] || null));
+  const weakUnit = [['defence', ch.def], ['midfield', ch.mid], ['attack', ch.att]].filter(([, v]) => v < 50).map(([u]) => u);
+  if (weakUnit.length) out.push({ id: 'chem', level: 'info', text: `New partnerships in ${weakUnit.join(' and ')}: these players haven't played much together yet (chemistry ${Math.round(Math.min(ch.def, ch.mid, ch.att))}).` });
   if (typeof t.fam === 'number' && t.fam < 50) out.push({ id: 'fam', level: 'warn', text: `The squad barely knows this tactic (${Math.round(t.fam)}% familiar).` });
 
   const bench = (t.bench || []).map((id) => state.players[id]).filter(Boolean);

@@ -1,4 +1,5 @@
 // FM-Lite · game/engine/tactics.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { CHEM, chemFactor, chemistryOf, pairKey } from '../chemistry.js';
 import { FORMATIONS, NAME_POOLS, PRESSING, divNation } from '../config.js';
 import { AI, ATTR_KEYS, ROLE_WEIGHTS, activeSlots, addRating, autoSelectLineup, effRating, pushEvent, resolveChance } from './match.js';
 import { getSquad } from '../selectors.js';
@@ -282,9 +283,17 @@ export function sideMods(m, side) {
   const capId = lu.captain && activeSlots(m, side).some((c) => c.pid === lu.captain) ? lu.captain : null;
   const lead = capId && m.playerInfo[capId] && m.playerInfo[capId].a ? m.playerInfo[capId].a[AI.leadership] : 10;
   const capF = 1 + (lead - 10) * 0.002;
-  mods.att *= famF * capF;
-  mods.def *= famF * capF;
-  mods.mid *= famF * capF;
+  // 2.57: partnerships in each unit (matches from before 2.57 have no links: no change).
+  let chF = { def: 1, mid: 1, att: 1 };
+  if (lu.linkVals) {
+    const arr = [];
+    activeSlots(m, side).forEach((c) => { arr[c.i] = c.pid; });
+    const ch = chemistryOf(lu.formation, arr, (a, b) => { const v = lu.linkVals[pairKey(a, b)]; return v === undefined ? CHEM.NEW_LINK : v; });
+    chF = { def: chemFactor(ch.def), mid: chemFactor(ch.mid), att: chemFactor(ch.att) };
+  }
+  mods.att *= famF * capF * chF.att;
+  mods.def *= famF * capF * chF.def;
+  mods.mid *= famF * capF * chF.mid;
   mods.cross = clamp(mods.cross, 0.05, 0.6);
   return mods;
 }

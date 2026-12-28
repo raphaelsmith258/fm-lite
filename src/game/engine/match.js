@@ -1,4 +1,5 @@
 // FM-Lite · game/engine/match.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { linkValue, pairKey } from '../chemistry.js';
 import { designedMatchKits } from '../kits.js';
 import { traitFx } from '../systems/staffplus.js';
 import { CONFIG, cupNameFor, divNation, FORMATIONS, GOAL_LINES, MENTALITY, MISS_LINES, PLAY_LINES, PRESSING, ROLE_ASSIST_WEIGHT, ROLE_SHOT_WEIGHT, SAVE_LINES, moraleTier, sharpFactor, sharpOf, matchPrepFor } from '../config.js';
@@ -366,6 +367,15 @@ export function createMatch(state, fixture) {
     if (aiClub && aiClub.manager && aiClub.manager.persona === 'Hothead') {
       activeSlots(m, side).forEach((c) => { if (c.role === 'DEF' || c.role === 'MID') lu.pi[c.pid] = { ...(lu.pi[c.pid] || {}), tackle: 'Harder' }; });
     }
+  });
+  // 2.57: partnerships. Each side's links between everyone in the squad for this match (starters and bench).
+  SIDES.forEach((side) => {
+    const lu = m.lineups[side];
+    const ids = [...lu.slots.filter(Boolean), ...lu.bench];
+    lu.linkVals = {};
+    for (let i = 0; i < ids.length; i += 1) for (let j = i + 1; j < ids.length; j += 1) lu.linkVals[pairKey(ids[i], ids[j])] = Math.round(linkValue(state, lu.clubId, ids[i], ids[j]));
+    lu.startSlots = lu.slots.slice();
+    lu.startFormation = lu.formation;
   });
   m.pcache = {};
   m.derby = isDerby(state, fixture.homeId, fixture.awayId);

@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { gamesTogether, linkValue } from '../../game/chemistry.js';
 import { Crest, Face } from '../graphics.jsx';
 import { showAttr } from '../attrDisplay.js';
 import { M } from '../../game/moneyScale.js';
@@ -611,6 +612,29 @@ export function AchievementsPanel({ state }) {
   );
 }
 
+/** 2.57: a player's strongest and newest partnerships with his team-mates. */
+function PartnershipsList({ state, p, ui }) {
+  const mates = (state.clubs[p.clubId].playerIds || []).filter((id) => id !== p.id && state.players[id]);
+  const links = mates.map((id) => ({ id, v: Math.round(linkValue(state, p.clubId, p.id, id)), g: Math.floor(gamesTogether(state, p.clubId, p.id, id)) }));
+  const best = links.slice().sort((a, b) => b.v - a.v || b.g - a.g).slice(0, 4);
+  const newest = links.filter((l) => l.v < 60).sort((a, b) => a.v - b.v).slice(0, 3);
+  const row = (l) => (
+    <li key={l.id} className="flex items-center gap-2 text-[12.5px]">
+      <button type="button" onClick={() => ui.openPlayer(l.id)} className="min-w-0 flex-1 truncate text-left text-slate-200 hover:text-emerald-300">{state.players[l.id].name}</button>
+      <span className="text-[10.5px] text-slate-500">{l.g} games</span>
+      <span className={`w-8 text-right font-bold tabular-nums ${l.v >= 75 ? 'text-emerald-300' : l.v >= 45 ? 'text-amber-300' : 'text-rose-300'}`}>{l.v}</span>
+    </li>
+  );
+  return (
+    <div className="rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]" data-testid="partnerships">
+      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Partnerships</div>
+      <ul className="space-y-1">{best.map(row)}</ul>
+      {newest.length > 0 && (<><div className="mb-1 mt-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">Still building</div><ul className="space-y-1">{newest.map(row)}</ul></>)}
+      <p className="mt-2 text-[10.5px] leading-snug text-slate-500">Links grow with time together and, faster, with games side by side. Strong links lift the unit they play in.</p>
+    </div>
+  );
+}
+
 /** The hour-by-hour deadline day screen. */
 export function DeadlineDayModal({ state, dispatch, ui, onClose }) {
   const dl = state.deadline;
@@ -1026,7 +1050,10 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
             <AttributesPanel p={p} known={known} k={kn} />
             <RoleSuitabilityList p={p} known={known} />
           </div>
-          <PositionMap p={p} />
+          <div className="space-y-4">
+            <PositionMap p={p} />
+            {p.clubId === state.userClubId && <PartnershipsList state={state} p={p} ui={ui} />}
+          </div>
         </div>
 
         {/* ---- contract · season · profile ---- */}

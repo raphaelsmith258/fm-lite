@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { pruneChemistry, recordGamesTogether } from '../chemistry.js';
 import { facilityLevel } from '../stadium.js';
 import { M } from '../moneyScale.js';
 import { compAfterMatch, compPrize, compWinners, compsSeasonEnd, compsState, drawComps, startComps } from './comps.js';
@@ -1576,6 +1577,7 @@ export const MODULES = [
     slice: { key: 'achievements', defaults: () => ({ unlocked: {}, games: 0 }) },
     onDay(d, ctx) {
       if (ctx.day % 7 !== 6) return;
+      pruneChemistry(d); // 2.57
       const clubs = new Set((d.manager && d.manager.stints ? d.manager.stints : []).map((st) => st.clubId));
       if (clubs.size >= 3) unlockAchievement(d, 'journeyman');
       // 2.55: career milestones.
@@ -1589,6 +1591,7 @@ export const MODULES = [
       if ((mine.playerIds || []).some((id) => d.players[id] && d.players[id].homegrown && d.players[id].ovr >= 80)) unlockAchievement(d, 'academyStar');
     },
     onMatch(d, { match }) {
+      if (match.userSide) recordGamesTogether(d, match); // 2.57: partnerships
       if (!match.userSide || !d.achievements) return;
       const fx = allFixtures(d).find((f) => f.id === match.fixtureId);
       matchAchievements(d, match, fx);

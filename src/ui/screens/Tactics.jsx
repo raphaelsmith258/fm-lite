@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Tactics.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { chemFactor, clubChemistry } from '../../game/chemistry.js';
 import { SecondTeamBar } from '../panels/SecondTeam.jsx';
 import { showAttr, showVal } from '../attrDisplay.js';
 import { FORMATION_HELP, TACTIC_HELP } from '../../game/tacticsHelp.js';
@@ -96,13 +97,34 @@ export function partnership(p, q, slotP, slotQ) {
   return sc;
 }
 
+/** 2.57: team chemistry under the pitch, unit by unit, with the newest partnerships. */
+function ChemistrySummary({ chem, state }) {
+  if (!chem || !chem.pairs.length) return null;
+  const tone = (v) => (v >= 75 ? 'text-emerald-300' : v >= 45 ? 'text-amber-300' : 'text-rose-300');
+  const fx = (v) => { const f = (chemFactor(v) - 1) * 100; return `${f >= 0 ? '+' : ''}${f.toFixed(1)}%`; };
+  const weak = chem.pairs.filter((p) => p.v < 60).sort((a, b) => a.v - b.v).slice(0, 3);
+  const nm = (id) => (state.players[id] ? surname(state.players[id].name) : '?');
+  return (
+    <div className="mt-2 rounded-xl bg-white/[0.03] p-2.5 ring-1 ring-white/[0.06]" data-testid="chemistry">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+        <span className="font-semibold text-slate-200">Chemistry <span className={`text-base font-black tabular-nums ${tone(chem.overall)}`}>{Math.round(chem.overall)}</span></span>
+        {[['Defence', chem.def], ['Midfield', chem.mid], ['Attack', chem.att]].map(([l, v]) => (
+          <span key={l} className="text-slate-400" title={`Effect on ${l.toLowerCase()} in matches`}>{l} <span className={`font-bold tabular-nums ${tone(v)}`}>{Math.round(v)}</span> <span className="text-[10.5px] text-slate-500">{fx(v)}</span></span>
+        ))}
+      </div>
+      {weak.length > 0 && <div className="mt-1 text-[11px] text-slate-400">Newest partnerships: {weak.map((p) => `${nm(p.a)} & ${nm(p.b)} (${Math.round(p.v)})`).join(' · ')}. They grow with every game played side by side.</div>}
+    </div>
+  );
+}
+
 /** Where a formation slot sits on a vertical pitch (attacking upwards), in %. */
 export const pitchPos = (slot) => ({ left: slot.y * 100, top: 6 + (1 - slot.x / 0.8) * 84 });
 
-export function TacticsPitch({ t, club, byId, selected, onSelect, onDropTo }) {
+export function TacticsPitch({ t, club, byId, selected, onSelect, onDropTo, chem }) {
   const slots = FORMATIONS[t.formation];
   const lineup = slots.map((_, i) => t.lineup[i] || null);
-  const links = neighbourPairs(t.formation).map(([i, j]) => ({ i, j, score: partnership(byId[lineup[i]], byId[lineup[j]], slots[i], slots[j]) })).filter((l) => l.score >= 3);
+  // 2.57: real partnerships (the same links the match engine uses).
+  const links = chem ? chem.pairs : [];
   const [over, setOver] = useState(null);
   const shirt = club.primary;
   const ink = club.secondary;
@@ -126,8 +148,8 @@ export function TacticsPitch({ t, club, byId, selected, onSelect, onDropTo }) {
         {links.map((l) => {
           const a = pitchPos(slots[l.i]);
           const b = pitchPos(slots[l.j]);
-          const strong = l.score >= 4;
-          return <line key={`${l.i}-${l.j}`} x1={a.left} y1={a.top} x2={b.left} y2={b.top} stroke={strong ? '#4ade80' : '#fbbf24'} strokeOpacity={strong ? 0.85 : 0.7} strokeWidth={strong ? 0.9 : 0.6} strokeDasharray={strong ? '' : '1.6 1.2'} vectorEffect="non-scaling-stroke" style={{ strokeWidth: strong ? 3 : 2 }} />;
+          const tone = l.v >= 75 ? ['#4ade80', 0.85, 0.9, ''] : l.v >= 45 ? ['#fbbf24', 0.8, 0.7, '2 1.2'] : ['#f87171', 0.85, 0.7, '0.8 1'];
+          return <line key={`${l.i}-${l.j}`} x1={a.left} y1={a.top} x2={b.left} y2={b.top} stroke={tone[0]} strokeOpacity={tone[1]} strokeWidth={tone[2]} strokeDasharray={tone[3]} />;
         })}
       </svg>
       {/* players */}
@@ -370,6 +392,7 @@ export function TacticsTab({ state, dispatch, ui }) {
   const club = getUserClub(state);
   const t = club.tactics;
   const squad = useMemo(() => getSquad(state, club.id).sort(sortByPosition), [state, club.id]);
+  const chem = useMemo(() => clubChemistry(state, club.id, t.formation, FORMATIONS[t.formation].map((_, i) => t.lineup[i] || null)), [state, club.id, t.formation, t.lineup]);
   const byId = useMemo(() => Object.fromEntries(squad.map((p) => [p.id, p])), [squad]);
   const slots = FORMATIONS[t.formation];
   const lineup = slots.map((_, i) => t.lineup[i] || null);
@@ -471,15 +494,17 @@ export function TacticsTab({ state, dispatch, ui }) {
       <div className="space-y-4">
       <SecondTeamBar state={state} dispatch={dispatch} />
       <Panel title={`${t.formation} · ${t.mentality}`} icon={Target} right={<span className="text-xs text-slate-400">XI rating <span className="font-bold text-emerald-300">{avgXI}</span></span>}>
-        <TacticsPitch t={t} club={club} byId={byId} selected={selected} onSelect={setSelected} onDropTo={onDropTo} />
+        <TacticsPitch t={t} club={club} byId={byId} selected={selected} onSelect={setSelected} onDropTo={onDropTo} chem={chem} />
+        <ChemistrySummary chem={chem} state={state} />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-slate-400">
           <span className="flex items-center gap-3">
-            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-5 bg-green-400" /> Strong partnership</span>
-            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-5 border-t-2 border-dashed border-amber-400" /> Good partnership</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-5 bg-green-400" /> Strong link</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-5 border-t-2 border-dashed border-amber-400" /> Building</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-5 border-t-2 border-dotted border-rose-400" /> New</span>
           </span>
           <span className="flex items-center gap-2"><span className="inline-block h-2.5 w-2.5 rounded-full ring-2 ring-emerald-300" /> Natural <span className="inline-block h-2.5 w-2.5 rounded-full ring-2 ring-amber-400" /> Unconvincing <span className="inline-block h-2.5 w-2.5 rounded-full ring-2 ring-rose-500" /> Injured/empty</span>
         </div>
-        <p className="mt-1 text-[11px] text-slate-500">Drag a shirt onto another to swap them, or drag a substitute or reserve onto a shirt. Click a shirt to change the player, role and duty. Partnerships come from shared nationality, playing regularly, being in natural positions, morale and similar age.</p>
+        <p className="mt-1 text-[11px] text-slate-500">Drag a shirt onto another to swap them, or drag a substitute or reserve onto a shirt. Click a shirt to change the player, role and duty. Lines show partnerships: neighbours who have been team-mates longer, and above all played more games side by side, combine better. New links cost a little; strong ones help.</p>
       </Panel>
       <span id="anchor-setpieces" className="block scroll-mt-40" />
       <SetPiecesPanel state={state} dispatch={dispatch} ui={ui} />
