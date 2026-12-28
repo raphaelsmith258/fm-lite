@@ -852,6 +852,10 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Portal → Trophy Cabinet (`screens/Trophies.jsx`): totals (trophies, promotions, achievements, points), a trophy shelf from the manager's stint honours (league trophies bigger, promotions as medals), achievements with tier colours, category and unlocked/locked filters, progress bars where they can be counted.
 - `front/AchievementPopup.jsx`: tiered pop-up with a chime (follows Sound settings); click opens the cabinet. Replaces the plain toast. `TrophyArt` is exported from MomentScene.
 
+### 2.56 — tutorial and help
+- `ui/tutorial/tutorial.js`: content (TOUR steps pointing at `data-tour` targets: nav, continue, messages, budget, search, menu, help; the Getting started CHECKLIST, each step done from the save or screens visited; SCREEN_TIPS for 14 screens) and localStorage `fmlite.tutorial` (per game: tour, checklist, closed, visits; global: tips on/off, screens seen). `markFreshCareer` is called by the new-career flow, so only new careers get the tour and checklist automatically.
+- `ui/tutorial/Tutorial.jsx` (`TutorialHost`, in App): spotlight tour (dim with a cut-out around the real control, keyboard arrows / Esc), Getting started panel (bottom left, collapsible, click a step to go there), screen tips the first time a screen opens (Got it / turn off), and a ? help button (bottom right) with tips for this screen, show/hide checklist, take the tour, tips on/off. Hidden during matches, the title screen, the pre-match window, press conferences and the season review.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

@@ -10,6 +10,7 @@ import { Logo, StadiumBackdrop, TitleScreen } from '../front/TitleScreen.jsx';
 import { Crest } from '../graphics.jsx';
 import { Btn } from '../primitives.jsx';
 import { runInBackground } from '../shell/simClient.js';
+import { markFreshCareer } from '../tutorial/tutorial.js';
 
 const TIPS = [
   'Press the Continue button (or Space) to move to the next event. The game stops for anything that needs you.',
@@ -300,6 +301,7 @@ export function NewGameScreen({ dispatch, notify, cloud }) {
         .then((s) => {
           if (!s) throw new Error('No world was created.');
           if (name.trim()) s.manager = { ...(s.manager || {}), profile: { ...((s.manager && s.manager.profile) || { nation: null, age: 38 }), name: name.trim() } };
+          if (s.meta && s.meta.gameId) markFreshCareer(s.meta.gameId); // 2.56: tour + Getting started for new careers
           dispatch({ type: 'LOAD_STATE', payload: { state: s } });
         })
         .catch((err) => { console.error(err); setError(String(err && err.message ? err.message : err)); setTimeout(() => setStep('manager'), 2500); });

@@ -20,6 +20,7 @@ import { MomentsHost } from '../moments/MomentsHost.jsx';
 import { TitleScreen } from '../front/TitleScreen.jsx';
 import { AchievementPopup } from '../front/AchievementPopup.jsx';
 import { TrophiesTab } from '../screens/Trophies.jsx';
+import { TutorialHost } from '../tutorial/Tutorial.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
 import { ContinentalTab } from '../screens/Continental.jsx';
 import { CompareTray } from '../panels/Compare.jsx';
@@ -1238,25 +1239,25 @@ export function FMNav({ state, dispatch, ui, nav, unread }) {
             <Crest club={club} className="h-9 w-9 drop-shadow"><span className="flex h-8 w-8 items-center justify-center rounded-lg text-[10.5px] font-extrabold shadow-[0_4px_14px_-4px_rgba(0,0,0,0.7)] ring-1 ring-white/20" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</span></Crest>
           </button>
         </div>
-        <nav className="relative flex items-stretch">
+        <nav className="relative flex items-stretch" data-tour="nav">
           {sections.map((s) => (
             <NavDropdown key={s.id} big label={s.label} active={s.id === section.id} items={s.items} current={page.id}
               onPick={(it) => ui.navigate(it.children ? it.children[0].id : it.id)} />
           ))}
         </nav>
         <div className="relative ml-auto flex items-center gap-2 pr-0">
-          <div className="w-40 2xl:w-60"><GlobalSearch state={state} ui={ui} /></div>
+          <div className="w-40 2xl:w-60" data-tour="search"><GlobalSearch state={state} ui={ui} /></div>
           {state.deadline && !state.deadline.done && state.deadline.day === state.calendar.day && ui.openDeadline && (
             <button type="button" onClick={ui.openDeadline} className="flex shrink-0 animate-pulse items-center gap-1.5 rounded-md bg-amber-500 px-2.5 py-1.5 text-[11px] font-black uppercase text-slate-950">
               <Timer className="h-3.5 w-3.5" /> Deadline {String(Math.min(state.deadline.hour, DEADLINE_CLOSE)).padStart(2, '0')}:00
             </button>
           )}
-          <GameMenu actions={ui.saveActions || []} dispatch={dispatch} prefs={ui.prefs} setPrefs={ui.setPrefs} />
+          <div data-tour="menu"><GameMenu actions={ui.saveActions || []} dispatch={dispatch} prefs={ui.prefs} setPrefs={ui.setPrefs} /></div>
           <div className="whitespace-nowrap pl-2 text-right leading-tight">
             <div className="text-[12.5px] font-semibold tabular-nums text-white">{gameDate(state.calendar.season, state.calendar.day)}</div>
             <div className="hidden text-[10.5px] text-white/45 2xl:block">Season {state.calendar.season} · {DIVISION_NAMES[club.division || 1]}</div>
           </div>
-          {primary}
+          <span data-tour="continue" className="flex">{primary}</span>
         </div>
       </div>
       {/* sub-menu bar */}
@@ -1269,10 +1270,10 @@ export function FMNav({ state, dispatch, ui, nav, unread }) {
             className={`rounded-md px-2.5 py-1.5 text-[13px] transition ${page.id === it.id ? 'bg-white/[0.08] font-medium text-white' : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'}`}>{it.label}</button>
         )))}
         <div className="ml-auto flex items-center gap-1.5 py-1">
-          <span className="mr-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/[0.08] px-3 py-1 text-[12px] tabular-nums ring-1 ring-inset ring-emerald-400/15">
+          <span data-tour="budget" className="mr-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/[0.08] px-3 py-1 text-[12px] tabular-nums ring-1 ring-inset ring-emerald-400/15">
             <Wallet className="h-3.5 w-3.5 text-emerald-400" /><span className={club.budget < 0 ? 'font-semibold text-rose-400' : 'font-semibold text-slate-100'}>{formatMoney(club.budget)}</span>
           </span>
-          <button type="button" onClick={() => ui.navigate('portal.messages')} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] text-slate-300 ring-1 ring-inset ring-white/[0.07] transition hover:bg-white/[0.06] hover:text-white">
+          <button type="button" data-tour="messages" onClick={() => ui.navigate('portal.messages')} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] text-slate-300 ring-1 ring-inset ring-white/[0.07] transition hover:bg-white/[0.06] hover:text-white">
             <Mail className="h-3.5 w-3.5" /> Messages{unread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-semibold text-white">{unread}</span>}
           </button>
           <button type="button" onClick={() => ui.navigate('squad.overview')} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] text-slate-300 ring-1 ring-inset ring-white/[0.07] transition hover:bg-white/[0.06] hover:text-white"><Users className="h-3.5 w-3.5" /> First Team</button>
@@ -1690,6 +1691,7 @@ export default function FootballManagerGame() {
       {!liveMatch && <CompareTray state={state} dispatch={dispatch} ui={ui} />}
       <Toast toast={toast} />
       <MomentsHost state={state} blocked={!!liveMatch || busy || titleOpen} ui={ui} />
+      <TutorialHost state={state} tab={tab} navigate={navigate} blocked={!!liveMatch || busy || titleOpen || preMatchOpen || !!state.reviewPending || !!(state.press && state.press.pending)} />
       {achPopup && !liveMatch && !titleOpen && <AchievementPopup key={achPopup.key} achievement={achPopup.a} count={achPopup.count} onClose={() => setAchPopup(null)} onOpen={() => { setAchPopup(null); navigate('portal.trophies'); }} />}
       {titleOpen && !liveMatch && (
         <>
