@@ -34,8 +34,17 @@ jobs:
         if: steps.check.outputs.skip == 'false'
       - run: npm run build
         if: steps.check.outputs.skip == 'false'
-      - name: Build installer and publish the release
+      - name: Build the installer
         if: steps.check.outputs.skip == 'false'
-        run: npx electron-builder --win nsis --x64 --publish always
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Publish the release (installer, blockmap and latest.yml for auto-update)
+        if: steps.check.outputs.skip == 'false'
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=${{ steps.check.outputs.version }}
+          ls release
+          gh release create "v$v" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FM-Lite $v" \
+            --notes "Download FM-Lite-Setup-$v.exe and run it. Installed copies update themselves." \
+            "release/FM-Lite-Setup-$v.exe" "release/FM-Lite-Setup-$v.exe.blockmap" release/latest.yml
