@@ -867,6 +867,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Engine: `createMatch` caches `lu.linkVals` for the matchday squad; `sideMods` turns each unit's chemistry into a multiplier 0.975–1.02 on att / mid / def (with familiarity and captain), recomputed from the players on the pitch, so substitutions count. Applies to full and quick matches, every club.
 - UI: the Tactics pitch lines now show real links (green strong ≥75, amber building, red new < 45) with a chemistry summary (team, units, % effect, newest partnerships); player profiles list best and still-building partnerships; pre-match checks note new partnerships in a unit. League stats unchanged in tests (goals ~2.9–3.0, home wins 43–45%).
 
+### 2.58 — tactical identity
+- `game/identity.js`: a style profile on four axes (possession, pressing, intent, width; 0–100) from mentality, pressing and instructions (`styleProfile`). Your identity (`state.identity = { clubId, prof, strength, history, noted }`) moves 8% towards the style you start each match with; strength +3 when that style is within 15 of your identity, −5 when 30+ away, +1 in between. Starts at 20 for a new manager (40/50 for older saves already mid-career). Style names (Tiki-taka, Gegenpressing, Counter-attacking, Park the bus, Wing play…).
+- Engine: `createMatch` stores your `idProf` / `idStrength` and every side's `startStyle`; `sideMods` multiplies att/mid/def by `identityFactor(prof, strength, live style) / AI_IDENTITY_FACTOR` (other clubs sit at an established 55%, so their strength is unchanged): about −1.9% to +1.6%, fading as your live tactic (in-match changes too) drifts from your identity.
+- After each of your matches the identity learns; inbox notes when a style takes hold (strength 65) or the squad gets confused (≤25); a style snapshot each season. Boards that want attacking football judge your intent every four weeks.
+- Tactics → Identity (`screens/Identity.jsx`): style name, strength, effect now vs playing your style, identity vs current tactic on each axis, board view, season history, and the squad ranked by style fit (`styleFit`: style attributes against the player's own all-round level, plus a little for quality). Player profiles show "Fits your style" (scouted players only).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

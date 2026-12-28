@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { ensureIdentity, learnIdentity, styleName } from '../identity.js';
 import { pruneChemistry, recordGamesTogether } from '../chemistry.js';
 import { facilityLevel } from '../stadium.js';
 import { M } from '../moneyScale.js';
@@ -566,6 +567,36 @@ export function matchAchievements(d, match, fx) {
     if (!isCup) rec[us] = true;
     d.achievements.derby = { [key]: rec };
     if (rec.home && rec.away) A('derbyDouble');
+  }
+}
+
+/* ---------- 2.58: tactical identity ---------- */
+
+function identityAfterMatch(d, match) {
+  const r = learnIdentity(d, match);
+  if (!r) return;
+  const id = d.identity;
+  id.noted = id.noted || {};
+  const key = `${r.name}|${d.calendar.season}`;
+  if (r.after >= 65 && r.before < 65 && !id.noted[key]) {
+    id.noted[key] = true;
+    pushInbox(d, { category: 'board', title: `Your style is taking hold: ${r.name}`, body: `The players are starting to know your ideas by heart. Keep playing this way and they'll get even better at it.\n\nTactics → Identity shows your club's style, how established it is and which players suit it.` });
+  }
+  if (r.after <= 25 && r.before > 25) {
+    pushInbox(d, { category: 'board', title: 'The players are confused', body: 'All the changes of style lately mean the squad no longer knows what you want. Settle on a way of playing and stick with it for a while.' });
+  }
+}
+
+function identityWeekly(d) {
+  const id = ensureIdentity(d);
+  if (!id || !d.board) return;
+  id.week = (id.week || 0) + 1;
+  if (id.week % 4) return;
+  const phil = d.board.philosophy || [];
+  // A board that wants attacking football notices how you play, not only results.
+  if (phil.includes('attack') && id.strength >= 40) {
+    if (id.prof.att >= 62) changeBoard(d, 1, 'attacking style');
+    else if (id.prof.att <= 38) changeBoard(d, -1, 'negative style');
   }
 }
 
@@ -1578,6 +1609,7 @@ export const MODULES = [
     onDay(d, ctx) {
       if (ctx.day % 7 !== 6) return;
       pruneChemistry(d); // 2.57
+      identityWeekly(d); // 2.58
       const clubs = new Set((d.manager && d.manager.stints ? d.manager.stints : []).map((st) => st.clubId));
       if (clubs.size >= 3) unlockAchievement(d, 'journeyman');
       // 2.55: career milestones.
@@ -1592,6 +1624,7 @@ export const MODULES = [
     },
     onMatch(d, { match }) {
       if (match.userSide) recordGamesTogether(d, match); // 2.57: partnerships
+      if (match.userSide) identityAfterMatch(d, match); // 2.58: tactical identity
       if (!match.userSide || !d.achievements) return;
       const fx = allFixtures(d).find((f) => f.id === match.fixtureId);
       matchAchievements(d, match, fx);
@@ -1610,6 +1643,9 @@ export const MODULES = [
       if (row && row.p >= 10 && row.l === 0) unlockAchievement(d, 'invincibles');
       // 2.55
       const season = d.calendar.season;
+      if (d.identity && d.identity.clubId === d.userClubId) { // 2.58: the style each season
+        d.identity.history = [...(d.identity.history || []).filter((h) => h.season !== season), { season, name: styleName(d.identity.prof), strength: Math.round(d.identity.strength), prof: { ...d.identity.prof } }].slice(-15);
+      }
       const ach = d.achievements;
       ach.titles = ach.titles || [];
       if (champs && !ach.titles.includes(season)) ach.titles.push(season);

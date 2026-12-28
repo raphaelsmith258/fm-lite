@@ -1,4 +1,5 @@
 // FM-Lite · game/engine/tactics.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { AI_IDENTITY_FACTOR, identityFactor, styleProfile } from '../identity.js';
 import { CHEM, chemFactor, chemistryOf, pairKey } from '../chemistry.js';
 import { FORMATIONS, NAME_POOLS, PRESSING, divNation } from '../config.js';
 import { AI, ATTR_KEYS, ROLE_WEIGHTS, activeSlots, addRating, autoSelectLineup, effRating, pushEvent, resolveChance } from './match.js';
@@ -291,9 +292,12 @@ export function sideMods(m, side) {
     const ch = chemistryOf(lu.formation, arr, (a, b) => { const v = lu.linkVals[pairKey(a, b)]; return v === undefined ? CHEM.NEW_LINK : v; });
     chF = { def: chemFactor(ch.def), mid: chemFactor(ch.mid), att: chemFactor(ch.att) };
   }
-  mods.att *= famF * capF * chF.att;
-  mods.def *= famF * capF * chF.def;
-  mods.mid *= famF * capF * chF.mid;
+  // 2.58: playing your identity (in-match changes count: drift from it and the bonus fades).
+  // Measured against other clubs' established styles, so their strength is unchanged and only yours moves.
+  const idF = lu.idProf ? identityFactor(lu.idProf, lu.idStrength, styleProfile(lu)) / AI_IDENTITY_FACTOR : 1;
+  mods.att *= famF * capF * chF.att * idF;
+  mods.def *= famF * capF * chF.def * idF;
+  mods.mid *= famF * capF * chF.mid * idF;
   mods.cross = clamp(mods.cross, 0.05, 0.6);
   return mods;
 }

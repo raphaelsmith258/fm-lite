@@ -20,6 +20,7 @@ import { MomentsHost } from '../moments/MomentsHost.jsx';
 import { TitleScreen } from '../front/TitleScreen.jsx';
 import { AchievementPopup } from '../front/AchievementPopup.jsx';
 import { TrophiesTab } from '../screens/Trophies.jsx';
+import { IdentityTab } from '../screens/Identity.jsx';
 import { TutorialHost } from '../tutorial/Tutorial.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
 import { ContinentalTab } from '../screens/Continental.jsx';
@@ -954,6 +955,7 @@ export const NAV_SECTIONS = [
     { id: 'tactics.overview', label: 'Overview', tab: 'tactics' },
     { id: 'tactics.setpieces', label: 'Set Pieces', tab: 'tactics', anchor: 'setpieces' },
     { id: 'tactics.opposition', label: 'Opposition', tab: 'tactics', anchor: 'opposition' },
+    { id: 'tactics.identity', label: 'Identity', tab: 'identity' }, // 2.58
   ] },
   { id: 'recruitment', label: 'Recruitment', items: [
     { id: 'rec.overview', label: 'Overview', tab: 'recruitment' },
@@ -1472,6 +1474,7 @@ export const TABS = [
   { id: 'social', label: 'Social', icon: Mail, Component: SocialTab }, // 2.51
   { id: 'kits', label: 'Kits', icon: Landmark, Component: KitsTab }, // 2.54
   { id: 'trophies', label: 'Trophy Cabinet', icon: Trophy, Component: TrophiesTab }, // 2.55
+  { id: 'identity', label: 'Identity', icon: Shield, Component: IdentityTab }, // 2.58
 ];
 
 export default function FootballManagerGame() {

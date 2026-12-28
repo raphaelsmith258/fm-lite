@@ -1,4 +1,5 @@
 // FM-Lite · game/engine/match.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { ID, styleProfile } from '../identity.js';
 import { linkValue, pairKey } from '../chemistry.js';
 import { designedMatchKits } from '../kits.js';
 import { traitFx } from '../systems/staffplus.js';
@@ -376,6 +377,13 @@ export function createMatch(state, fixture) {
     for (let i = 0; i < ids.length; i += 1) for (let j = i + 1; j < ids.length; j += 1) lu.linkVals[pairKey(ids[i], ids[j])] = Math.round(linkValue(state, lu.clubId, ids[i], ids[j]));
     lu.startSlots = lu.slots.slice();
     lu.startFormation = lu.formation;
+    // 2.58: tactical identity (yours from the save; other clubs have an established style of their own).
+    lu.startStyle = styleProfile(lu);
+    if (lu.isUser) {
+      const id = state.identity && state.identity.clubId === lu.clubId ? state.identity : null;
+      lu.idProf = id ? { ...id.prof } : { ...lu.startStyle };
+      lu.idStrength = id ? id.strength : ID.START;
+    }
   });
   m.pcache = {};
   m.derby = isDerby(state, fixture.homeId, fixture.awayId);

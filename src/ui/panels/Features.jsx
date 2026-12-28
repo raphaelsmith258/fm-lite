@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { identityView, styleFit } from '../../game/identity.js';
 import { gamesTogether, linkValue } from '../../game/chemistry.js';
 import { Crest, Face } from '../graphics.jsx';
 import { showAttr } from '../attrDisplay.js';
@@ -612,6 +613,24 @@ export function AchievementsPanel({ state }) {
   );
 }
 
+/** 2.58: how well a player suits your tactical identity. */
+function StyleFitCard({ state, p }) {
+  const v = identityView(state);
+  const known = p.clubId === state.userClubId || isKnown(state, p);
+  const f = styleFit(p, v.prof, AI);
+  return (
+    <div className="rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]" data-testid="style-fit">
+      <div className="flex items-center justify-between"><span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Fits your style</span><span className="text-[11px] text-slate-500">{v.name}</span></div>
+      {known ? (
+        <div className="mt-1 flex items-center gap-2">
+          <span className={`text-2xl font-black tabular-nums ${f >= 70 ? 'text-emerald-300' : f >= 50 ? 'text-slate-100' : 'text-rose-300'}`}>{f}</span>
+          <span className="text-[12px] text-slate-400">{f >= 75 ? 'Made for how you play' : f >= 60 ? 'A good fit' : f >= 45 ? 'Can adapt' : 'Not suited to your style'}</span>
+        </div>
+      ) : <div className="mt-1 text-[12px] text-slate-500">Scout him to see how well he fits.</div>}
+    </div>
+  );
+}
+
 /** 2.57: a player's strongest and newest partnerships with his team-mates. */
 function PartnershipsList({ state, p, ui }) {
   const mates = (state.clubs[p.clubId].playerIds || []).filter((id) => id !== p.id && state.players[id]);
@@ -1052,6 +1071,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
           </div>
           <div className="space-y-4">
             <PositionMap p={p} />
+            {p.position !== 'GK' && <StyleFitCard state={state} p={p} />}
             {p.clubId === state.userClubId && <PartnershipsList state={state} p={p} ui={ui} />}
           </div>
         </div>
