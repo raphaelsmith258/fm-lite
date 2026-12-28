@@ -14,6 +14,7 @@ import { ManagerTab } from '../screens/Manager.jsx';
 import { SearchTab } from '../screens/Search.jsx';
 import { ReviewTab, SeasonReviewModal } from '../screens/Review.jsx';
 import { DataHubTab } from '../screens/DataHub.jsx';
+import { SocialTab } from '../screens/Social.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
 import { ContinentalTab } from '../screens/Continental.jsx';
 import { CompareTray } from '../panels/Compare.jsx';
@@ -923,6 +924,7 @@ export const NAV_SECTIONS = [
   { id: 'portal', label: 'Portal', items: [
     { id: 'portal.overview', label: 'Overview', tab: 'home' },
     { id: 'portal.messages', label: 'Messages', tab: 'messages' },
+    { id: 'portal.social', label: 'Social', tab: 'social' }, // 2.51
     { id: 'portal.manager', label: 'Manager', tab: 'manager' }, // 2.32
     { id: 'portal.review', label: 'Season Review', tab: 'review' }, // 2.34
     { id: 'portal.competitions', label: 'Competitions', children: [
@@ -1458,6 +1460,7 @@ export const TABS = [
   { id: 'comps', label: 'Other Cups', icon: Medal, Component: CompsTab },
   { id: 'continental', label: 'Continental', icon: Medal, Component: ContinentalTab },
   { id: 'datahub', label: 'Data Hub', icon: Telescope, Component: DataHubTab }, // 2.50
+  { id: 'social', label: 'Social', icon: Mail, Component: SocialTab }, // 2.51
 ];
 
 export default function FootballManagerGame() {

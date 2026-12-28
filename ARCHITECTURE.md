@@ -827,6 +827,10 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `ui/data/hubData.js`: read-only numbers from stored results (`result.xg`, `xp`, `shots`, `possession`, `shotMap`) and `player.stats`. `ui/data/charts.jsx`: SVG `LineChart` (crosshair tooltip, legend) and `ScatterChart` (hover, label placement that never overlaps). Colours: validated dark-mode slots blue `#338ced` / orange `#e76624` / aqua `#00a888`, grey for context.
 - `ShotMap` gained `dense` (smaller dots, goals on top) for whole-season maps.
 
+### 2.51 — Social feed
+- Portal → Social (`screens/Social.jsx`, tab `social`). Fans of each club, a reporter, a transfer insider, a news account, a stats account and a pundit (all fictional) react to the last four weeks: your results (mood follows the score, xG, derbies, thrashings; rival fans join in), shock results and big scorelines in your league, signings (biggest worldwide plus your league), transfer listings as rumours, your own signings judged against your squad, injuries, expiring contracts, board confidence / fan mood (#…ManagerOut or praise), the league leaders, and matchday hype. Score, player and table cards; likes/reposts scale with the club's reputation; Trending and Fan mood panels; filters For you / Your club / League / Transfers.
+- `ui/social/feed.js` (`buildFeed`) derives everything from the save with hashes — nothing stored, no game RNG (test:batch identical). Likes you give are for that visit only.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
