@@ -4,7 +4,7 @@ import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG, DIVISION_NAMES, FACILITIES, TICKET_PRICES, divBelow, divNation, divTier, isTransferWindow, pairedDiv, promotionPlaces, seasonCupDays } from '../config.js';
 import { clubsInDivision } from '../factories.js';
-import { clubDivision, computeTable, cupActive, getNextUserFixture, getRecentResults, getSquad, getUserClub, involves, playingClubId, resultLetter, userDivision, userLoanees, cupName } from '../selectors.js';
+import { allFixtures, clubDivision, computeTable, cupActive, getNextUserFixture, getRecentResults, getSquad, getUserClub, involves, playingClubId, resultLetter, userDivision, userLoanees, cupName } from '../selectors.js';
 import { changeGrudge } from './fun.js';
 import { pushInbox } from './scouting.js';
 import { clamp, formatMoney, gameDate, ordinal, pick, rand, round1k, uid } from '../utils.js';
@@ -134,7 +134,26 @@ export const firstName = (p) => p.name.split(' ')[0];
  * from whatever is topical (form, injuries, players, the table, the window, the fans...). Answer order and the
  * phrasing of most questions vary, so conferences rarely repeat.
  */
+/** 2.56.1: the press conference's own random numbers (never the game's). */
+export function pressRng(seed) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+  let a = h >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const pressDay = (d) => d.calendar.season * 400 + d.calendar.day;
+
 export function buildPressQuestions(d, phase, fixture) {
+  // 2.56.1: the press has its own random numbers (seeded by fixture and day), so conferences never change results.
+  const rnd = pressRng(`${fixture.id}|${phase}|${d.calendar.season}|${d.calendar.day}`);
+  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+  const shuffled = (arr) => arr.map((x) => [rnd(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  // What was asked recently (topic + player), so the same questions and the same players don't keep coming back.
+  d.press.asked = (d.press.asked || []).filter((x) => pressDay(d) - x.t < 120);
+  const askedAgo = (key, pid) => { const hit = d.press.asked.filter((x) => x.k === key && (pid === undefined || x.p === pid)).map((x) => pressDay(d) - x.t); return hit.length ? Math.min(...hit) : Infinity; };
+  const recentPids = new Set(d.press.asked.filter((x) => x.p && pressDay(d) - x.t < 35).map((x) => x.p));
+  /** One of the top candidates, skipping players asked about recently. */
+  const choose = (list, n = 3) => { const fresh = list.filter((p) => !recentPids.has(p.id)); return fresh.length ? fresh[Math.floor(rnd() * Math.min(n, fresh.length))] : null; };
   const club = getUserClub(d);
   const oppId = fixture.homeId === club.id ? fixture.awayId : fixture.homeId;
   const opp = d.clubs[oppId];
@@ -152,110 +171,177 @@ export function buildPressQuestions(d, phase, fixture) {
   const oppPos = computeTable(d, oppDiv).findIndex((r) => r.clubId === opp.id) + 1;
   const strength = (c) => (c.reputation || 50) + ((c.division || 1) === 1 ? 10 : 0);
   const gap = strength(opp) - strength(club); // > 0: they are the bigger club
-  const recent = getRecentResults(d, club.id, 5).map((f) => resultLetter(f, club.id));
+  // Form across all competitions (2.56.1: a cup win now breaks a "games without a win" run).
+  const recent = allFixtures(d).filter((f) => f.result && involves(f, club.id) && (!f.season || f.season === d.calendar.season)).sort((a, b) => b.day - a.day).slice(0, 8).map((f) => resultLetter(f, club.id));
   const streak = (letter) => { let k = 0; for (const r of recent) { if (r === letter) k += 1; else break; } return k; };
   const winless = (() => { let k = 0; for (const r of recent) { if (r !== 'W') k += 1; else break; } return k; })();
   const extras = []; // [weight, () => void]
-  const addExtra = (weight, fn) => extras.push([weight, fn]);
+  /** A topical question. `key` names the topic; `pid` the player it's about. Topics asked lately are much rarer. */
+  let nk = null; // the topic for the next addExtra, set by T()
+  const T = (key, pid) => { nk = [key, pid]; return true; };
+  const addExtra = (weight, fn) => {
+    const [key, pid] = nk || ['misc', undefined];
+    nk = null;
+    const ago = askedAgo(key);
+    const w = weight * (ago < 10 ? 0.08 : ago < 25 ? 0.3 : ago < 50 ? 0.7 : 1);
+    extras.push([w, fn, key, pid]);
+  };
   const runExtras = (count) => {
     let pool = extras.slice();
     for (let k = 0; k < count && pool.length; k += 1) {
       const total = pool.reduce((t, [w]) => t + w, 0);
-      let r = Math.random() * total;
+      let r = rnd() * total;
       const idx = pool.findIndex(([w]) => (r -= w) <= 0);
       const chosen = pool[idx >= 0 ? idx : 0];
       chosen[1]();
-      pool = pool.filter((x) => x !== chosen);
+      d.press.asked.push({ k: chosen[2], p: chosen[3], t: pressDay(d) });
+      pool = pool.filter((x) => x !== chosen && x[2] !== chosen[2]);
     }
+    if (d.press.asked.length > 60) d.press.asked = d.press.asked.slice(-60);
   };
 
   // ---------- topical extras shared by both phases ----------
-  const unhappy = squad.filter((p) => p.contract.status !== 'content' || p.morale < 40).sort((a, b) => b.ovr - a.ovr)[0];
-  if (unhappy) addExtra(3, () => q(pick([`There are reports ${unhappy.name} is unsettled. Will he stay?`, `Is ${unhappy.name} unhappy at the club?`, `Rumours say ${unhappy.name} wants out. Your response?`]), [
+  const unhappy = choose(squad.filter((p) => p.contract.status !== 'content' || p.morale < 40).sort((a, b) => b.ovr - a.ovr));
+  if (unhappy && T('unhappy', unhappy.id)) addExtra(3, () => q(pick([`There are reports ${unhappy.name} is unsettled. Will he stay?`, `Is ${unhappy.name} unhappy at the club?`, `Rumours say ${unhappy.name} wants out. Your response?`]), [
     A("He's a big part of our plans and he knows it.", 'Supportive', `${firstName(unhappy)}'s morale up`, { player: { pid: unhappy.id, delta: 7 } }),
     A('No player is bigger than this club.', 'Firm', `Board approves; ${firstName(unhappy)} upset`, { player: { pid: unhappy.id, delta: -6 }, board: 2 }),
     A("I don't discuss individual players.", 'Calm', 'No real effect'),
     A("We'll sit down and talk. My door is always open.", 'Diplomatic', `Small lift for ${firstName(unhappy)}`, { player: { pid: unhappy.id, delta: 3 } }),
   ]));
-  const inForm = squad.filter((p) => p.ratingCount >= 3 && p.avgRating >= 7).sort((a, b) => b.avgRating - a.avgRating)[0];
-  if (inForm) addExtra(2, () => q(pick([`${inForm.name} has been excellent lately (${inForm.avgRating.toFixed(2)} average). Can he keep it up?`, `Is ${inForm.name} the best player in the league right now?`, `${inForm.name} is in great form. Are bigger clubs going to come calling?`]), [
+  const inForm = choose(squad.filter((p) => p.ratingCount >= 3 && p.avgRating >= 7).sort((a, b) => b.avgRating - a.avgRating));
+  if (inForm && T('inForm', inForm.id)) addExtra(2, () => q(pick([`${inForm.name} has been excellent lately (${inForm.avgRating.toFixed(2)} average). Can he keep it up?`, `Is ${inForm.name} the best player in the league right now?`, `${inForm.name} is in great form. Are bigger clubs going to come calling?`]), [
     A("He's been outstanding and deserves the praise.", 'Praise', `${firstName(inForm)}'s morale up`, { player: { pid: inForm.id, delta: 6 } }),
     A('He can still do a lot better.', 'Challenge', 'Slight dip for him, squad stays hungry', { player: { pid: inForm.id, delta: -2 }, squad: 1 }),
     A("It's a team game. Everyone plays their part.", 'Calm', 'Small squad boost', { squad: 1 }),
   ]));
-  const topScorer = squad.filter((p) => p.stats.goals >= 3).sort((a, b) => b.stats.goals - a.stats.goals)[0];
-  if (topScorer) addExtra(1.5, () => q(`${topScorer.name} has ${topScorer.stats.goals} league goals already. How many can he get this season?`, [
+  const topScorer = choose(squad.filter((p) => p.stats.goals >= 3).sort((a, b) => b.stats.goals - a.stats.goals), 2);
+  if (topScorer && T('scorer', topScorer.id)) addExtra(1.5, () => q(`${topScorer.name} has ${topScorer.stats.goals} league goals already. How many can he get this season?`, [
     A("He'll be top scorer if he keeps this up.", 'Bold', `${firstName(topScorer)} buzzing; fans excited`, { player: { pid: topScorer.id, delta: 5 }, fans: 0.03 }),
     A("Goals come from the whole team's work.", 'Team-first', 'Small squad boost', { squad: 1 }),
     A("I won't put a number on it. No pressure on him.", 'Protective', `Small lift for ${firstName(topScorer)}`, { player: { pid: topScorer.id, delta: 2 } }),
   ]));
   const injured = squad.filter((p) => p.injuryDays > 0);
-  if (injured.length >= 3) addExtra(2.5, () => q(`You have ${injured.length} players injured. Is the squad stretched too thin?`, [
+  if (injured.length >= 3 && T('injuries')) addExtra(2.5, () => q(`You have ${injured.length} players injured. Is the squad stretched too thin?`, [
     A("It's a chance for others to step up.", 'Positive', 'Squad morale up', { squad: 2 }),
     A('We need more bodies. I will be speaking to the board.', 'Demanding', 'Board a little irritated', { board: -1, squad: 1 }),
     A('Injuries are part of football. No excuses.', 'Stoic', 'Board approves', { board: 1 }),
   ]));
   const kids = squad.filter((p) => p.age <= 20 && (club.tactics.lineup.includes(p.id) || p.stats.apps >= 2));
-  if (kids.length) {
-    const kid = pick(kids);
+  if (kids.length && kids.some((p) => !recentPids.has(p.id))) {
+    const kid = choose(shuffled(kids), kids.length);
+    T('kid', kid.id);
     addExtra(2, () => q(pick([`${kid.name} is only ${kid.age}. How good can he become?`, `Young ${kid.name} has broken into the side. What makes him special?`]), [
       A('The sky is the limit for him.', 'Hype', `${firstName(kid)} thrilled, but expectations rise`, { player: { pid: kid.id, delta: 6 }, fans: 0.03 }),
       A("He has to keep working. It's early days.", 'Cautious', 'Board likes the patience', { player: { pid: kid.id, delta: 1 }, board: 1 }),
       A('Our academy is producing real talent.', 'Proud', 'Fans and board both pleased', { fans: 0.04, board: 1 }),
     ]));
   }
-  const loanStar = userLoanees(d).filter((p) => p.ratingCount >= 3).sort((a, b) => b.avgRating - a.avgRating)[0];
-  if (loanStar) addExtra(1.5, () => q(`${loanStar.name} is impressing on loan at ${d.clubs[loanStar.loan.toClubId].name}. Will he get a chance here?`, [
+  const loanStar = choose(userLoanees(d).filter((p) => p.ratingCount >= 3).sort((a, b) => b.avgRating - a.avgRating));
+  if (loanStar && T('loan', loanStar.id)) addExtra(1.5, () => q(`${loanStar.name} is impressing on loan at ${d.clubs[loanStar.loan.toClubId].name}. Will he get a chance here?`, [
     A("Absolutely. He's coming back to play for us.", 'Promising', `${firstName(loanStar)}'s morale up`, { player: { pid: loanStar.id, delta: 6 } }),
     A("He has to prove himself, like everyone else.", 'Demanding', 'Squad stays competitive', { squad: 1 }),
     A("The loan is doing exactly what we hoped.", 'Calm', 'Board pleased', { board: 1 }),
   ]));
-  const expiring = squad.filter((p) => p.contractYears <= 1 && p.ovr >= 60).sort((a, b) => b.ovr - a.ovr)[0];
-  if (expiring) addExtra(1.5, () => q(`${expiring.name}'s contract is running down. Will he sign a new deal?`, [
+  const expiring = choose(squad.filter((p) => p.contractYears <= 1 && p.ovr >= 60).sort((a, b) => b.ovr - a.ovr));
+  if (expiring && T('contract', expiring.id)) addExtra(1.5, () => q(`${expiring.name}'s contract is running down. Will he sign a new deal?`, [
     A("We want him to stay. Talks will happen.", 'Committed', `${firstName(expiring)} feels wanted`, { player: { pid: expiring.id, delta: 5 } }),
     A("We'll see. Nobody is guaranteed a contract.", 'Hard-nosed', `Board approves; ${firstName(expiring)} unsettled`, { player: { pid: expiring.id, delta: -4 }, board: 1 }),
     A("That's between me, the player and his agent.", 'Private', 'No real effect'),
   ]));
-  if (isTransferWindow(d.calendar.day)) addExtra(1.5, () => q(pick(['The transfer window is open. Will you be busy?', 'Are you planning any signings this window?', 'Fans want new faces. Will they get them?']), [
+  if (isTransferWindow(d.calendar.day) && T('window')) addExtra(1.5, () => q(pick(['The transfer window is open. Will you be busy?', 'Are you planning any signings this window?', 'Fans want new faces. Will they get them?']), [
     A("We're working on a couple of targets.", 'Ambitious', 'Fans excited; some players worry about their place', { fans: 0.05, squad: -1 }),
     A("I'm happy with the group I have.", 'Loyal', 'Squad morale up', { squad: 2 }),
     A("Only if the right player at the right price comes along.", 'Prudent', 'Board approves', { board: 2 }),
   ]));
-  if (d.board.confidence < 35) addExtra(3, () => q(pick(['The board is said to be losing patience. Are you worried about your job?', 'There is talk you are under pressure. How do you respond?']), [
+  if (d.board.confidence < 35 && T('pressure')) addExtra(3, () => q(pick(['The board is said to be losing patience. Are you worried about your job?', 'There is talk you are under pressure. How do you respond?']), [
     A("I'm the right man for this job. Results will come.", 'Defiant', 'Squad lifted, board unconvinced', { squad: 2, board: -1 }),
     A("I understand the frustration. We must improve, starting now.", 'Humble', 'Board steadied', { board: 3 }),
     A("I only focus on what I can control.", 'Calm', 'No real effect'),
   ]));
-  if (home) addExtra(1, () => q(pick(['Any message for the supporters?', 'How important is the home crowd to this team?']), [
+  if (home && T('crowd')) addExtra(1, () => q(pick(['Any message for the supporters?', 'How important is the home crowd to this team?']), [
     A("Get behind us. Make this place a fortress.", 'Rallying', 'Bigger crowds at home games', { fans: 0.07 }),
     A("They pay their money and deserve a team that gives everything.", 'Respectful', 'Fans pleased, squad focused', { fans: 0.04, squad: 1 }),
     A("Ticket prices are the board's business, not mine.", 'Blunt', 'Fans unimpressed; board appreciates it', { fans: -0.04, board: 1 }),
   ]));
-  if (!isCup && ourPos === 1 && d.fixtures.some((f) => f.result && involves(f, club.id))) addExtra(2, () => q(divTier(div) === 1 ? 'You are top of the league. Are you title favourites now?' : `You lead ${DIVISION_NAMES[div]}. Is promotion a formality?`, [
+  if (!isCup && ourPos === 1 && d.fixtures.some((f) => f.result && involves(f, club.id)) && T('top')) addExtra(2, () => q(divTier(div) === 1 ? 'You are top of the league. Are you title favourites now?' : `You lead ${DIVISION_NAMES[div]}. Is promotion a formality?`, [
     A("We're top on merit. We'll take some stopping.", 'Bold', 'Squad buzzing; board expects a lot', { squad: 3, board: -1 }),
     A("It means nothing until the last day.", 'Grounded', 'Board approves', { board: 2 }),
     A("Ask me again in May.", 'Witty', 'Small squad boost', { squad: 1 }),
   ]));
-  if (!isCup && n && divBelow(div) && clubsInDivision(d, divBelow(div)).length && ourPos > n - promotionPlaces(n, clubsInDivision(d, divBelow(div)).length) - 1) addExtra(2.5, () => q('You are in a relegation fight. Can you stay up?', [
+  if (!isCup && n && divBelow(div) && clubsInDivision(d, divBelow(div)).length && ourPos > n - promotionPlaces(n, clubsInDivision(d, divBelow(div)).length) - 1 && T('relegation')) addExtra(2.5, () => q('You are in a relegation fight. Can you stay up?', [
     A("We have more than enough quality to stay up.", 'Confident', 'Squad lifted', { squad: 3 }),
     A("It'll be a battle. We need everyone together, fans included.", 'Rallying', 'Fans and squad lifted a little', { squad: 1, fans: 0.04 }),
     A("I'm not looking at the table yet.", 'Evasive', 'Board unimpressed', { board: -1 }),
   ]));
-  if (streak('W') >= 3) addExtra(2.5, () => q(`That's ${streak('W')} wins in a row. What's behind this run?`, [
+  if (streak('W') >= 3 && T('winRun')) addExtra(2.5, () => q(`That's ${streak('W')} wins in a row. What's behind this run?`, [
     A("Hard work on the training ground. The lads deserve it.", 'Praise', 'Squad morale up', { squad: 2 }),
     A("We haven't won anything yet. Keep your feet on the ground.", 'Grounded', 'Board likes it', { board: 2 }),
     A("Momentum. Right now we believe we can beat anyone.", 'Confident', 'Squad buzzing; fans too', { squad: 2, fans: 0.03 }),
   ]));
-  if (winless >= 3) addExtra(3, () => q(`That's ${winless} games without a win. What has gone wrong?`, [
+  if (winless >= 3 && T('winless')) addExtra(3, () => q(`That's ${winless} games without a win. What has gone wrong?`, [
     A("The performances have been better than the results.", 'Defensive', 'Squad backed; board sceptical', { squad: 2, board: -1 }),
     A("We've not been good enough. That has to change now.", 'Honest', 'Board approves; squad stung', { board: 2, squad: -1 }),
     A("A bit of luck and it turns. I've seen it before.", 'Calm', 'No real effect'),
   ]));
-  if (Math.random() < 0.25) addExtra(1, () => q(pick(['What do you make of the standard of refereeing this season?', 'Should the league bring in video replays?']), [
+  if (rnd() < 0.25 && T('referees')) addExtra(1, () => q(pick(['What do you make of the standard of refereeing this season?', 'Should the league bring in video replays?']), [
     A("Referees have a tough job. I support them.", 'Diplomatic', 'Board approves', { board: 1 }),
     A("Some of the decisions have been a disgrace.", 'Outspoken', `Squad likes it, but a ${formatMoney(M(10000))} fine`, { squad: 1, fine: M(10000) }),
     A("Not my department.", 'Calm', 'No real effect'),
   ]));
+
+  // ---------- 2.56.1: more topics ----------
+  const dayIdx = (season, day) => season * 400 + day;
+  const nowIdx = dayIdx(d.calendar.season, d.calendar.day);
+  const newSigning = choose(squad.filter((p) => p.lastTransfer && dayIdx(p.lastTransfer.season, p.lastTransfer.day) > nowIdx - 70 && p.stats.apps >= 1).sort((a, b) => b.ovr - a.ovr), 2);
+  if (newSigning && T('newSigning', newSigning.id)) addExtra(2, () => q(pick([`How is ${newSigning.name} settling in?`, `${newSigning.name} has only just arrived. Happy with what you've seen?`, `Has ${newSigning.name} been worth the money so far?`]), [
+    A("He's fitted in brilliantly. Great character.", 'Praise', `${firstName(newSigning)} feels at home`, { player: { pid: newSigning.id, delta: 5 } }),
+    A('It takes time in a new country and a new team. Be patient.', 'Patient', 'Small lift for him', { player: { pid: newSigning.id, delta: 2 } }),
+    A('He knows he has to show more.', 'Demanding', `${firstName(newSigning)} stung; board likes it`, { player: { pid: newSigning.id, delta: -3 }, board: 1 }),
+  ]));
+  const best11 = squad.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 11);
+  const dropped = choose(best11.filter((p) => (p.benchStreak || 0) >= 3 && p.injuryDays <= 0));
+  if (dropped && T('dropped', dropped.id)) addExtra(2.5, () => q(pick([`${dropped.name} has been left out for ${dropped.benchStreak} games. Why?`, `Is there a problem between you and ${dropped.name}?`, `Fans are asking where ${dropped.name} is. What's the story?`]), [
+    A("He'll get his chance. Everyone has to fight for a place.", 'Fair', `Small lift for ${firstName(dropped)}`, { player: { pid: dropped.id, delta: 3 } }),
+    A('Others are playing better right now. Simple as that.', 'Honest', `${firstName(dropped)} upset; squad stays sharp`, { player: { pid: dropped.id, delta: -4 }, squad: 1 }),
+    A("He's an important player and he'll be back in soon.", 'Reassuring', `${firstName(dropped)} reassured`, { player: { pid: dropped.id, delta: 5 } }),
+  ]));
+  const capt = club.tactics && club.tactics.captain ? d.players[club.tactics.captain] : null;
+  if (capt && capt.clubId === club.id && rnd() < 0.35 && T('captain', capt.id)) addExtra(1, () => q(pick([`What does ${capt.name} bring as captain?`, `How important is ${capt.name} in the dressing room?`]), [
+    A("He's a leader. The others follow him.", 'Praise', `${firstName(capt)} proud; squad united`, { player: { pid: capt.id, delta: 4 }, squad: 1 }),
+    A('Everyone has to lead, not just the man with the armband.', 'Team-first', 'Small squad boost', { squad: 1 }),
+  ]));
+  const lastFew = allFixtures(d).filter((f) => f.result && involves(f, club.id) && (!f.season || f.season === d.calendar.season) && f.day > d.calendar.day - 8).length;
+  if (lastFew >= 3 && rnd() < 0.6 && T('fixtures')) addExtra(1.2, () => q(pick([`That's ${lastFew} games in a week or so. Are the players tired?`, 'The fixtures are piling up. Will you rotate?']), [
+    A("We'll rotate. Fresh legs matter now.", 'Rotation', 'Fringe players lifted', { squad: 1 }),
+    A('Tired? These are professionals. No excuses.', 'Hard', 'Board approves', { board: 1 }),
+    A("The schedule isn't fair, but we'll cope.", 'Moan', 'Squad likes it; the league less so', { squad: 1, board: -1 }),
+  ]));
+  const cleanRun = (() => { let k = 0; for (const f of allFixtures(d).filter((x) => x.result && involves(x, club.id)).sort((a, b) => b.day - a.day)) { if ((f.homeId === club.id ? f.result.away : f.result.home) === 0) k += 1; else break; } return k; })();
+  if (cleanRun >= 3 && T('cleanRun')) addExtra(2, () => q(`${cleanRun} clean sheets in a row. What's the secret at the back?`, [
+    A('Hard work from the front. Everybody defends.', 'Team-first', 'Squad morale up', { squad: 2 }),
+    A('Our back line and keeper have been superb.', 'Praise', 'Squad morale up', { squad: 2 }),
+    A("Clean sheets don't win games. We need goals too.", 'Demanding', 'Board approves', { board: 1 }),
+  ]));
+  const rival = club.rival ? d.clubs[club.rival] : null;
+  const rivalPos = rival ? computeTable(d, clubDivision(d, rival.id)).findIndex((r0) => r0.clubId === rival.id) + 1 : 0;
+  if (rival && rivalPos && clubDivision(d, rival.id) === div && ourPos && rnd() < 0.5 && T('rival')) addExtra(1.2, () => q(`${rival.name} are ${ordinal(rivalPos)}, you're ${ordinal(ourPos)}. Who finishes higher?`, [
+    A(ourPos < rivalPos ? "Us. And it's staying that way." : "Us. We'll be above them by May.", 'Bold', 'Fans love it; squad fired up', { fans: 0.05, squad: 1 }),
+    A("I don't look at them. We worry about ourselves.", 'Calm', 'Board approves', { board: 1 }),
+  ]));
+  const target = d.board && d.board.target && d.board.target.text;
+  if (target && rnd() < 0.25 && T('target')) addExtra(1, () => q(`The board wants you to ${target}. Is that realistic?`, [
+    A("Absolutely. That's the minimum.", 'Confident', 'Squad lifted; board expects it', { squad: 2 }),
+    A("It's a big ask, but we'll give it everything.", 'Honest', 'Board appreciates the honesty', { board: 1 }),
+    A("Targets are for the board. I focus on the next game.", 'Evasive', 'No real effect'),
+  ]));
+  if (phase === 'pre') {
+    const oppStar = getSquad(d, opp.id).filter((p) => p.injuryDays <= 0).sort((a, b) => b.ovr - a.ovr)[0];
+    if (oppStar && T('oppStar', oppStar.id)) addExtra(1.8, () => q(pick([`How do you stop ${oppStar.name}?`, `${oppStar.name} is ${opp.name}'s main threat. Any special plans for him?`]), [
+      A("We'll have a plan for him. He won't get much space.", 'Focused', 'Squad focused', { squad: 1 }),
+      A('We worry about our own game, not one player.', 'Calm', 'No real effect'),
+      A(`He's a top player, but so are mine.`, 'Confident', 'Squad lifted', { squad: 2 }),
+    ]));
+  }
 
   if (phase === 'pre' && d.rivals && d.rivals.taunt && d.rivals.taunt.fixtureId === fixture.id && d.rivals.taunt.quote && opp.manager) {
     const mgr = opp.manager;
@@ -311,7 +397,7 @@ export function buildPressQuestions(d, phase, fixture) {
         A('We focus on ourselves, not the opposition.', 'Calm', 'No real effect'),
       ]);
     }
-    runExtras(Math.random() < 0.5 ? 1 : 2);
+    runExtras(rnd() < 0.5 ? 1 : 2);
     return qs;
   }
 
@@ -401,13 +487,13 @@ export function buildPressQuestions(d, phase, fixture) {
 
   // ---------- post-match extras ----------
   const motm = r.motm && d.players[r.motm.pid] && d.players[r.motm.pid].clubId === club.id ? d.players[r.motm.pid] : null;
-  if (motm) addExtra(3, () => q(pick([`${motm.name} was named man of the match (${r.motm.rating.toFixed(1)}). Your thoughts?`, `What a game from ${motm.name}. How would you rate him?`]), [
+  if (motm && T('motm', motm.id)) addExtra(3, () => q(pick([`${motm.name} was named man of the match (${r.motm.rating.toFixed(1)}). Your thoughts?`, `What a game from ${motm.name}. How would you rate him?`]), [
     A('Outstanding. He thoroughly deserved it.', 'Praise', `${firstName(motm)}'s morale up`, { player: { pid: motm.id, delta: 5 } }),
     A("That's the standard we expect from him.", 'Demanding', 'Small boost for him, board approves', { player: { pid: motm.id, delta: 2 }, board: 1 }),
     A("Nice, but there were eleven heroes out there.", 'Team-first', 'Small squad boost', { squad: 1 }),
   ]));
   const theirMotm = r.motm && d.players[r.motm.pid] && d.players[r.motm.pid].clubId === opp.id ? d.players[r.motm.pid] : null;
-  if (theirMotm) addExtra(1.5, () => q(`${theirMotm.name} caused you all sorts of problems. Would you like him in your side?`, [
+  if (theirMotm && T('theirMotm')) addExtra(1.5, () => q(`${theirMotm.name} caused you all sorts of problems. Would you like him in your side?`, [
     A("Any manager would. He's a fine player.", 'Gracious', 'Your players feel a bit slighted', { squad: -1 }),
     A("I'm happy with the players I have.", 'Loyal', 'Squad morale up', { squad: 2 }),
     A("We'll keep an eye on him.", 'Coy', 'Fans intrigued', { fans: 0.02 }),
@@ -418,6 +504,7 @@ export function buildPressQuestions(d, phase, fixture) {
   const multi = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
   if (multi && multi[1] >= 2 && d.players[multi[0]]) {
     const sc = d.players[multi[0]];
+    T('brace', sc.id);
     addExtra(3, () => q(multi[1] >= 3 ? `A hat-trick for ${sc.name}! Does he keep the match ball?` : `Two goals for ${sc.name}. Is he your most important player?`, [
       A("He's a natural finisher. Brilliant.", 'Praise', `${firstName(sc)}'s morale up`, { player: { pid: sc.id, delta: 6 } }),
       A('The service he got made it easy.', 'Team-first', 'Small squad boost', { squad: 1 }),
@@ -425,12 +512,12 @@ export function buildPressQuestions(d, phase, fixture) {
     ]));
   }
   const kidScorer = ourGoals.map((g) => d.players[g.pid]).find((p) => p && p.age <= 20);
-  if (kidScorer) addExtra(2.5, () => q(`A goal for ${kidScorer.age}-year-old ${kidScorer.name}. Is he ready to start every week?`, [
+  if (kidScorer && T('kidGoal', kidScorer.id)) addExtra(2.5, () => q(`A goal for ${kidScorer.age}-year-old ${kidScorer.name}. Is he ready to start every week?`, [
     A("He's earned his place. He'll play.", 'Backing', `${firstName(kidScorer)} thrilled`, { player: { pid: kidScorer.id, delta: 7 } }),
     A("We'll manage him carefully.", 'Cautious', 'Board likes the patience', { board: 1, player: { pid: kidScorer.id, delta: 1 } }),
     A('Proof our academy is working.', 'Proud', 'Fans and board pleased', { fans: 0.04, board: 1 }),
   ]));
-  if (r.pens) addExtra(3, () => q(won ? 'Through on penalties. Do you practise them?' : 'Out on penalties. Is a shootout just a lottery?', [
+  if (r.pens && T('pens')) addExtra(3, () => q(won ? 'Through on penalties. Do you practise them?' : 'Out on penalties. Is a shootout just a lottery?', [
     A(won ? "Every day. That was no accident." : "No. We practise them, and we'll practise more.", 'Professional', 'Board approves', { board: 1 }),
     A(won ? 'Nerves of steel from the lads. Proud of them.' : 'Nobody should blame the takers. They were brave.', 'Supportive', 'Squad morale up', { squad: 2 }),
     A(won ? 'We rode our luck tonight.' : 'Pure lottery. Nothing more to say.', 'Shrug', 'No real effect'),
@@ -438,13 +525,14 @@ export function buildPressQuestions(d, phase, fixture) {
   const next = getNextUserFixture(d);
   if (next && next.id !== fixture.id) {
     const nOpp = d.clubs[next.homeId === club.id ? next.awayId : next.homeId];
+    T('next');
     addExtra(1, () => q(`Next up is ${nOpp.name}${next.competition ? ` in the ${next.compName || cupName(d)}` : ''}. Thinking about that yet?`, [
       A("We'll enjoy tonight, then switch on tomorrow.", 'Relaxed', 'Small squad boost', { squad: 1 }),
       A("Already. Preparation started the moment the whistle went.", 'Driven', 'Board impressed', { board: 1 }),
       A(`${nOpp.name} will be tough. We respect them.`, 'Respectful', 'No real effect'),
     ]));
   }
-  runExtras(Math.random() < 0.45 ? 1 : 2);
+  runExtras(rnd() < 0.45 ? 1 : 2);
   return qs;
 }
 

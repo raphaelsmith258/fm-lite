@@ -856,6 +856,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `ui/tutorial/tutorial.js`: content (TOUR steps pointing at `data-tour` targets: nav, continue, messages, budget, search, menu, help; the Getting started CHECKLIST, each step done from the save or screens visited; SCREEN_TIPS for 14 screens) and localStorage `fmlite.tutorial` (per game: tour, checklist, closed, visits; global: tips on/off, screens seen). `markFreshCareer` is called by the new-career flow, so only new careers get the tour and checklist automatically.
 - `ui/tutorial/Tutorial.jsx` (`TutorialHost`, in App): spotlight tour (dim with a cut-out around the real control, keyboard arrows / Esc), Getting started panel (bottom left, collapsible, click a step to go there), screen tips the first time a screen opens (Got it / turn off), and a ? help button (bottom right) with tips for this screen, show/hide checklist, take the tour, tips on/off. Hidden during matches, the title screen, the pre-match window, press conferences and the season review.
 
+### 2.56.1 — press conferences
+- `buildPressQuestions` remembers what it asked (`press.asked`: topic, player, day; kept 120 days). Topics asked in the last 10 / 25 / 50 days are much rarer, one topic per conference, and player questions rotate among the top candidates while skipping anyone asked about in the last 35 days (before, the top player for each topic was picked every time).
+- Form questions ("X games without a win", "X wins in a row") count all competitions this season, so a cup win breaks a winless run.
+- New topics: a new signing settling in, a first-teamer left out, the captain, fixture congestion, a clean-sheet run, the rivals' league position, the board's target, and (pre-match) the opponent's best player.
+- The press uses its own seeded random numbers (`pressRng`, from fixture, phase and day), never the game's, so conferences can't change results. Fingerprint baseline moved to RESULTS 91193b483f65e21d / FINGERPRINT 342a29d7dd89a9e9 for that reason.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
