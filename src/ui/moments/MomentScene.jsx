@@ -18,9 +18,9 @@ const CSS = `
 `;
 
 /** An original trophy drawing (generic cup). */
-function TrophyArt({ big = false }) {
+export function TrophyArt({ big = false, className = null }) {
   return (
-    <svg viewBox="0 0 200 260" className={big ? 'h-56 w-44 sm:h-72 sm:w-56' : 'h-48 w-36 sm:h-60 sm:w-48'} aria-hidden="true">
+    <svg viewBox="0 0 200 260" className={className || (big ? 'h-56 w-44 sm:h-72 sm:w-56' : 'h-48 w-36 sm:h-60 sm:w-48')} aria-hidden="true">
       <defs>
         <linearGradient id="fmmGold" x1="0" x2="1"><stop offset="0" stopColor="#8a6416" /><stop offset=".35" stopColor="#f8d66d" /><stop offset=".55" stopColor="#fff3c0" /><stop offset=".75" stopColor="#e0b13a" /><stop offset="1" stopColor="#7a5510" /></linearGradient>
         <linearGradient id="fmmBase" x1="0" x2="1"><stop offset="0" stopColor="#1f2937" /><stop offset=".5" stopColor="#4b5563" /><stop offset="1" stopColor="#111827" /></linearGradient>

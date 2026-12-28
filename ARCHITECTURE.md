@@ -847,6 +847,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `engine/match.js` `matchKits` uses `designedMatchKits` only when a club has `kits` (only yours can), so other matches are exactly as before. Reducer: `SET_KITS { kits }`, `RESET_KITS`. Display only (test:batch identical).
 - Club → Kits (`screens/Kits.jsx`): home / away / third, pattern gallery, collar, colour swatches (club colours + common) and a colour picker per part, swap, reset, a next-match clash preview, Save. `ui/kits/KitArt.jsx`: SVG kit (shirt, or full with shorts and socks), `paintTokenPattern` for the 2D tokens, `shirtCanvas` for 3D shirt textures (cached CanvasTextures; shorts and socks colours too). The pre-match window shows both teams' match kits.
 
+### 2.55 — achievements and Trophy Cabinet
+- `systems/fun.js`: every achievement now has `tier` (bronze 10 / silver 25 / gold 50 / platinum 100 points) and `cat` (matches, seasons, trophies, transfers, squad, career). 22 new ones (51 in all): Magnificent Seven, Goal Fest, Super Sub, Unstoppable (10 league wins in a row), Iron Curtain (20 clean sheets), Goal Machine (90 league goals), Fortress (unbeaten at home), Golden Boot, Pride of the Academy (homegrown 80 OVR), League Cup / Super Cup / continental / world wins (checked after each match from `comps`), Treble, Back to Back, Dynasty (5 titles; `achievements.titles` keeps title seasons), Silverware Collector, Rocket Ride, In It for the Long Haul, Veteran (300), Legend (600), World Class (reputation 90).
+- Portal → Trophy Cabinet (`screens/Trophies.jsx`): totals (trophies, promotions, achievements, points), a trophy shelf from the manager's stint honours (league trophies bigger, promotions as medals), achievements with tier colours, category and unlocked/locked filters, progress bars where they can be counted.
+- `front/AchievementPopup.jsx`: tiered pop-up with a chime (follows Sound settings); click opens the cabinet. Replaces the plain toast. `TrophyArt` is exported from MomentScene.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

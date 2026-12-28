@@ -8,7 +8,7 @@ import { NeedsAWordPanel, TeamMeetingPanel, TrustOverview } from './Talks.jsx';
 import { trustLabel, trustOf } from '../../game/systems/talks.js';
 import { KNOW, knowledgeLabel, knowledgeOf } from '../../game/systems/knowledge.js';
 import { scoutFit, scoutMeta, singleDays } from '../../game/systems/scouting.js';
-import { Activity, ArrowLeftRight, Repeat, ArrowUp, Award, BookmarkPlus, Briefcase, Building2, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Crown, Dumbbell, FileSignature, Flag, Flame, GitCompare, Globe, GraduationCap, Handshake, Heart, HeartPulse, Landmark, Lock, Mail, Medal, MessageSquare, Mic, Newspaper, Plane, RotateCcw, Shield, ShieldCheck, Sparkles, Sprout, Star, Stethoscope, Swords, Tag, Target, Telescope, Timer, TrendingUp, Trophy, UserCog, Users, Wallet, Zap } from 'lucide-react';
+import { Activity, ArrowLeftRight, Repeat, ArrowUp, Award, BookmarkPlus, Briefcase, Building2, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Crown, Dumbbell, FileSignature, Flag, Flame, GitCompare, Globe, GraduationCap, Handshake, Heart, HeartPulse, Landmark, Lock, Mail, Medal, MessageSquare, Mic, Newspaper, Plane, RotateCcw, Shield, ShieldCheck, Sparkles, Sprout, Star, Stethoscope, Swords, Tag, Target, Telescope, Timer, TrendingUp, Trophy, UserCog, Users, Wallet, Zap, Castle, PartyPopper, Rocket } from 'lucide-react';
 import React, { useState } from 'react';
 import { CONFIG, DIVISIONS, DIVISION_NAMES, activeDivs, nextWindowStart, NATIONS, POSITION_NAMES, STAFF_ROLES, divNation, divShort, posName, sharpOf, sharpTier } from '../../game/config.js';
 import { PlayerStatsTab } from './Stats.jsx';
@@ -493,7 +493,7 @@ export function AwardsCeremonyModal({ state, dispatch, ui }) {
 
 /* ---------- fun features: UI ---------- */
 
-export const ACH_ICONS = { Trophy, Shield, Flame, Plane, RotateCcw, Timer, Target, Zap, Crosshair, Swords, Crown, MessageSquare, TrendingUp, ShieldCheck, ArrowUp, Medal, Star, Tag, Sparkles, Wallet, GraduationCap, Heart, Calendar, Briefcase };
+export const ACH_ICONS = { Trophy, Shield, Flame, Plane, RotateCcw, Timer, Target, Zap, Crosshair, Swords, Crown, MessageSquare, TrendingUp, ShieldCheck, ArrowUp, Medal, Star, Tag, Sparkles, Wallet, GraduationCap, Heart, Calendar, Briefcase, Castle, PartyPopper, Rocket, Globe, Award, Repeat };
 
 export function DerbyTag({ className = '' }) {
   return <span title="Derby: a local rivalry" className={`inline-flex items-center gap-0.5 rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-orange-300 ${className}`}><Flame className="h-3 w-3" />Derby</span>;

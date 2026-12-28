@@ -18,6 +18,8 @@ import { SocialTab } from '../screens/Social.jsx';
 import { KitsTab } from '../screens/Kits.jsx';
 import { MomentsHost } from '../moments/MomentsHost.jsx';
 import { TitleScreen } from '../front/TitleScreen.jsx';
+import { AchievementPopup } from '../front/AchievementPopup.jsx';
+import { TrophiesTab } from '../screens/Trophies.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
 import { ContinentalTab } from '../screens/Continental.jsx';
 import { CompareTray } from '../panels/Compare.jsx';
@@ -931,6 +933,7 @@ export const NAV_SECTIONS = [
     { id: 'portal.social', label: 'Social', tab: 'social' }, // 2.51
     { id: 'portal.manager', label: 'Manager', tab: 'manager' }, // 2.32
     { id: 'portal.review', label: 'Season Review', tab: 'review' }, // 2.34
+    { id: 'portal.trophies', label: 'Trophy Cabinet', tab: 'trophies' }, // 2.55
     { id: 'portal.competitions', label: 'Competitions', children: [
       { id: 'comp.league', label: 'League', tab: 'league' },
       { id: 'comp.cup', label: 'Cup', tab: 'cup' },
@@ -1467,6 +1470,7 @@ export const TABS = [
   { id: 'datahub', label: 'Data Hub', icon: Telescope, Component: DataHubTab }, // 2.50
   { id: 'social', label: 'Social', icon: Mail, Component: SocialTab }, // 2.51
   { id: 'kits', label: 'Kits', icon: Landmark, Component: KitsTab }, // 2.54
+  { id: 'trophies', label: 'Trophy Cabinet', icon: Trophy, Component: TrophiesTab }, // 2.55
 ];
 
 export default function FootballManagerGame() {
@@ -1590,13 +1594,14 @@ export default function FootballManagerGame() {
   // Achievement toasts.
   const achCount = state && state.achievements ? Object.keys(state.achievements.unlocked).length : 0;
   const seenAch = useRef(null);
+  const [achPopup, setAchPopup] = useState(null);
   useEffect(() => {
     if (!state || !state.achievements) return;
     if (seenAch.current === null) { seenAch.current = achCount; return; }
     if (achCount > seenAch.current) {
       const latest = Object.entries(state.achievements.unlocked).sort((a, b) => (b[1].season - a[1].season) || (b[1].day - a[1].day))[0];
       const a = latest && ACH[latest[0]];
-      if (a) setToast({ text: `🏆 Achievement unlocked: ${a.title}`, tone: 'success', id: Date.now() });
+      if (a) setAchPopup({ a, count: achCount, key: Date.now() }); // 2.55: the tiered pop-up
     }
     seenAch.current = achCount;
   }, [achCount, state]);
@@ -1685,6 +1690,7 @@ export default function FootballManagerGame() {
       {!liveMatch && <CompareTray state={state} dispatch={dispatch} ui={ui} />}
       <Toast toast={toast} />
       <MomentsHost state={state} blocked={!!liveMatch || busy || titleOpen} ui={ui} />
+      {achPopup && !liveMatch && !titleOpen && <AchievementPopup key={achPopup.key} achievement={achPopup.a} count={achPopup.count} onClose={() => setAchPopup(null)} onOpen={() => { setAchPopup(null); navigate('portal.trophies'); }} />}
       {titleOpen && !liveMatch && (
         <>
           <input ref={titleFileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => {

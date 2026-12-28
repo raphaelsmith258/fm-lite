@@ -444,35 +444,58 @@ export function deadlineAct(d, ev, act) {
 /* ---------- achievements ---------- */
 
 export const ACHIEVEMENTS = [
-  { id: 'firstWin', title: 'First of Many', desc: 'Win your first match.', icon: 'Trophy' },
-  { id: 'cleanSheet', title: 'Shut Out', desc: 'Keep a clean sheet.', icon: 'Shield' },
-  { id: 'thrashing', title: 'Thrashing', desc: 'Win by five goals or more.', icon: 'Flame' },
-  { id: 'awayDay', title: 'Away Day Heroes', desc: 'Win by four or more away from home.', icon: 'Plane' },
-  { id: 'comeback', title: 'Comeback Kings', desc: 'Win after being two goals down.', icon: 'RotateCcw' },
-  { id: 'lateWinner', title: 'Squeaky Bum Time', desc: 'Score a winner in the 88th minute or later.', icon: 'Timer' },
-  { id: 'hatTrick', title: 'Hat-trick Hero', desc: 'One of your players scores three in a game.', icon: 'Target' },
-  { id: 'robbery', title: 'Daylight Robbery', desc: 'Win while creating less than half the xG of your opponent.', icon: 'Zap' },
-  { id: 'shootout', title: 'Nerves of Steel', desc: 'Win a penalty shootout.', icon: 'Crosshair' },
-  { id: 'giantKiller', title: 'Giant Killer', desc: 'Beat a much bigger club in the Cup.', icon: 'Swords' },
-  { id: 'derbyWin', title: 'Derby Day', desc: 'Beat your rivals.', icon: 'Flame' },
-  { id: 'derbyDouble', title: 'Bragging Rights', desc: 'Beat your rivals home and away in the same season.', icon: 'Crown' },
-  { id: 'mindGames', title: 'Mind Games', desc: 'Fire back at a rival manager in the press, then beat him.', icon: 'MessageSquare' },
-  { id: 'winStreak', title: 'On Fire', desc: 'Win five league games in a row.', icon: 'TrendingUp' },
-  { id: 'unbeaten', title: 'Unbeatable', desc: 'Go ten league games unbeaten.', icon: 'ShieldCheck' },
-  { id: 'brickWall', title: 'Brick Wall', desc: 'Keep ten clean sheets in one season.', icon: 'Shield' },
-  { id: 'title', title: 'Champions!', desc: 'Win a league title.', icon: 'Trophy' },
-  { id: 'promotion', title: 'Going Up', desc: 'Win promotion.', icon: 'ArrowUp' },
-  { id: 'cupWin', title: 'Cup Kings', desc: 'Win your domestic cup.', icon: 'Medal' },
-  { id: 'double', title: 'The Double', desc: 'Win the league and the domestic cup in the same season.', icon: 'Crown' },
-  { id: 'invincibles', title: 'Invincibles', desc: 'Go a whole league season unbeaten.', icon: 'Star' },
-  { id: 'bargain', title: 'Bargain Hunter', get desc() { return `Sign a first-team-level player for ${formatMoney(M(100000))} or less.`; }, icon: 'Tag' },
-  { id: 'wonderkid', title: 'Wonderkid Spotter', desc: 'Sign a player aged 19 or under with 80+ potential.', icon: 'Sparkles' },
-  { id: 'bigSale', title: 'Cash Cow', get desc() { return `Sell a player for ${formatMoney(M(5000000))} or more.`; }, icon: 'Wallet' },
-  { id: 'deadlineDeal', title: 'Deadline Day Drama', desc: 'Complete a deal on deadline day.', icon: 'Timer' },
-  { id: 'youthDebut', title: 'Academy Graduate', desc: 'Play a homegrown 18-year-old (or younger).', icon: 'GraduationCap' },
-  { id: 'storyHappy', title: 'Man Manager', desc: 'Get a happy ending in a player storyline.', icon: 'Heart' },
-  { id: 'centurion', title: 'Centurion', desc: 'Manage 100 matches.', icon: 'Calendar' },
-  { id: 'journeyman', title: 'Journeyman', desc: 'Manage three different clubs.', icon: 'Briefcase' },
+  { id: 'firstWin', tier: 'bronze', cat: 'matches', title: 'First of Many', desc: 'Win your first match.', icon: 'Trophy' },
+  { id: 'cleanSheet', tier: 'bronze', cat: 'matches', title: 'Shut Out', desc: 'Keep a clean sheet.', icon: 'Shield' },
+  { id: 'thrashing', tier: 'silver', cat: 'matches', title: 'Thrashing', desc: 'Win by five goals or more.', icon: 'Flame' },
+  { id: 'awayDay', tier: 'silver', cat: 'matches', title: 'Away Day Heroes', desc: 'Win by four or more away from home.', icon: 'Plane' },
+  { id: 'comeback', tier: 'silver', cat: 'matches', title: 'Comeback Kings', desc: 'Win after being two goals down.', icon: 'RotateCcw' },
+  { id: 'lateWinner', tier: 'bronze', cat: 'matches', title: 'Squeaky Bum Time', desc: 'Score a winner in the 88th minute or later.', icon: 'Timer' },
+  { id: 'hatTrick', tier: 'bronze', cat: 'matches', title: 'Hat-trick Hero', desc: 'One of your players scores three in a game.', icon: 'Target' },
+  { id: 'robbery', tier: 'bronze', cat: 'matches', title: 'Daylight Robbery', desc: 'Win while creating less than half the xG of your opponent.', icon: 'Zap' },
+  { id: 'shootout', tier: 'bronze', cat: 'matches', title: 'Nerves of Steel', desc: 'Win a penalty shootout.', icon: 'Crosshair' },
+  { id: 'giantKiller', tier: 'silver', cat: 'trophies', title: 'Giant Killer', desc: 'Beat a much bigger club in the Cup.', icon: 'Swords' },
+  { id: 'derbyWin', tier: 'bronze', cat: 'matches', title: 'Derby Day', desc: 'Beat your rivals.', icon: 'Flame' },
+  { id: 'derbyDouble', tier: 'silver', cat: 'seasons', title: 'Bragging Rights', desc: 'Beat your rivals home and away in the same season.', icon: 'Crown' },
+  { id: 'mindGames', tier: 'silver', cat: 'career', title: 'Mind Games', desc: 'Fire back at a rival manager in the press, then beat him.', icon: 'MessageSquare' },
+  { id: 'winStreak', tier: 'silver', cat: 'seasons', title: 'On Fire', desc: 'Win five league games in a row.', icon: 'TrendingUp' },
+  { id: 'unbeaten', tier: 'silver', cat: 'seasons', title: 'Unbeatable', desc: 'Go ten league games unbeaten.', icon: 'ShieldCheck' },
+  { id: 'brickWall', tier: 'silver', cat: 'seasons', title: 'Brick Wall', desc: 'Keep ten clean sheets in one season.', icon: 'Shield' },
+  { id: 'title', tier: 'gold', cat: 'trophies', title: 'Champions!', desc: 'Win a league title.', icon: 'Trophy' },
+  { id: 'promotion', tier: 'gold', cat: 'trophies', title: 'Going Up', desc: 'Win promotion.', icon: 'ArrowUp' },
+  { id: 'cupWin', tier: 'gold', cat: 'trophies', title: 'Cup Kings', desc: 'Win your domestic cup.', icon: 'Medal' },
+  { id: 'double', tier: 'platinum', cat: 'trophies', title: 'The Double', desc: 'Win the league and the domestic cup in the same season.', icon: 'Crown' },
+  { id: 'invincibles', tier: 'platinum', cat: 'seasons', title: 'Invincibles', desc: 'Go a whole league season unbeaten.', icon: 'Star' },
+  { id: 'bargain', tier: 'bronze', cat: 'transfers', title: 'Bargain Hunter', get desc() { return `Sign a first-team-level player for ${formatMoney(M(100000))} or less.`; }, icon: 'Tag' },
+  { id: 'wonderkid', tier: 'bronze', cat: 'transfers', title: 'Wonderkid Spotter', desc: 'Sign a player aged 19 or under with 80+ potential.', icon: 'Sparkles' },
+  { id: 'bigSale', tier: 'silver', cat: 'transfers', title: 'Cash Cow', get desc() { return `Sell a player for ${formatMoney(M(5000000))} or more.`; }, icon: 'Wallet' },
+  { id: 'deadlineDeal', tier: 'bronze', cat: 'transfers', title: 'Deadline Day Drama', desc: 'Complete a deal on deadline day.', icon: 'Timer' },
+  { id: 'youthDebut', tier: 'bronze', cat: 'squad', title: 'Academy Graduate', desc: 'Play a homegrown 18-year-old (or younger).', icon: 'GraduationCap' },
+  { id: 'storyHappy', tier: 'silver', cat: 'squad', title: 'Man Manager', desc: 'Get a happy ending in a player storyline.', icon: 'Heart' },
+  { id: 'centurion', tier: 'silver', cat: 'career', title: 'Centurion', desc: 'Manage 100 matches.', icon: 'Calendar' },
+  { id: 'journeyman', tier: 'silver', cat: 'career', title: 'Journeyman', desc: 'Manage three different clubs.', icon: 'Briefcase' },
+  // 2.55: more to chase.
+  { id: 'magnificent7', tier: 'silver', cat: 'matches', title: 'Magnificent Seven', desc: 'Score seven or more in a match.', icon: 'Flame' },
+  { id: 'goalFest', tier: 'bronze', cat: 'matches', title: 'Goal Fest', desc: 'Play in a match with eight or more goals.', icon: 'PartyPopper' },
+  { id: 'superSub', tier: 'bronze', cat: 'matches', title: 'Super Sub', desc: 'A substitute scores for you.', icon: 'Repeat' },
+  { id: 'unstoppable', tier: 'gold', cat: 'seasons', title: 'Unstoppable', desc: 'Win ten league games in a row.', icon: 'TrendingUp' },
+  { id: 'ironCurtain', tier: 'gold', cat: 'seasons', title: 'Iron Curtain', desc: 'Keep twenty league clean sheets in one season.', icon: 'ShieldCheck' },
+  { id: 'goalMachine', tier: 'gold', cat: 'seasons', title: 'Goal Machine', desc: 'Score 90 league goals in one season.', icon: 'Target' },
+  { id: 'fortress', tier: 'silver', cat: 'seasons', title: 'Fortress', desc: 'Go a whole league season unbeaten at home.', icon: 'Castle' },
+  { id: 'goldenBoot', tier: 'silver', cat: 'squad', title: 'Golden Boot', desc: 'One of your players finishes as the league\'s top scorer.', icon: 'Award' },
+  { id: 'academyStar', tier: 'gold', cat: 'squad', title: 'Pride of the Academy', desc: 'A homegrown player in your squad reaches 80 OVR.', icon: 'GraduationCap' },
+  { id: 'leagueCup', tier: 'silver', cat: 'trophies', title: 'League Cup Glory', desc: 'Win a league cup.', icon: 'Medal' },
+  { id: 'superCup', tier: 'silver', cat: 'trophies', title: 'Super Cup', desc: 'Win a super cup.', icon: 'Medal' },
+  { id: 'continental', tier: 'platinum', cat: 'trophies', title: 'Conquer the Continent', desc: 'Win a continental competition.', icon: 'Globe' },
+  { id: 'worldChamps', tier: 'platinum', cat: 'trophies', title: 'Champions of the World', desc: 'Win a world club competition.', icon: 'Globe' },
+  { id: 'treble', tier: 'platinum', cat: 'trophies', title: 'The Treble', desc: 'Win the league, the domestic cup and a continental trophy in one season.', icon: 'Crown' },
+  { id: 'backToBack', tier: 'gold', cat: 'trophies', title: 'Back to Back', desc: 'Win the league in two seasons running.', icon: 'Trophy' },
+  { id: 'dynasty', tier: 'platinum', cat: 'trophies', title: 'Dynasty', desc: 'Win five league titles.', icon: 'Crown' },
+  { id: 'silverware10', tier: 'gold', cat: 'career', title: 'Silverware Collector', desc: 'Win ten trophies as a manager.', icon: 'Trophy' },
+  { id: 'rocketRide', tier: 'gold', cat: 'career', title: 'Rocket Ride', desc: 'Win promotion twice with the same club.', icon: 'Rocket' },
+  { id: 'loyal', tier: 'silver', cat: 'career', title: 'In It for the Long Haul', desc: 'Manage the same club for five seasons.', icon: 'Calendar' },
+  { id: 'veteran', tier: 'gold', cat: 'career', title: 'Veteran', desc: 'Manage 300 matches.', icon: 'Calendar' },
+  { id: 'legend', tier: 'platinum', cat: 'career', title: 'Legend of the Dugout', desc: 'Manage 600 matches.', icon: 'Star' },
+  { id: 'worldClass', tier: 'gold', cat: 'career', title: 'World Class', desc: 'Reach a manager reputation of 90.', icon: 'Sparkles' },
 ];
 export const ACH = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
@@ -481,7 +504,7 @@ export function unlockAchievement(d, id) {
   if (!a || !d.achievements || d.achievements.unlocked[id]) return;
   d.achievements.unlocked[id] = { season: d.calendar.season, day: d.calendar.day, club: getUserClub(d).name };
   const n = Object.keys(d.achievements.unlocked).length;
-  pushInbox(d, { category: 'achievement', title: `🏆 Achievement unlocked: ${a.title}`, body: `${a.desc}\n\n${n} of ${ACHIEVEMENTS.length} achievements unlocked. See them all in Club › Achievements.` });
+  pushInbox(d, { category: 'achievement', title: `🏆 Achievement unlocked: ${a.title}`, body: `${a.desc}\n\n${n} of ${ACHIEVEMENTS.length} achievements unlocked. See them all in Portal › Trophy Cabinet.` });
 }
 
 /** Achievement checks after one of your matches. */
@@ -496,14 +519,23 @@ export function matchAchievements(d, match, fx) {
   d.achievements.games = (d.achievements.games || 0) + 1;
   if (d.achievements.games >= 100) A('centurion');
   if (ga === 0) A('cleanSheet');
+  if (gf >= 7) A('magnificent7'); // 2.55
+  if (gf + ga >= 8) A('goalFest');
+  if ((match.goals || []).some((g) => g.side === us && (match.onMinute[g.pid] || 0) > 0)) A('superSub');
   // League streaks and season totals (wins not required).
   const mine = getUserClub(d);
   const recent = d.fixtures.filter((f) => f.result && involves(f, mine.id)).sort((a, b) => b.day - a.day).map((f) => resultLetter(f, mine.id));
   const run = (test) => { let k = 0; for (const r of recent) { if (test(r)) k += 1; else break; } return k; };
   if (run((r) => r === 'W') >= 5) A('winStreak');
+  if (run((r) => r === 'W') >= 10) A('unstoppable');
   if (run((r) => r !== 'L') >= 10) A('unbeaten');
   const cleanSheets = d.fixtures.filter((f) => f.result && involves(f, mine.id) && (f.homeId === mine.id ? f.result.away : f.result.home) === 0).length;
   if (cleanSheets >= 10) A('brickWall');
+  if (cleanSheets >= 20) A('ironCurtain');
+  const leagueGoals = d.fixtures.filter((f) => f.result && involves(f, mine.id)).reduce((t, f) => t + (f.homeId === mine.id ? f.result.home : f.result.away), 0);
+  if (leagueGoals >= 90) A('goalMachine');
+  // Trophies decided by this match (cup finals in the other competitions).
+  if (d.comps && d.comps.list) d.comps.list.filter((c) => c.winnerId === mine.id).forEach((c) => A(c.kind === 'continental' ? 'continental' : c.kind === 'world' ? 'worldChamps' : c.kind === 'super' ? 'superCup' : c.kind === 'league' ? 'leagueCup' : null));
   ((match.appeared && match.appeared[us]) || []).forEach((pid) => { const p = d.players[pid]; if (p && p.homegrown && p.age <= 18) A('youthDebut'); });
   if (!won) return;
   A('firstWin');
@@ -1546,6 +1578,15 @@ export const MODULES = [
       if (ctx.day % 7 !== 6) return;
       const clubs = new Set((d.manager && d.manager.stints ? d.manager.stints : []).map((st) => st.clubId));
       if (clubs.size >= 3) unlockAchievement(d, 'journeyman');
+      // 2.55: career milestones.
+      const games = d.achievements.games || 0;
+      if (games >= 300) unlockAchievement(d, 'veteran');
+      if (games >= 600) unlockAchievement(d, 'legend');
+      const m = d.manager || {};
+      if ((m.reputation || 0) >= 90) unlockAchievement(d, 'worldClass');
+      if (m.rec && (m.rec.trophies || 0) >= 10) unlockAchievement(d, 'silverware10');
+      const mine = getUserClub(d);
+      if ((mine.playerIds || []).some((id) => d.players[id] && d.players[id].homegrown && d.players[id].ovr >= 80)) unlockAchievement(d, 'academyStar');
     },
     onMatch(d, { match }) {
       if (!match.userSide || !d.achievements) return;
@@ -1564,6 +1605,22 @@ export const MODULES = [
       if (cup) unlockAchievement(d, 'cupWin');
       if (champs && cup) unlockAchievement(d, 'double');
       if (row && row.p >= 10 && row.l === 0) unlockAchievement(d, 'invincibles');
+      // 2.55
+      const season = d.calendar.season;
+      const ach = d.achievements;
+      ach.titles = ach.titles || [];
+      if (champs && !ach.titles.includes(season)) ach.titles.push(season);
+      if (champs && ach.titles.includes(season - 1)) unlockAchievement(d, 'backToBack');
+      if (ach.titles.length >= 5) unlockAchievement(d, 'dynasty');
+      const cont = compWinners(d).some((w) => w.clubId === d.userClubId && (w.kind === 'continental' || w.kind === 'world'));
+      if (champs && cup && cont) unlockAchievement(d, 'treble');
+      const homeGames = d.fixtures.filter((f) => f.result && f.homeId === d.userClubId);
+      if (homeGames.length >= 5 && homeGames.every((f) => f.result.home >= f.result.away)) unlockAchievement(d, 'fortress');
+      const boot = getTopScorers(d, 1, div)[0];
+      if (boot && playingClubId(boot) === d.userClubId) unlockAchievement(d, 'goldenBoot');
+      const st = (d.manager && d.manager.stints || []).find((x) => x.clubId === d.userClubId && x.toSeason === null);
+      if (st && season - st.fromSeason >= 4) unlockAchievement(d, 'loyal');
+      if (st && (st.honours || []).filter((h) => /^Promoted/.test(h)).length + ((ctx.promoted || []).includes(d.userClubId) && !(st.honours || []).includes(`Promoted (S${season})`) ? 1 : 0) >= 2) unlockAchievement(d, 'rocketRide');
     },
   },
   MODULES_ATTR,
