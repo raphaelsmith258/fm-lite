@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Training.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { PosTrainCell, PosTrainSuggestions } from '../panels/PosTraining.jsx';
 import { Check, ClipboardList, Dumbbell, Minus, Target, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useState } from 'react';
 import { INDIVIDUAL_FOCI, POSITIONS, TRAINING_SCHEDULES, planSchedule, sharpOf } from '../../game/config.js';
@@ -6,7 +7,7 @@ import { getSquad, getUserClub } from '../../game/selectors.js';
 import { weeklyDevelopmentGain } from '../../game/systems/aiSquads.js';
 import { gameDate, sortByPosition } from '../../game/utils.js';
 import { MatchRating, PlayerName, matchRatingTone } from '../panels/Features.jsx';
-import { Panel, PosBadge, RatingBadge, Segmented, SharpnessBadge } from '../primitives.jsx';
+import { InfoTip, Panel, PosBadge, RatingBadge, Segmented, SharpnessBadge } from '../primitives.jsx';
 import { TrainingCalendar } from '../shell/App.jsx';
 import { TrainingPlanPanel } from '../panels/TrainingPlan.jsx';
 
@@ -42,6 +43,7 @@ export function TrainingTab({ state, dispatch, ui }) {
       <div className="space-y-4">
         <Panel title="Individual Development" icon={Users} bodyClass="overflow-x-auto p-4"
           right={<Segmented size="sm" options={['ALL', ...POSITIONS]} value={posFilter} onChange={setPosFilter} />}>
+          <PosTrainSuggestions state={state} dispatch={dispatch} />
           <div className="space-y-2 md:hidden">
             {squad.map((p) => (
               <div key={p.id} className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
@@ -62,13 +64,14 @@ export function TrainingTab({ state, dispatch, ui }) {
                     <option key={name} value={name} disabled={!!f.maxAge && p.age > f.maxAge}>Focus: {name}{f.maxAge ? ` (U${f.maxAge})` : ''}</option>
                   ))}
                 </select>
+                <PosTrainCell state={state} p={p} dispatch={dispatch} wide />
               </div>
             ))}
           </div>
-          <table className="hidden w-full min-w-[960px] text-sm md:table">
+          <table className="hidden w-full min-w-[1160px] text-sm md:table">
             <thead>
               <tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-400">
-                {['Name', 'Pos', 'Age', 'OVR', 'POT', 'Avg Rtg', 'Form', 'Sharpness', 'Mins (wk)', 'Trend', 'Individual focus'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}
+                {['Name', 'Pos', 'Age', 'OVR', 'POT', 'Avg Rtg', 'Form', 'Sharpness', 'Mins (wk)', 'Trend', 'Individual focus', 'New position'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h === 'New position' ? <span className="inline-flex items-center">{h}<InfoTip title="New position" text="Train a player to play somewhere new, like FC career mode. Easy moves (RW to LW, CB to RB) take a few weeks; big changes take most of a season. Younger players, versatile players and better coaches learn faster, and starting him in that position speeds it up. While learning he gets steadily more comfortable there, and growth slows a little. At 100% it becomes one of his positions; if he then keeps starting there it can become his main position." /></span> : h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -102,6 +105,7 @@ export function TrainingTab({ state, dispatch, ui }) {
                         ))}
                       </select>
                     </td>
+                    <td className="px-3 py-1.5"><PosTrainCell state={state} p={p} dispatch={dispatch} /></td>
                   </tr>
                 );
               })}

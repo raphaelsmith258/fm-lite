@@ -122,6 +122,12 @@ export function roleSlotValue(at, group, roleId) {
 }
 /** How familiar a player is with a detailed position. */
 export function dposFamiliarity(p, dp) {
+  const base = baseFamiliarity(p, dp);
+  // 2.45: learning a position in training: from where he was towards "Accomplished" as he goes.
+  if (p.posTrain && p.posTrain.dpos === dp) return Math.max(base, base + (0.97 - base) * Math.min(1, (p.posTrain.progress || 0) / 100));
+  return base;
+}
+function baseFamiliarity(p, dp) {
   if (!p.dpos) return p.position === DPOS[dp].group ? 1 : 0.78;
   if (p.dpos === dp) return 1;
   if ((p.dalt || []).includes(dp)) return 0.97;

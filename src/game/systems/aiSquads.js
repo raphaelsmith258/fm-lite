@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/aiSquads.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { posTrainingWeek } from './posTraining.js';
 import { facilityLevel } from '../stadium.js';
 import { M } from '../moneyScale.js';
 import { curveFx, curveLateAge, curveVetStart } from './lifecycle.js';
@@ -328,7 +329,8 @@ export function runWeeklyTraining(d) {
     const facilityMult = (isUser ? userFacility(d, 'training').devMult : 1) * (p.position === 'GK' ? sf.gk : unitCoach || sf.coach);
     const g0 = weeklyDevelopmentGain(p, isUser ? (userPlan.name === 'Custom' || userPlan.intensity !== 'Normal' ? userPlan : schedule) : schedule, isUser, facilityMult);
     const traitM = isUser ? (g0 > 0 ? traitFx.youngGrowth(d, p) : traitFx.veteranDecline(d, p)) : 1; // 2.29: staff personalities (your club only)
-    p.developmentProgress += g0 * traitM * rand(0.85, 1.15) * weekScale;
+    const learning = isUser && p.posTrain && g0 > 0 ? 0.85 : 1; // 2.45: learning a new position costs a little growth
+    p.developmentProgress += g0 * traitM * learning * rand(0.85, 1.15) * weekScale;
     while (p.developmentProgress >= 100) {
       if (p.ovr >= p.potential) { p.developmentProgress = 0; break; }
       p.ovr += 1;
@@ -364,4 +366,5 @@ export function runWeeklyTraining(d) {
   if (report.injured.length) {
     pushInbox(d, { category: 'medical', title: 'Training-ground injury', body: `Picked up in training this week: ${report.injured.join(', ')}.` });
   }
+  posTrainingWeek(d); // 2.45
 }

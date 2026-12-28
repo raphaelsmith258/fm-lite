@@ -448,13 +448,15 @@ export function PositionMap({ p }) {
         {Object.entries(DPOS_PITCH).map(([dp, [x, y]]) => {
           const f = natural ? dposFamiliarity(p, dp) : (p.position === DPOS[dp].group ? 1 : 0.9);
           const isNat = natural ? dp === natural : f >= 1;
-          const tier = isNat ? 'nat' : f >= 0.97 && (p.dalt || []).includes(dp) ? 'acc' : DPOS[dp].group === (natural ? DPOS[natural].group : p.position) ? 'comp' : 'none';
+          const learning = p.posTrain && p.posTrain.dpos === dp; // 2.45
+          const tier = isNat ? 'nat' : f >= 0.97 && (p.dalt || []).includes(dp) ? 'acc' : learning ? 'learn' : DPOS[dp].group === (natural ? DPOS[natural].group : p.position) ? 'comp' : 'none';
           const cls = tier === 'nat' ? 'h-7 w-7 bg-emerald-400 text-slate-950 ring-2 ring-emerald-200 shadow-[0_0_10px_rgba(52,211,153,0.7)]'
             : tier === 'acc' ? 'h-6 w-6 bg-yellow-300 text-slate-950 ring-2 ring-yellow-100/70'
+              : tier === 'learn' ? 'h-6 w-6 bg-sky-400 text-slate-950 ring-2 ring-sky-200/70 ring-offset-0 animate-pulse'
               : tier === 'comp' ? 'h-5 w-5 bg-orange-400/90 text-slate-950'
                 : 'h-4 w-4 border border-white/25 bg-slate-950/30 text-transparent';
           return (
-            <span key={dp} title={`${DPOS[dp].name}: ${tier === 'nat' ? 'Natural' : tier === 'acc' ? 'Accomplished' : tier === 'comp' ? 'Competent' : 'Unfamiliar'}`}
+            <span key={dp} title={`${DPOS[dp].name}: ${tier === 'nat' ? 'Natural' : tier === 'acc' ? 'Accomplished' : tier === 'learn' ? `Learning in training (${Math.round(p.posTrain.progress)}%)` : tier === 'comp' ? 'Competent' : 'Unfamiliar'}`}
               className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[8px] font-black ${cls}`} style={{ left: `${x}%`, top: `${y}%` }}>
               {tier === 'none' ? '' : dposLabel(dp)}
             </span>
@@ -464,6 +466,7 @@ export function PositionMap({ p }) {
       <div className="mt-1.5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
         <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />Natural</span>
         <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-yellow-300" />Accomplished</span>
+        {p.posTrain && <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-sky-400" />Learning {dposLabel(p.posTrain.dpos)} · {Math.round(p.posTrain.progress)}%</span>}
         <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-orange-400" />Competent</span>
       </div>
     </div>

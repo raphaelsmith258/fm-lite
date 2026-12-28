@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { posTrainingAfterMatch, startPosTraining, stopPosTraining } from './systems/posTraining.js';
 import { TEAM_KINDS, editTeam, finishEditingSecond, prepareUserTeam, restoreFirstTeam, rotationXI, swapTodayTeam } from './systems/rotation.js';
 import { facilityLevel } from './stadium.js';
 import { setMoneyScale, M } from './moneyScale.js';
@@ -129,6 +130,7 @@ export function applyMatchResult(d, match) {
     p.stats.xg = Math.round(((p.stats.xg || 0) + e.shot.xg) * 100) / 100;
     p.stats.sh = (p.stats.sh || 0) + 1;
   });
+  posTrainingAfterMatch(d, match); // 2.45: starts by position, learning on the pitch
   SIDES.forEach((side) => {
     match.appeared[side].forEach((pid) => {
       const p = d.players[pid];
@@ -1242,6 +1244,13 @@ export const ACTIONS = {
     return produce(s, (d) => { d.training.trainingSchedule = schedule; delete d.training.plan; });
   },
 
+  /** 2.45: train a player in a new position (dpos), or stop (null). */
+  SET_POS_TRAINING: (s, { playerId, dpos }) => produce(s, (d) => {
+    const p = d.players[playerId];
+    if (!p || p.clubId !== d.userClubId) return;
+    if (!dpos) stopPosTraining(d, p);
+    else startPosTraining(d, p, dpos);
+  }),
   SET_PLAYER_FOCUS: (s, { playerId, focus }) => {
     const p = s.players[playerId];
     const def = INDIVIDUAL_FOCI[focus];

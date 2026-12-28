@@ -782,6 +782,15 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - CSS: buttons, inputs and selects inherit the text colour (`color-scheme: dark`, dark options). They were browser-default black on dark in the loan picker and loan form.
 - Results change: FINGERPRINT 50778162995a20c9, RESULTS 6766da46e349ff29 (batch PASS). Check: league reports never titled as cup; player league goals = league table goals; cup goals = cup results.
 
+
+### 2.45 Position training
+- `systems/posTraining.js`: train your players in a new position (`SET_POS_TRAINING` { playerId, dpos | null }). `posTrainPlan` measures the move from his main position, or from another position (only mirror moves like RW→LW stay Easy from there). Easy = mirror or neighbour (base 6 weeks), Medium = same unit (12), Hard = next unit (22), Very hard = across the pitch (32). Times age ×0.8 (≤21) to ×1.5 (33+), −7% per other position he has, ÷ coaching effect. Goalkeepers can't switch either way.
+- Progress: `posTrainingWeek` (end of `runWeeklyTraining`, not while injured over a week) adds 100/weeks; each start in that position (`posTrainingAfterMatch`, from `match.lineups`) adds half a week. Growth while learning is ×0.85. No randomness, so RESULTS are unchanged.
+- While learning, `dposFamiliarity` rises from his old value towards 0.97 with progress, in matches too. At 100% the position joins `dalt` (up to 4) and `learned`, and he gets an inbox message. `posGames` counts starts by position; a learned position becomes his main one after 20 starts there and twice as many as in his main position (`maybeSwitchMain`; it also changes `p.position`).
+- `positionSuggestions`: formation positions with fewer than two players who can play there, with the best Easy/Medium candidate (each player suggested once, up to three).
+- UI: Training → Individual Development has a "New position" column (`PosTrainCell`: learnable positions with difficulty and weeks, or a progress bar with weeks left and a stop button) and the assistant's suggestions above it (`PosTrainSuggestions`). The position map shows the position being learned (pulsing blue) with its progress.
+- FINGERPRINT 6fc43248fd1630a0 (`posGames` added), RESULTS unchanged (batch PASS).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
