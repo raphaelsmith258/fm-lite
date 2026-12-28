@@ -797,6 +797,10 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `electron/main.cjs` `startAutoUpdates` (packaged app only): `electron-updater` checks the releases at start-up and every 3 hours, downloads in the background and offers "Restart and update" (or installs when you close the game). Saves are in Documents and untouched.
 - Releasing: bump `version`, commit, push master. The release creates the tag.
 
+
+### 2.46.1 Transfer window messages
+- `processNegotiations` skipped no deals, so after a window shut the deadline check re-closed every deal, finished ones included. Completed signings were set to "collapsed" and a "Window shut" message arrived for each one every day. Now finished deals are skipped. `repairShutDeals` restores such deals in old saves: status collapsed, last note the window-shut text, and the player at our club means it was completed. It also removes the repeated notes and messages.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

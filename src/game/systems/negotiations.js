@@ -319,11 +319,30 @@ export function withdrawTalks(d, negId) {
   return true;
 }
 
+const SHUT_TEXT = 'The transfer window shut before the deal was done.';
+/**
+ * 2.46.1: before the fix, completed deals were re-closed as "collapsed" every day after a window shut, with a
+ * "Window shut" message each time. A deal like that whose player is with us was completed: restore it and clear the
+ * repeated notes and messages. Cheap and idempotent, so it simply runs every day.
+ */
+function repairShutDeals(d) {
+  d.negotiations.deals.forEach((neg) => {
+    if (neg.status !== 'collapsed' || !neg.history.length || neg.history[neg.history.length - 1].text !== SHUT_TEXT) return;
+    const p = d.players[neg.playerId];
+    if (!p || p.clubId !== d.userClubId) return;
+    neg.status = 'completed';
+    neg.history = neg.history.filter((h) => h.text !== SHUT_TEXT);
+    d.inbox = d.inbox.filter((m) => !(m.title === `Window shut: ${p.name}`));
+  });
+}
+
 /** Daily: replies that are due, counter-offers left too long, and a fresh season. */
 export function processNegotiations(d) {
   if (!d.negotiations || !d.negotiations.deals.length) return;
   const day = d.calendar.day;
+  repairShutDeals(d);
   d.negotiations.deals.forEach((neg) => {
+    if (!isOpenDeal(neg)) return; // 2.46.1: finished deals are finished (the window check used to re-close them daily)
     if (neg.season !== d.calendar.season && isOpenDeal(neg) && neg.status !== 'agreed') { closeDeal(d, neg, 'collapsed', 'Talks lapsed at the end of the season.'); return; }
     if (!d.players[neg.playerId] && isOpenDeal(neg)) { closeDeal(d, neg, 'collapsed', 'The player is no longer available.'); return; }
     // 2.17: pre-agreed deals complete as soon as a window is open.
