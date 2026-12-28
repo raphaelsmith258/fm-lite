@@ -132,6 +132,37 @@ app.on('second-instance', () => {
   const [win] = BrowserWindow.getAllWindows();
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
-app.whenReady().then(createWindow);
+// 2.46: automatic updates. The installed app checks GitHub Releases (raphaelsmith258/fm-lite) when it starts and
+// every 3 hours, downloads a new version in the background and offers to restart. Saves live in Documents, so an
+// update never touches them. Skipped when running from source (npm run start).
+function startAutoUpdates() {
+  if (!app.isPackaged) return;
+  let autoUpdater;
+  try { ({ autoUpdater } = require('electron-updater')); } catch (e) { return; }
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true; // "Later" still installs it the next time you close the game
+  autoUpdater.on('update-downloaded', async (info) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info',
+      buttons: ['Restart and update', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'FM-Lite update',
+      message: `FM-Lite ${info.version} is ready`,
+      detail: 'Restart now to use the new version, or it will be installed the next time you close FM-Lite. Your saves are kept.',
+    });
+    if (response === 0) setImmediate(() => autoUpdater.quitAndInstall());
+  });
+  autoUpdater.on('error', () => {}); // offline or GitHub unreachable: try again later
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check();
+  setInterval(check, 3 * 60 * 60 * 1000);
+}
+
+app.whenReady().then(() => {
+  createWindow();
+  startAutoUpdates();
+});
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => { if (store) store.close(); });

@@ -1,7 +1,7 @@
 {
   "name": "fm-lite",
   "productName": "FM-Lite",
-  "version": "2.45.0",
+  "version": "2.46.0",
   "description": "FM-Lite football management game",
   "author": "Rafi",
   "main": "electron/main.cjs",
@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
+    "electron-updater": "^6.8.11",
     "read-excel-file": "^9.3.30",
     "three": "0.188.0",
     "write-excel-file": "^4.1.21"
@@ -56,8 +57,7 @@
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        "nsis"
       ],
       "icon": "build/icon.png"
     },
@@ -65,10 +65,20 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "FM-Lite"
+      "shortcutName": "FM-Lite",
+      "artifactName": "FM-Lite-Setup-${version}.${ext}"
     },
-    "portable": {
-      "artifactName": "FM-Lite-Portable.exe"
-    }
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "raphaelsmith258",
+        "repo": "fm-lite",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/raphaelsmith258/fm-lite.git"
   }
 }
