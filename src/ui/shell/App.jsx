@@ -39,6 +39,7 @@ import { ACH, DEADLINE_CLOSE } from '../../game/systems/fun.js';
 import { clamp, formatMoney, gameDate, ordinal, produce, shortName } from '../../game/utils.js';
 import { MatchScreen, PreMatchModal, oppositionTips } from '../match/Match.jsx';
 import { matchVenue } from '../match/venue.js';
+import { broadcastInfo } from '../match/broadcast.js';
 import { EditorModal, NationTag } from '../panels/Editor.jsx';
 import { AwardsCeremonyModal, ClubTab, DeadlineDayModal, DealModal, InternationalsTab, MatchRating, PlayerProfileModal, PressConferenceModal, SackedModal, Stars } from '../panels/Features.jsx';
 import { Btn, CloudConflictModal, ClubDot, Modal, PlayerStars, PosBadge, Segmented, SuitabilityRing, TabErrorBoundary, Toast, bestRoleFor, hashStr, starReference, useMediaQuery } from '../primitives.jsx';
@@ -1513,6 +1514,7 @@ export default function FootballManagerGame() {
   useEffect(() => { loadGraphics(); }, []); // 2.47: your own badges, faces and logos (desktop app)
   const [liveMatch, setLiveMatch] = useState(null);
   const [liveVenue, setLiveVenue] = useState(null); // 2.11: the ground for the 3D view
+  const [liveBroadcast, setLiveBroadcast] = useState(null); // 2.48: TV presentation
   const [preMatchOpen, setPreMatchOpen] = useState(false);
   const [negotiatingId, setNegotiatingId] = useState(null);
   const [profileId, setProfileId] = useState(null);
@@ -1652,7 +1654,7 @@ export default function FootballManagerGame() {
           onClose={() => setPreMatchOpen(false)}
           onEditTactics={() => { setPreMatchOpen(false); setTab('tactics'); }}
           onQuickSim={() => { setPreMatchOpen(false); dispatch({ type: 'QUICK_SIM_MATCH' }); setTab('home'); notify('Match simulated — see your inbox for the report.', 'success'); }}
-          onPlayLive={() => { setPreMatchOpen(false); setLiveVenue(matchVenue(state, todayFixture)); setLiveMatch(createMatch(state, todayFixture)); }}
+          onPlayLive={() => { setPreMatchOpen(false); const v = matchVenue(state, todayFixture); setLiveVenue(v); setLiveBroadcast(broadcastInfo(state, todayFixture, v)); setLiveMatch(createMatch(state, todayFixture)); }}
           onPress={() => { setPreMatchOpen(false); dispatch({ type: 'START_PRE_MATCH_PRESS' }); }}
           dispatch={dispatch}
           ui={ui}
@@ -1662,6 +1664,7 @@ export default function FootballManagerGame() {
         <MatchScreen
           initialMatch={liveMatch}
           venue={liveVenue}
+          broadcast={liveBroadcast}
           onFinish={(m) => { dispatch({ type: 'COMMIT_MATCH', payload: { match: m } }); setLiveMatch(null); setTab('home'); }}
         />
       )}

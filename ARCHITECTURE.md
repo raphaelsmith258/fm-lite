@@ -812,6 +812,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `src/ui/graphics.jsx`: `loadGraphics`, `Crest`, `Face`, `CompLogo`, `logoIcon`. Each falls back to the old coloured badge / initials when there is no file or it fails to load. `ClubDot` takes an optional `club` for the same.
 - FM menu → Graphics shows counts, Open folder and Reload. FM-Lite ships no logos or photos, and none go in the repo.
 
+### 2.48 — matchday broadcast
+- `ui/match/broadcast.js` (`broadcastInfo`): read-only facts for the presentation — competition, round, ground, attendance, kick-off, weather, form, league spot (after a game), top scorer, last meeting. Built in App when you press Play Live.
+- `ui/match/Broadcast.jsx`: `BroadcastIntro` (title card, both XIs on a pitch with subs, tale of the tape; auto-advances, Skip / Kick off), `Scorebug`, `LowerThirds` (goal, red card, sub captions as events are revealed; none after Sim to end), `PeriodCard` (half-time / full-time). Colours follow `match.kits`.
+- "TV intro on/off" by the 2D/3D switch (localStorage `fmlite.tvIntro`). The 3D replay bar moved down to make room for the scorebug. Display only: match results are unchanged (test:batch identical).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

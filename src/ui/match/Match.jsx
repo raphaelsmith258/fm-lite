@@ -13,6 +13,7 @@ import { clubDivision, computeTable, fixtureLabel, getUserClub, cupName } from '
 import { isDerby } from '../../game/systems/fun.js';
 import { SIDES, ordinal, surname } from '../../game/utils.js';
 import { PitchCanvas } from './PitchCanvas.jsx';
+import { BroadcastIntro, LowerThirds, PeriodCard, Scorebug, introEnabled, setIntroEnabled } from './Broadcast.jsx';
 import { autoPickHelps, prematchChecks } from './prematchChecks.js';
 
 // 2.7: the 3D view (three.js) only downloads the first time it's picked.
@@ -552,7 +553,7 @@ export function FullTimeCard({ match, view, onRatings }) {
   );
 }
 
-export function MatchScreen({ initialMatch, onFinish, venue = null }) {
+export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = null }) {
   const [match, setMatch] = useState(initialMatch);
   const matchRef = useRef(initialMatch);
   const [speed, setSpeed] = useState(1);
@@ -578,6 +579,16 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
   const [revealed, setRevealed] = useState(initialMatch.events.length);
   const [subOut, setSubOut] = useState('');
   const [subIn, setSubIn] = useState('');
+  // 2.48: TV presentation. Colours follow the match kits (they change when two clubs' colours clash).
+  const tv = useMemo(() => (broadcast ? {
+    ...broadcast,
+    home: { ...broadcast.home, primary: initialMatch.kits.home.primary, secondary: initialMatch.kits.home.secondary },
+    away: { ...broadcast.away, primary: initialMatch.kits.away.primary, secondary: initialMatch.kits.away.secondary },
+  } : null), [broadcast, initialMatch]);
+  const [introOn, setIntroOn] = useState(introEnabled);
+  const [introOpen, setIntroOpen] = useState(() => !!broadcast && introEnabled() && initialMatch.phase === 'pre');
+  const [cardHidden, setCardHidden] = useState('');
+  const [simmed, setSimmed] = useState(false); // 2.48: no captions after "Sim to end"
 
   const commit = useCallback((next) => { matchRef.current = next; setMatch(next); }, []);
   useEffect(() => { speedRef.current = speed; }, [speed]);
@@ -621,6 +632,10 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
     setSubOut(''); setSubIn('');
   };
 
+  const periodKey = `${match.phase}-${match.minute}`;
+  const showPeriodCard = tv && !introOpen && cardHidden !== periodKey && ((match.phase === 'ht') || (match.phase === 'ft' && !pendingHighlights));
+  const toggleIntro = () => { const on = !introOn; setIntroOn(on); setIntroEnabled(on); };
+
   const ftLabel = match.shootout && view.pens ? 'FT · PENS' : match.endMinute === 120 ? 'AET' : 'FT';
   const minuteLabel = match.phase === 'pre' ? "0'" : match.phase === 'ht' ? 'HT' : match.phase === 'ft' ? ftLabel : `${match.minute}'${match.minute > 90 ? ' ET' : ''}`;
   const compLabel = match.competition ? `${match.cupName || 'Cup'} · ${match.roundName}${match.neutral ? ' · Neutral venue' : ''}` : `League · ${match.roundName}`;
@@ -653,6 +668,7 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
 
         <div className="grid gap-2 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-2 sm:space-y-3">
+            <div className="relative">
             {pitchView === '3D' ? (
               <Suspense fallback={<div style={{ aspectRatio: '840 / 560' }} className="flex w-full items-center justify-center rounded-lg bg-slate-950 text-sm text-slate-400 ring-1 ring-slate-800">Loading 3D view…</div>}>
                 <Pitch3D matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} onFail={on3DFail} venue={venue} />
@@ -660,6 +676,11 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
             ) : (
               <PitchCanvas matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} />
             )}
+            {tv && !introOpen && <Scorebug info={tv} view={view} clock={minuteLabel} live={live} />}
+            {tv && <LowerThirds match={match} view={view} info={tv} hidden={showPeriodCard || introOpen || simmed} />}
+            {showPeriodCard && <PeriodCard match={match} view={view} info={tv} kind={match.phase === 'ht' ? 'ht' : 'ft'} onHide={() => setCardHidden(periodKey)} />}
+            {tv && introOpen && <BroadcastIntro match={match} info={tv} onSkip={() => setIntroOpen(false)} onKickOff={() => { setIntroOpen(false); startPeriod(); }} />}
+            </div>
             {viewNote && <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">{viewNote}</div>}
             {match.phase === 'ft' && !pendingHighlights && <FullTimeCard match={match} view={view} onRatings={() => setPanel('Ratings')} />}
             {match.phase === 'ht' && side && <TeamTalkPanel match={match} side={side} onTalk={(id) => commit(giveTeamTalk(matchRef.current, side, id))} />}
@@ -677,10 +698,12 @@ export function MatchScreen({ initialMatch, onFinish, venue = null }) {
                 </Btn>
               )}
               <Segmented size="sm" options={['2D', '3D']} value={pitchView} onChange={choosePitchView} />
+              {tv && <button type="button" onClick={toggleIntro} title="Show the TV-style intro (title card, line-ups, form) before kick-off" className={`rounded-md px-2 py-1 text-xs ring-1 ring-inset ring-slate-700 ${introOn ? 'text-amber-200' : 'text-slate-500'}`}>TV intro {introOn ? 'on' : 'off'}</button>}
+              {tv && match.phase === 'pre' && !introOpen && <button type="button" onClick={() => setIntroOpen(true)} className="rounded-md px-2 py-1 text-xs text-slate-300 ring-1 ring-inset ring-slate-700 hover:bg-slate-800">Watch intro</button>}
               <div className="ml-1 hidden items-center gap-1.5 text-xs text-slate-400 sm:flex"><Gauge className="h-4 w-4" /> Speed</div>
               <Segmented size="sm" options={['1x', '2x', '4x']} value={`${speed}x`} onChange={(v) => setSpeed(parseInt(v, 10))} />
               {match.phase !== 'ft' && (
-                <Btn className="ml-auto" size="sm" onClick={() => { commit(simulateToEnd(matchRef.current)); setPaused(false); }}><SkipForward className="h-4 w-4" /> Sim to end</Btn>
+                <Btn className="ml-auto" size="sm" onClick={() => { setSimmed(true); commit(simulateToEnd(matchRef.current)); setPaused(false); }}><SkipForward className="h-4 w-4" /> Sim to end</Btn>
               )}
             </div>
             {live && side && <ShoutsBar match={match} side={side} onShout={(id) => commit(giveShout(matchRef.current, side, id))} />}

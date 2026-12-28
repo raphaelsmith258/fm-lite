@@ -802,7 +802,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       <style>{'.fm3d-dot{display:inline-block;width:8px;height:8px;border-radius:9999px;background:#fecaca;margin-right:8px;animation:fm3dPulse .8s ease-in-out infinite alternate}@keyframes fm3dPulse{from{opacity:.55}to{opacity:1}}'}</style>
       <div ref={tagsRef} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }} />
       <div ref={nameRef} style={{ display: 'none', position: 'absolute', left: 0, top: 0, background: 'rgba(2,6,23,0.78)', color: '#f8fafc', font: '600 11px ui-sans-serif, system-ui, sans-serif', padding: '1px 6px', whiteSpace: 'nowrap', pointerEvents: 'none', willChange: 'transform' }} />
-      <div ref={replayBarRef} style={{ display: 'none', position: 'absolute', left: 8, top: 8, alignItems: 'center', gap: 8, zIndex: 2 }}>
+      <div ref={replayBarRef} style={{ display: 'none', position: 'absolute', left: 8, top: 40, alignItems: 'center', gap: 8, zIndex: 2 }}>
         <span style={{ background: '#b91c1c', color: '#fff', font: '800 11px ui-sans-serif, system-ui, sans-serif', letterSpacing: 1, padding: '3px 8px', borderRadius: 4 }}>REPLAY</span>
         <button type="button" onClick={() => { skipRef.current = true; }} style={{ background: 'rgba(2,6,23,0.8)', color: '#e2e8f0', font: '600 11px ui-sans-serif, system-ui, sans-serif', padding: '3px 8px', borderRadius: 4, border: '1px solid #334155', cursor: 'pointer' }}>Skip ▸</button>
       </div>
