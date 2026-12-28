@@ -13,6 +13,7 @@ import { SupportersTab } from '../screens/Supporters.jsx';
 import { ManagerTab } from '../screens/Manager.jsx';
 import { SearchTab } from '../screens/Search.jsx';
 import { ReviewTab, SeasonReviewModal } from '../screens/Review.jsx';
+import { DataHubTab } from '../screens/DataHub.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
 import { ContinentalTab } from '../screens/Continental.jsx';
 import { CompareTray } from '../panels/Compare.jsx';
@@ -936,6 +937,7 @@ export const NAV_SECTIONS = [
     { id: 'squad.overview', label: 'Overview', tab: 'squad', squadView: 'Players' },
     { id: 'squad.dynamics', label: 'Dynamics', tab: 'squad', squadView: 'Dressing Room' },
     { id: 'squad.advice', label: 'Advice', tab: 'squad', squadView: 'Assistant Report' },
+    { id: 'squad.data', label: 'Data Hub', tab: 'datahub' }, // 2.50
     { id: 'squad.youth', label: 'Youth Academy', tab: 'academy', academyView: 'Youth Academy' },
   ] },
   { id: 'tactics', label: 'Tactics', items: [
@@ -1455,6 +1457,7 @@ export const TABS = [
   { id: 'review', label: 'Season Review', icon: Landmark, Component: ReviewTab },
   { id: 'comps', label: 'Other Cups', icon: Medal, Component: CompsTab },
   { id: 'continental', label: 'Continental', icon: Medal, Component: ContinentalTab },
+  { id: 'datahub', label: 'Data Hub', icon: Telescope, Component: DataHubTab }, // 2.50
 ];
 
 export default function FootballManagerGame() {

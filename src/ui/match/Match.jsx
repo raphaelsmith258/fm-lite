@@ -270,7 +270,7 @@ export function normaliseShots({ events, shotMap }) {
 }
 
 /** FM-style shot map: home attacks right, away attacks left. Circle size = xG; filled = goal, ring = on target, faded = off target. */
-export function ShotMap({ shots, colors, names, nameOf }) {
+export function ShotMap({ shots, colors, names, nameOf, dense = false }) {
   const [hover, setHover] = useState(null);
   const pos = (s) => {
     const rad = (s.a * Math.PI) / 180;
@@ -294,14 +294,14 @@ export function ShotMap({ shots, colors, names, nameOf }) {
             <rect x="0" y="24.85" width="5.5" height="18.3" /><rect x="99.5" y="24.85" width="5.5" height="18.3" />
             <rect x="-1.5" y="30.34" width="1.5" height="7.32" /><rect x="105" y="30.34" width="1.5" height="7.32" />
           </g>
-          {shots.map((s, i) => {
+          {(dense ? shots.slice().sort((a, b) => (a.o === 'g') - (b.o === 'g')) : shots).map((s, i) => {
             const p = pos(s);
-            const r = 0.9 + Math.sqrt(s.xg) * 3.2;
+            const r = dense ? 0.55 + Math.sqrt(s.xg) * 1.7 : 0.9 + Math.sqrt(s.xg) * 3.2;
             const col = colors[s.side];
             return (
               <circle key={i} cx={p.x} cy={p.y} r={r} onMouseEnter={() => setHover({ ...s, ...p })} onMouseLeave={() => setHover(null)}
                 fill={s.o === 'g' ? col : s.o === 's' ? 'rgba(15,23,42,0.55)' : 'rgba(15,23,42,0.25)'}
-                stroke={s.o === 'g' ? '#fff' : col} strokeWidth={s.o === 'g' ? 0.5 : 0.45} strokeDasharray={s.o === 'm' ? '0.8 0.6' : ''} opacity={s.o === 'm' ? 0.75 : 1} style={{ cursor: 'pointer' }} />
+                stroke={s.o === 'g' ? '#fff' : col} strokeWidth={dense ? (s.o === 'g' ? 0.3 : 0.25) : s.o === 'g' ? 0.5 : 0.45} strokeDasharray={s.o === 'm' && !dense ? '0.8 0.6' : ''} opacity={s.o === 'm' ? (dense ? 0.45 : 0.75) : dense && s.o === 's' ? 0.75 : 1} style={{ cursor: 'pointer' }} />
             );
           })}
         </svg>

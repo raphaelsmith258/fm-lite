@@ -822,6 +822,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `ui/match/sound.js` (`MatchAudio`): Web Audio synthesis, no recordings — crowd bed that follows the play (louder in highlights and derbies), goal roars (home end vs away end), groans, applause, boos, pea whistles (kick-off, fouls, cards, half/full-time), a limiter, and optional spoken commentary through the computer's speech voices. Starts on Kick off / Resume (browsers need a click).
 - Match screen: commentary caption strip under the pitch, commentary lines in the Commentary panel, and a Sound panel (on/off, volume, crowd, whistles, spoken commentary, captions) saved in localStorage `fmlite.sound`. "Sim to end" plays no catch-up sounds or lines. Display only (test:batch identical).
 
+### 2.50 — Data Hub
+- Squad → Data Hub (`screens/DataHub.jsx`, tab `datahub`). Five views: Team (KPI tiles with league rank, analyst notes, 5-game xG for/against, points vs xPts, league position), League (xG vs xGA scatter for every club, sortable league numbers table with points − xPts), Players (pick any two per-90 metrics for a scatter; full sortable squad table, per 90 or totals), Shots (season shot map for and against, filters for big chances and goals, breakdown by chance type), Matches (score and xG for every game).
+- `ui/data/hubData.js`: read-only numbers from stored results (`result.xg`, `xp`, `shots`, `possession`, `shotMap`) and `player.stats`. `ui/data/charts.jsx`: SVG `LineChart` (crosshair tooltip, legend) and `ScatterChart` (hover, label placement that never overlaps). Colours: validated dark-mode slots blue `#338ced` / orange `#e76624` / aqua `#00a888`, grey for context.
+- `ShotMap` gained `dense` (smaller dots, goals on top) for whole-season maps.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
