@@ -817,6 +817,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `ui/match/Broadcast.jsx`: `BroadcastIntro` (title card, both XIs on a pitch with subs, tale of the tape; auto-advances, Skip / Kick off), `Scorebug`, `LowerThirds` (goal, red card, sub captions as events are revealed; none after Sim to end), `PeriodCard` (half-time / full-time). Colours follow `match.kits`.
 - "TV intro on/off" by the 2D/3D switch (localStorage `fmlite.tvIntro`). The 3D replay bar moved down to make room for the scorebug. Display only: match results are unchanged (test:batch identical).
 
+### 2.49 — commentary and sound
+- `ui/match/commentary.js` (`commentaryFor`): one or two lines per event from a fictional pair (Tom Archer, play-by-play; Sipho Dlamini, co-commentary) that react to the situation — equalisers, late winners, braces and hat-tricks, penalties, derbies, against-the-run-of-play, big saves and misses, half-time and full-time verdicts. Picks use a hash of match + event id, never the game's RNG.
+- `ui/match/sound.js` (`MatchAudio`): Web Audio synthesis, no recordings — crowd bed that follows the play (louder in highlights and derbies), goal roars (home end vs away end), groans, applause, boos, pea whistles (kick-off, fouls, cards, half/full-time), a limiter, and optional spoken commentary through the computer's speech voices. Starts on Kick off / Resume (browsers need a click).
+- Match screen: commentary caption strip under the pitch, commentary lines in the Commentary panel, and a Sound panel (on/off, volume, crowd, whistles, spoken commentary, captions) saved in localStorage `fmlite.sound`. "Sim to end" plays no catch-up sounds or lines. Display only (test:batch identical).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

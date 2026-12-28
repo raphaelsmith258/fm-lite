@@ -49,3 +49,11 @@ input, textarea, select, pre { user-select: text; }
   th { font-weight: 600; }
   tbody tr { transition: background-color 120ms ease; }
 }
+
+/* 2.48/2.49: broadcast animations */
+@keyframes fmbIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+@keyframes fmbWipe { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
+@keyframes fmbBar { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.fmb-in { animation: fmbIn .45s cubic-bezier(.2,.8,.2,1) both }
+.fmb-wipe { animation: fmbWipe .5s cubic-bezier(.2,.8,.2,1) both }
+.fmb-bar { transform-origin: left; animation: fmbBar 4.5s linear both }

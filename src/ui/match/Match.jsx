@@ -3,7 +3,7 @@ import { Crest } from '../graphics.jsx';
 import { showAttr } from '../attrDisplay.js';
 import { AssistantAdvice } from '../panels/Assistant.jsx';
 import { OppositionInstructions } from '../panels/TacticsExtras.jsx';
-import { AlertTriangle, Award, Check, CheckCircle2, Info, Wand2, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
+import { Volume2, VolumeX, AlertTriangle, Award, Check, CheckCircle2, Info, Wand2, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG, DIVISION_NAMES, FORMATIONS, MENTALITY, PRESSING, SHOUT, TEAM_TALKS, TOUCHLINE_SHOUTS, giveShout, giveTeamTalk, previewShout, shoutWait, sharpOf, suggestedTalk, talkSituation } from '../../game/config.js';
 import { AI, activeSlots, beginPeriod, makeSubstitution, setMatchTactics, simulateToEnd, stepMatchMinute } from '../../game/engine/match.js';
@@ -13,6 +13,8 @@ import { clubDivision, computeTable, fixtureLabel, getUserClub, cupName } from '
 import { isDerby } from '../../game/systems/fun.js';
 import { SIDES, ordinal, surname } from '../../game/utils.js';
 import { PitchCanvas } from './PitchCanvas.jsx';
+import { COMMENTATORS, commentaryFor } from './commentary.js';
+import { MatchAudio, loadSoundSettings, saveSoundSettings } from './sound.js';
 import { BroadcastIntro, LowerThirds, PeriodCard, Scorebug, introEnabled, setIntroEnabled } from './Broadcast.jsx';
 import { autoPickHelps, prematchChecks } from './prematchChecks.js';
 
@@ -589,6 +591,16 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
   const [introOpen, setIntroOpen] = useState(() => !!broadcast && introEnabled() && initialMatch.phase === 'pre');
   const [cardHidden, setCardHidden] = useState('');
   const [simmed, setSimmed] = useState(false); // 2.48: no captions after "Sim to end"
+  // 2.49: sound and commentary.
+  const [sound, setSound] = useState(loadSoundSettings);
+  const [soundOpen, setSoundOpen] = useState(false);
+  const audioRef = useRef(null);
+  if (!audioRef.current) audioRef.current = new MatchAudio(sound);
+  const [subtitle, setSubtitle] = useState(null);
+  const [subQ, setSubQ] = useState([]); // lines waiting their turn: commentator, then co-commentator
+  const heard = useRef(initialMatch.events.length);
+  const changeSound = (patch) => setSound((s) => { const n = { ...s, ...patch }; saveSoundSettings(n); audioRef.current.set(n); return n; });
+  useEffect(() => () => audioRef.current.stop(), []);
 
   const commit = useCallback((next) => { matchRef.current = next; setMatch(next); }, []);
   useEffect(() => { speedRef.current = speed; }, [speed]);
@@ -618,6 +630,63 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
 
   const view = useMemo(() => revealedView(match, revealed), [match, revealed]);
   const pendingHighlights = revealed < match.events.length;
+  // 2.49: commentary for every shown event (worked out from the events, so it's the same every time).
+  const commentary = useMemo(() => {
+    const byEvent = {};
+    view.events.forEach((e) => { const lines = commentaryFor(match, view.events, e, tv); if (lines.length) byEvent[e.id] = lines; });
+    return byEvent;
+  }, [view.events, match, tv]);
+  // Sounds, the spoken line and the subtitle for events as they appear (not when "Sim to end" jumps ahead).
+  useEffect(() => {
+    const fresh = view.events.slice(heard.current);
+    heard.current = view.events.length;
+    if (!fresh.length) return;
+    const a = audioRef.current;
+    const burst = simmed || fresh.length > 10;
+    const homeEnd = (sd) => sd === 'home' && !match.neutral;
+    (burst ? fresh.filter((e) => e.type === 'fulltime') : fresh).forEach((e) => {
+      const big = e.shot && e.shot.xg >= 0.3;
+      if (e.type === 'kickoff' || e.type === 'extratime') a.whistle([0.4]);
+      else if (e.type === 'halftime') a.whistle([0.3, 0.7]);
+      else if (e.type === 'fulltime') { a.whistle([0.3, 0.3, 1.0]); setTimeout(() => a.applause(1.4), 2000); }
+      else if (e.type === 'goal') a.roar(homeEnd(e.side) || match.neutral);
+      else if (e.type === 'save') { if (big) { a.groan(homeEnd(e.side) ? 1 : 0.5); a.applause(0.5); } }
+      else if (e.type === 'miss') { if (big || e.bigChance) a.groan(homeEnd(e.side) ? 1.1 : 0.5); }
+      else if (e.type === 'red') { a.whistle([0.5]); if (homeEnd(e.side)) a.boo(); else a.applause(0.6); }
+      else if (e.type === 'yellow') { a.whistle([0.2]); if (homeEnd(e.side)) a.boo(); }
+      else if (e.type === 'foul') a.whistle([0.18]);
+      else if (e.type === 'sub') a.applause(0.4);
+      else if (e.type === 'shootout') { if (e.outcome === 'scored') a.roar(homeEnd(e.side)); else a.groan(1); }
+    });
+    if (burst) return;
+    const lines = fresh.flatMap((e) => (commentary[e.id] || []).map((l, k) => ({ ...l, key: `${e.id}-${k}` })));
+    if (!lines.length) return;
+    const last = lines.slice(-2);
+    setSubQ((q) => [...q, ...last].slice(-3));
+    last.forEach((l) => a.speak(l.text, l.who));
+  }, [view.events]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Crowd noise follows the play: quiet when paused, louder in big moments and in derbies.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const m = matchRef.current;
+      const running = !pausedRef.current && (m.phase === 'first' || m.phase === 'second');
+      const derby = m.events.length && m.events.some((e) => e.type === 'derby') ? 0.12 : 0;
+      const lvl = m.phase === 'ft' ? 0.15 : m.phase === 'ht' ? 0.2 : !running ? 0.1 : directorRef.current.highlight ? 0.9 : 0.32 + derby;
+      audioRef.current.setLevel(lvl);
+    }, 300);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!subQ.length) return undefined;
+    setSubtitle(subQ[0]);
+    const t = setTimeout(() => setSubQ((q) => q.slice(1)), subQ.length > 1 ? 3200 : 0);
+    return () => clearTimeout(t);
+  }, [subQ]);
+  useEffect(() => {
+    if (!subtitle) return undefined;
+    const t = setTimeout(() => setSubtitle(null), 7000);
+    return () => clearTimeout(t);
+  }, [subtitle]);
   const side = match.userSide;
   const lu = side ? match.lineups[side] : null;
   const totalPoss = Math.max(1, match.possMinutes.home + match.possMinutes.away);
@@ -625,7 +694,7 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
   const live = match.phase === 'first' || match.phase === 'second';
   const onPitch = lu ? activeSlots(match, side) : [];
 
-  const startPeriod = () => { commit(beginPeriod(matchRef.current)); setPaused(false); };
+  const startPeriod = () => { audioRef.current.start(); commit(beginPeriod(matchRef.current)); setPaused(false); };
   const doSub = () => {
     if (!subOut || !subIn) return;
     commit(makeSubstitution(matchRef.current, side, subOut, subIn));
@@ -681,6 +750,14 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
             {showPeriodCard && <PeriodCard match={match} view={view} info={tv} kind={match.phase === 'ht' ? 'ht' : 'ft'} onHide={() => setCardHidden(periodKey)} />}
             {tv && introOpen && <BroadcastIntro match={match} info={tv} onSkip={() => setIntroOpen(false)} onKickOff={() => { setIntroOpen(false); startPeriod(); }} />}
             </div>
+            {sound.captions !== false && (
+              <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-1.5" data-testid="commentary-strip">
+                <Mic className={`h-4 w-4 shrink-0 ${subtitle ? 'text-amber-300' : 'text-slate-600'}`} />
+                {subtitle ? (
+                  <p key={subtitle.key} className="fmb-in text-[13px] leading-snug text-slate-100 sm:text-sm"><span className={`mr-1.5 text-[11px] font-bold uppercase tracking-wider ${subtitle.who === 'pbp' ? 'text-amber-300' : 'text-sky-300'}`}>{COMMENTATORS[subtitle.who]}</span>{subtitle.text}</p>
+                ) : <p className="text-[12px] text-slate-500">{COMMENTATORS.pbp} and {COMMENTATORS.co} on commentary.</p>}
+              </div>
+            )}
             {viewNote && <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">{viewNote}</div>}
             {match.phase === 'ft' && !pendingHighlights && <FullTimeCard match={match} view={view} onRatings={() => setPanel('Ratings')} />}
             {match.phase === 'ht' && side && <TeamTalkPanel match={match} side={side} onTalk={(id) => commit(giveTeamTalk(matchRef.current, side, id))} />}
@@ -688,7 +765,7 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
               {match.phase === 'pre' && <Btn variant="primary" onClick={startPeriod}><Play className="h-4 w-4" /> Kick Off</Btn>}
               {match.phase === 'ht' && <Btn variant={side && !(match.talk && match.talk[side]) ? 'default' : 'primary'} onClick={startPeriod}><Play className="h-4 w-4" /> Start 2nd Half</Btn>}
               {live && (
-                <Btn variant={paused ? 'primary' : 'default'} onClick={() => setPaused((p) => !p)}>
+                <Btn variant={paused ? 'primary' : 'default'} onClick={() => { audioRef.current.start(); setPaused((p) => !p); }}>
                   {paused ? <><Play className="h-4 w-4" /> Resume</> : <><Pause className="h-4 w-4" /> Pause</>}
                 </Btn>
               )}
@@ -700,6 +777,24 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
               <Segmented size="sm" options={['2D', '3D']} value={pitchView} onChange={choosePitchView} />
               {tv && <button type="button" onClick={toggleIntro} title="Show the TV-style intro (title card, line-ups, form) before kick-off" className={`rounded-md px-2 py-1 text-xs ring-1 ring-inset ring-slate-700 ${introOn ? 'text-amber-200' : 'text-slate-500'}`}>TV intro {introOn ? 'on' : 'off'}</button>}
               {tv && match.phase === 'pre' && !introOpen && <button type="button" onClick={() => setIntroOpen(true)} className="rounded-md px-2 py-1 text-xs text-slate-300 ring-1 ring-inset ring-slate-700 hover:bg-slate-800">Watch intro</button>}
+              <div className="relative">
+                <button type="button" onClick={() => { audioRef.current.start(); setSoundOpen((o) => !o); }} title="Sound and commentary" className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs ring-1 ring-inset ring-slate-700 ${sound.muted ? 'text-slate-500' : 'text-slate-200'} hover:bg-slate-800`} data-testid="sound-button">
+                  {sound.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />} Sound
+                </button>
+                {soundOpen && (
+                  <div className="absolute bottom-full left-0 z-30 mb-2 w-64 space-y-2.5 rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs shadow-2xl" data-testid="sound-panel">
+                    <label className="flex items-center justify-between gap-2 font-semibold text-slate-200">Sound on<input type="checkbox" checked={!sound.muted} onChange={(e) => changeSound({ muted: !e.target.checked })} className="h-4 w-4 accent-emerald-500" /></label>
+                    {[['master', 'Volume'], ['crowd', 'Crowd'], ['effects', 'Whistles']].map(([k, label]) => (
+                      <label key={k} className="block text-slate-400">{label}
+                        <input type="range" min="0" max="1" step="0.05" value={sound[k]} onChange={(e) => changeSound({ [k]: parseFloat(e.target.value) })} className="mt-1 w-full accent-emerald-500" />
+                      </label>
+                    ))}
+                    <label className="flex items-center justify-between gap-2 text-slate-200">Spoken commentary<input type="checkbox" checked={!!sound.voice} onChange={(e) => changeSound({ voice: e.target.checked })} className="h-4 w-4 accent-emerald-500" /></label>
+                    <p className="-mt-1.5 text-[11px] text-slate-500">Uses your computer's built-in voices.</p>
+                    <label className="flex items-center justify-between gap-2 text-slate-200">Commentary captions<input type="checkbox" checked={sound.captions !== false} onChange={(e) => changeSound({ captions: e.target.checked })} className="h-4 w-4 accent-emerald-500" /></label>
+                  </div>
+                )}
+              </div>
               <div className="ml-1 hidden items-center gap-1.5 text-xs text-slate-400 sm:flex"><Gauge className="h-4 w-4" /> Speed</div>
               <Segmented size="sm" options={['1x', '2x', '4x']} value={`${speed}x`} onChange={(v) => setSpeed(parseInt(v, 10))} />
               {match.phase !== 'ft' && (
@@ -752,11 +847,20 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
               <ul className="max-h-[45vh] flex-1 space-y-1 overflow-y-auto p-3 lg:max-h-[640px]">
                 {view.events.length === 0 && <li className="text-sm text-slate-500">Waiting for kick-off…</li>}
                 {view.events.slice().reverse().map((e) => (
-                  <li key={e.id} className={`flex gap-2 rounded border-l-2 px-2 py-1.5 text-sm ${EVENT_STYLE[e.type] || 'border-l-slate-700 text-slate-400'}`}>
-                    <span className="w-8 shrink-0 text-right text-xs font-bold tabular-nums text-slate-500">{e.minute}'</span>
-                    {e.side && <ClubDot color={match.kits[e.side].primary} size="mt-1 h-2.5 w-2.5" />}
-                    <span>{e.text}</span>
-                  </li>
+                  <React.Fragment key={e.id}>
+                    {(commentary[e.id] || []).slice().reverse().map((l, k) => (
+                      <li key={`c${e.id}-${k}`} className="flex gap-2 rounded px-2 py-1 text-[13px] italic text-slate-300">
+                        <span className="w-8 shrink-0" />
+                        <Mic className={`mt-0.5 h-3 w-3 shrink-0 ${l.who === 'pbp' ? 'text-amber-300/80' : 'text-sky-300/80'}`} />
+                        <span><span className={`mr-1 not-italic text-[10.5px] font-semibold ${l.who === 'pbp' ? 'text-amber-300/80' : 'text-sky-300/80'}`}>{COMMENTATORS[l.who].split(' ')[0]}:</span>{l.text}</span>
+                      </li>
+                    ))}
+                    <li className={`flex gap-2 rounded border-l-2 px-2 py-1.5 text-sm ${EVENT_STYLE[e.type] || 'border-l-slate-700 text-slate-400'}`}>
+                      <span className="w-8 shrink-0 text-right text-xs font-bold tabular-nums text-slate-500">{e.minute}'</span>
+                      {e.side && <ClubDot color={match.kits[e.side].primary} size="mt-1 h-2.5 w-2.5" />}
+                      <span>{e.text}</span>
+                    </li>
+                  </React.Fragment>
                 ))}
               </ul>
             )}
