@@ -30,7 +30,7 @@ import { allFixtures, askingPriceFor, computeTable, getSquad, getTodayUserFixtur
 import { logNews, userFacility } from './systems/aiSquads.js';
 import { loanDestinations, loanEligibility, returnFromLoan, switchClub } from './systems/career.js';
 import { applyPressEffects, buildPressQuestions, changeBoard } from './systems/competitions.js';
-import { applyDatabase, cleanColour, cleanText } from './systems/database.js';
+import { applyDatabase, cleanColour, cleanText, refreshPlayerDetails } from './systems/database.js';
 import { DEADLINE_CLOSE, DEADLINE_OPEN, chooseStory, deadlineAct, runHook } from './systems/fun.js';
 import { makeRequest } from './systems/board.js';
 import { NETWORKS, YOUTH_FOCI, academyCapacity, acceptApproach, offerPro, recordGraduate, rejectApproach, setMentor, youthIntake } from './systems/youth.js';
@@ -492,6 +492,10 @@ export const ACTIONS = {
     });
   },
 
+  REFRESH_PLAYER_DETAILS: (s, { db }) => produce(s, (d) => { // 2.46.3
+    const r = refreshPlayerDetails(d, db);
+    pushInbox(d, { category: 'club', title: 'Player details updated', body: `${r.updated} players had their positions, nationality or attributes updated from the database. Ratings, form, contracts and progress are unchanged.` });
+  }),
   IMPORT_DATABASE: (s, { db, squads }) => produce(s, (d) => {
     const r = applyDatabase(d, db, { squads: !!squads });
     pushInbox(d, { category: 'news', title: 'Custom database imported', body: `Updated ${r.clubs} club${r.clubs === 1 ? '' : 's'}${squads ? ` and ${r.players} player${r.players === 1 ? '' : 's'}` : ''}.` });

@@ -62,7 +62,9 @@ export function assistantAdvice(s) {
   const squad = getSquad(s, club.id).filter((p) => !p.loanOut);
   const inXI = new Set(t.lineup.filter(Boolean));
   // 2.44: with the second XI out (or being edited), the first-team starters are being rested: never suggest them.
-  const resting = new Set(((t.editing === 'second' && t.editStash ? t.editStash.lineup : t.firstSaved ? t.firstSaved.lineup : []) || []).filter(Boolean));
+  // 2.46.3: the whole first-team matchday squad (starters and substitutes) is being rested, not only the starters.
+  const firstTeam = t.editing === 'second' && t.editStash ? t.editStash : t.firstSaved || null;
+  const resting = new Set(firstTeam ? [...(firstTeam.lineup || []), ...(firstTeam.bench || [])].filter(Boolean) : []);
   const week = Math.floor(s.calendar.day / 7);
   const score = (p, i, why) => {
     const slot = slots[i];
@@ -103,7 +105,7 @@ export function assistantAdvice(s) {
     used.add(best.p.id);
     items.push({ index: i, slot: slot.label, outId: cur ? cur.id : null, inId: best.p.id, gain: Math.round(gain * 10) / 10, reasons: why.slice(0, 3) });
   });
-  return { assistant: a, rating: r, items: items.sort((x, y) => y.gain - x.gain).slice(0, 4) };
+  return { assistant: a, rating: r, forSecond: !!firstTeam, items: items.sort((x, y) => y.gain - x.gain).slice(0, 4) };
 }
 
 /* ---------- poaching approaches ---------- */

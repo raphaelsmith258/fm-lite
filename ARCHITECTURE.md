@@ -801,6 +801,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 ### 2.46.1 Transfer window messages
 - `processNegotiations` skipped no deals, so after a window shut the deadline check re-closed every deal, finished ones included. Completed signings were set to "collapsed" and a "Window shut" message arrived for each one every day. Now finished deals are skipped. `repairShutDeals` restores such deals in old saves: status collapsed, last note the window-shut text, and the player at our club means it was completed. It also removes the repeated notes and messages.
 
+
+### 2.46.3 Second XI advice, refreshing player details
+- Assistant advice in second-XI context (`firstSaved` on matchday, `editStash` while editing) rests the whole first-team matchday squad: starters and bench. Before, it rested only the starters, so first-team substitutes were suggested. `forSecond` puts a "Advice for your Second XI" note in the panel.
+- `refreshPlayerDetails` / `REFRESH_PLAYER_DETAILS` (Editor → Database → Update player details only): for a running career, brings in the database's detailed and other positions (keeping positions learned in training), nationality and exact 1–100 values (`atx`). Matched by name at the same club, else by a name unique in the file. Rating, attributes, form, stats, contracts and progress are untouched. Repairs careers started before 2.39 (random detailed positions: e.g. a winger stored as ST is "outside his unit" at LM).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

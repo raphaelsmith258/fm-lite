@@ -20,6 +20,7 @@ export function AssistantAdvice({ state, dispatch, ui, compact = false }) {
         <span><span className="font-semibold text-slate-200">{adv.assistant.name}</span><TraitBadge person={adv.assistant} /></span>
         <span className="ml-auto">Advice: <span className={`font-semibold ${tone}`}>{q}</span></span>
       </div>
+      {adv.forSecond && <p className="mb-1.5 rounded-md bg-sky-500/10 px-2 py-1 text-[11.5px] text-sky-200 ring-1 ring-inset ring-sky-400/20" data-testid="advice-second">Advice for your Second XI: your first-team squad is being rested.</p>}
       {!adv.items.length ? <p className="text-[12.5px] text-slate-300">"I'm happy with the team, boss."</p> : (
         <ul className="space-y-1.5">
           {adv.items.map((it) => {

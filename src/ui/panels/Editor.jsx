@@ -158,7 +158,7 @@ export function EditorModal({ state, dispatch, ui, onClose }) {
             </div>
             <div className="rounded-lg border border-slate-800 p-3">
               <div className="font-semibold">Import database into this game</div>
-              <p className="mt-0.5 text-xs text-slate-400">Applies club names, short names, colours and reputation. Tick the box to also replace squads with the file's players: this resets those players' stats and history.</p>
+              <p className="mt-0.5 text-xs text-slate-400">Applies club names, short names, colours and reputation. Tick the box to also replace squads with the file's players: this resets those players' stats and history. Or use <span className="text-slate-200">Update player details only</span> to bring in real positions, nationalities and exact attributes for the players you already have, keeping all their progress.</p>
               <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={squads} onChange={(e) => setSquads(e.target.checked)} /> Also replace squads</label>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Btn onClick={() => fileRef.current && fileRef.current.click()}><Upload className="h-4 w-4" /> Choose file</Btn>
@@ -167,6 +167,7 @@ export function EditorModal({ state, dispatch, ui, onClose }) {
                   <>
                     <span className="text-xs text-slate-300">{pendingDb.clubs.length} clubs, {pendingDb.clubs.reduce((t, c) => t + (c.players ? c.players.length : 0), 0)} players found.</span>
                     <Btn variant="primary" onClick={() => { dispatch({ type: 'IMPORT_DATABASE', payload: { db: pendingDb, squads } }); setPendingDb(null); ui.notify('Database imported.', 'success'); }}>Apply</Btn>
+                    <Btn onClick={() => { dispatch({ type: 'REFRESH_PLAYER_DETAILS', payload: { db: pendingDb } }); setPendingDb(null); ui.notify('Player details updated: see your inbox.', 'success'); }}>Update player details only</Btn>
                   </>
                 )}
               </div>

@@ -375,6 +375,44 @@ export function replaceSquad(d, clubId, entries) {
 }
 
 /** Applies a database to a running game: names, colours, reputation; squads only if asked. */
+/**
+ * 2.46.3: refresh a running career's players from a database without touching their progress: real detailed
+ * position and other positions, nationality and the exact 1–100 attributes shown on screen. Ratings, form, stats,
+ * contracts and development stay as they are. Players are matched by name at the same club, else by a name that
+ * appears only once in the file.
+ */
+export function refreshPlayerDetails(d, db) {
+  const norm = (x) => String(x || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const byClub = new Map();
+  const byName = new Map();
+  db.clubs.forEach((c) => (c.players || []).forEach((e) => {
+    const k = norm(e.name);
+    byClub.set(`club_${c.slot}|${k}`, e);
+    byName.set(k, byName.has(k) ? null : e); // null = the name is used twice
+  }));
+  let updated = 0;
+  Object.values(d.players).forEach((p) => {
+    const k = norm(p.name);
+    const e = byClub.get(`${p.clubId}|${k}`) || byName.get(k);
+    if (!e) return;
+    let changed = false;
+    if (e.dpos && (p.dpos !== e.dpos || JSON.stringify(p.dalt || []) !== JSON.stringify(e.dalt || []))) {
+      p.dpos = e.dpos;
+      p.dalt = (e.dalt || []).filter((x) => x !== e.dpos);
+      if (p.learned) p.learned.forEach((x) => { if (x !== p.dpos && !p.dalt.includes(x)) p.dalt.push(x); }); // keep positions learned in training
+      p.dalt = p.dalt.slice(0, 4);
+      p.position = e.position || p.position;
+      if (p.posTrain && (p.posTrain.dpos === p.dpos || p.dalt.includes(p.posTrain.dpos))) delete p.posTrain;
+      changed = true;
+    }
+    if (e.nation && p.nation !== e.nation) { p.nation = e.nation; changed = true; }
+    if (e.exact) { const atx = ATTR_KEYS.map((key) => (Number.isFinite(e.exact[key]) ? e.exact[key] : null)); if (JSON.stringify(atx) !== JSON.stringify(p.atx || null)) { p.atx = atx; changed = true; } }
+    if (changed) updated += 1;
+  });
+  if (d.clubs[d.userClubId]) tidyUserLineup(d);
+  return { updated };
+}
+
 export function applyDatabase(d, db, { squads }) {
   let clubs = 0;
   let players = 0;
