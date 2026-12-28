@@ -1,10 +1,11 @@
-# FM-Lite: builds the Windows installer and publishes it as a GitHub Release whenever a version tag (v2.46.0, ...)
-# is pushed. Installed copies of FM-Lite find the new release by themselves and update.
+# FM-Lite: when the version in package.json changes on master, build the Windows installer and publish it as a
+# GitHub Release (tag vX.Y.Z, created by the release). Installed copies of FM-Lite find it and update themselves.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [master]
+    paths: ['package.json']
   workflow_dispatch:
 
 permissions:
@@ -15,13 +16,26 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Is this version already released?
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
+        if: steps.check.outputs.skip == 'false'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: steps.check.outputs.skip == 'false'
       - run: npm run build
+        if: steps.check.outputs.skip == 'false'
       - name: Build installer and publish the release
+        if: steps.check.outputs.skip == 'false'
         run: npx electron-builder --win nsis --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

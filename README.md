@@ -17,4 +17,4 @@ npm run start
 
 ## Releasing
 
-Bump `version` in `package.json`, commit, then tag and push (`git tag v2.46.0 && git push origin v2.46.0`). The Release workflow builds the Windows installer and publishes it; installed copies update themselves.
+Bump `version` in `package.json`, commit and push to `master`. The Release workflow builds the Windows installer and publishes it as release `vX.Y.Z`; installed copies update themselves.

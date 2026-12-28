@@ -793,9 +793,9 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 
 
 ### 2.46 Installer and automatic updates
-- Code on GitHub: raphaelsmith258/fm-lite (public). `.github/workflows/release.yml` builds the Windows NSIS installer on `windows-latest` whenever a `v*` tag is pushed, and publishes it as a GitHub Release (`build.publish`: github, `releaseType: release`, artifact `FM-Lite-Setup-${version}.exe`).
+- Code on GitHub: raphaelsmith258/fm-lite (public). `.github/workflows/release.yml` builds the Windows NSIS installer on `windows-latest` whenever the version in package.json changes on master (skipping versions already released), and publishes it as a GitHub Release (`build.publish`: github, `releaseType: release`, artifact `FM-Lite-Setup-${version}.exe`).
 - `electron/main.cjs` `startAutoUpdates` (packaged app only): `electron-updater` checks the releases at start-up and every 3 hours, downloads in the background and offers "Restart and update" (or installs when you close the game). Saves are in Documents and untouched.
-- Releasing: bump `version`, commit, `git tag vX.Y.Z`, push the branch and the tag.
+- Releasing: bump `version`, commit, push master. The release creates the tag.
 
 ## Saves
 
