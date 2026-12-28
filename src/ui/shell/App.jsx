@@ -15,6 +15,7 @@ import { SearchTab } from '../screens/Search.jsx';
 import { ReviewTab, SeasonReviewModal } from '../screens/Review.jsx';
 import { DataHubTab } from '../screens/DataHub.jsx';
 import { SocialTab } from '../screens/Social.jsx';
+import { MomentsHost } from '../moments/MomentsHost.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
 import { ContinentalTab } from '../screens/Continental.jsx';
 import { CompareTray } from '../panels/Compare.jsx';
@@ -42,6 +43,7 @@ import { clamp, formatMoney, gameDate, ordinal, produce, shortName } from '../..
 import { MatchScreen, PreMatchModal, oppositionTips } from '../match/Match.jsx';
 import { matchVenue } from '../match/venue.js';
 import { broadcastInfo } from '../match/broadcast.js';
+import { matchStakes } from '../moments/moments.js';
 import { EditorModal, NationTag } from '../panels/Editor.jsx';
 import { AwardsCeremonyModal, ClubTab, DeadlineDayModal, DealModal, InternationalsTab, MatchRating, PlayerProfileModal, PressConferenceModal, SackedModal, Stars } from '../panels/Features.jsx';
 import { Btn, CloudConflictModal, ClubDot, Modal, PlayerStars, PosBadge, Segmented, SuitabilityRing, TabErrorBoundary, Toast, bestRoleFor, hashStr, starReference, useMediaQuery } from '../primitives.jsx';
@@ -1660,7 +1662,7 @@ export default function FootballManagerGame() {
           onClose={() => setPreMatchOpen(false)}
           onEditTactics={() => { setPreMatchOpen(false); setTab('tactics'); }}
           onQuickSim={() => { setPreMatchOpen(false); dispatch({ type: 'QUICK_SIM_MATCH' }); setTab('home'); notify('Match simulated — see your inbox for the report.', 'success'); }}
-          onPlayLive={() => { setPreMatchOpen(false); const v = matchVenue(state, todayFixture); setLiveVenue(v); setLiveBroadcast(broadcastInfo(state, todayFixture, v)); setLiveMatch(createMatch(state, todayFixture)); }}
+          onPlayLive={() => { setPreMatchOpen(false); const v = matchVenue(state, todayFixture); setLiveVenue(v); setLiveBroadcast({ ...broadcastInfo(state, todayFixture, v), stakes: matchStakes(state, todayFixture) }); setLiveMatch(createMatch(state, todayFixture)); }}
           onPress={() => { setPreMatchOpen(false); dispatch({ type: 'START_PRE_MATCH_PRESS' }); }}
           dispatch={dispatch}
           ui={ui}
@@ -1676,6 +1678,7 @@ export default function FootballManagerGame() {
       )}
       {!liveMatch && <CompareTray state={state} dispatch={dispatch} ui={ui} />}
       <Toast toast={toast} />
+      <MomentsHost state={state} blocked={!!liveMatch || busy} ui={ui} />
       {busy && <ProcessingOverlay state={state} />}
     </div>
   );

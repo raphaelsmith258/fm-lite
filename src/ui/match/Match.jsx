@@ -14,6 +14,7 @@ import { isDerby } from '../../game/systems/fun.js';
 import { SIDES, ordinal, surname } from '../../game/utils.js';
 import { PitchCanvas } from './PitchCanvas.jsx';
 import { COMMENTATORS, commentaryFor } from './commentary.js';
+import { matchStakes } from '../moments/moments.js';
 import { MatchAudio, loadSoundSettings, saveSoundSettings } from './sound.js';
 import { BroadcastIntro, LowerThirds, PeriodCard, Scorebug, introEnabled, setIntroEnabled } from './Broadcast.jsx';
 import { autoPickHelps, prematchChecks } from './prematchChecks.js';
@@ -146,13 +147,29 @@ export function OppositionReport({ state, fixture, dispatch, ui, compact = false
   );
 }
 
+/** 2.52: what's at stake (title clincher, decider, final, relegation battle, derby). */
+export function StakesBanner({ stakes, className = 'mb-3' }) {
+  const gold = stakes.tone === 'gold';
+  return (
+    <div className={`${className} flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-inset ${gold ? 'bg-gradient-to-r from-amber-400/20 to-amber-400/5 ring-amber-400/30' : 'bg-gradient-to-r from-rose-500/20 to-rose-500/5 ring-rose-500/30'}`} data-testid="stakes">
+      <Award className={`h-6 w-6 shrink-0 ${gold ? 'text-amber-300' : 'text-rose-300'}`} />
+      <div className="min-w-0">
+        <div className={`text-sm font-black uppercase tracking-wider ${gold ? 'text-amber-200' : 'text-rose-200'}`}>{stakes.headline}</div>
+        <div className="text-[12.5px] text-slate-200">{stakes.text}</div>
+      </div>
+    </div>
+  );
+}
+
 export function PreMatchModal({ state, fixture, onClose, onPlayLive, onQuickSim, onEditTactics, onPress, dispatch, ui }) {
   const club = getUserClub(state);
   const home = state.clubs[fixture.homeId];
   const away = state.clubs[fixture.awayId];
   const checks = prematchChecks(state);
+  const stakes = matchStakes(state, fixture); // 2.52
   return (
     <Modal title={`${fixtureLabel(fixture, state)} · Matchday`} onClose={onClose} wide>
+      {stakes && <StakesBanner stakes={stakes} />}
       <div className="flex items-center justify-between gap-3">
         {[home, away].map((c, k) => (
           <React.Fragment key={c.id}>

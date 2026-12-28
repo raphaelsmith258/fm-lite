@@ -831,6 +831,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Portal → Social (`screens/Social.jsx`, tab `social`). Fans of each club, a reporter, a transfer insider, a news account, a stats account and a pundit (all fictional) react to the last four weeks: your results (mood follows the score, xG, derbies, thrashings; rival fans join in), shock results and big scorelines in your league, signings (biggest worldwide plus your league), transfer listings as rumours, your own signings judged against your squad, injuries, expiring contracts, board confidence / fan mood (#…ManagerOut or praise), the league leaders, and matchday hype. Score, player and table cards; likes/reposts scale with the club's reputation; Trending and Fan mood panels; filters For you / Your club / League / Transfers.
 - `ui/social/feed.js` (`buildFeed`) derives everything from the save with hashes — nothing stored, no game RNG (test:batch identical). Likes you give are for that visit only.
 
+### 2.52 — big moments
+- `ui/moments/moments.js`: `momentsOf(state)` finds trophies (domestic cup, league/super cups, continental and world comps), the league title (as soon as nobody can catch you, or at the end), promotion / relegation (from the season review) and manager milestones (50/100/150… games, 50/100… wins). `matchStakes(state, fixture)`: final, "a point / win and you're champions", title decider, relegation six-pointer, fighting for survival, derby.
+- `ui/moments/MomentScene.jsx`: full-screen scenes — trophy lift (original trophy drawing, confetti in club colours, "Lift the trophy" with crowd roar from `MatchAudio`), champions, promoted, relegated — and a milestone card. `MomentsHost` (in App) shows each new moment once; seen keys live in localStorage `fmlite.moments` per game id, and when a career is first opened on a computer everything that already happened counts as seen. Not shown during a live match or while processing.
+- Stakes appear as a banner in the pre-match window and as a badge on the TV intro's title card.
+- Persistence: `deserialize` turns the file's version into a whole number in range, so a hand-edited version like "2.52" can't loop forever in `migrateState`.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

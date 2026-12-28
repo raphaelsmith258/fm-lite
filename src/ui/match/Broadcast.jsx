@@ -61,6 +61,9 @@ function TitleSlide({ info }) {
           </React.Fragment>
         ))}
       </div>
+      {info.stakes && (
+        <div className={`fmb-wipe rounded-md px-3 py-1 text-xs font-black uppercase tracking-[0.18em] sm:text-sm ${info.stakes.tone === 'gold' ? 'bg-amber-400 text-amber-950' : 'bg-rose-600 text-white'}`} style={{ animationDelay: '.5s' }}>{info.stakes.headline}</div>
+      )}
       <div className="fmb-in flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-300 sm:text-sm" style={{ animationDelay: '.6s' }}>
         <span className="font-semibold text-white">{info.ground}</span>
         <span>{info.date} · {info.kickoff}</span>
