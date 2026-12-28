@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Academy.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { Face } from '../graphics.jsx';
 import { M } from '../../game/moneyScale.js';
 import { SCOUT_SPECS, scoutMeta, scoutableRegions, trackRecord } from '../../game/systems/scouting.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
@@ -265,7 +266,7 @@ export function ScoutReportCard({ state, r, dispatch, ui }) {
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg font-black ${tone}`} title={verdict}>{r.grade}</span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-black" style={club ? { backgroundColor: club.primary, color: club.secondary } : { backgroundColor: '#334155', color: '#e2e8f0' }}>{initials}</span>
+            <Face p={p} club={club} className="h-6 w-6"><span className="flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-black" style={club ? { backgroundColor: club.primary, color: club.secondary } : { backgroundColor: '#334155', color: '#e2e8f0' }}>{initials}</span></Face>
             <PlayerName p={p} ui={ui} />
             <PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} />
             {p.nation && NATIONS[p.nation] && <NationTag code={p.nation} />}
@@ -402,7 +403,7 @@ export function ScoutingPanel({ state, dispatch, ui }) {
                 return (
                   <tr key={p.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
                     <td className="px-3 py-1.5 font-medium text-slate-100"><PlayerName p={p} ui={ui} /></td>
-                    <td className="px-3 py-1.5">{owner ? <span className="flex items-center gap-1.5"><ClubDot color={owner.primary} />{owner.short}</span> : <span className="text-xs font-semibold text-sky-300">Free agent</span>}</td>
+                    <td className="px-3 py-1.5">{owner ? <span className="flex items-center gap-1.5"><ClubDot color={owner.primary} club={owner} />{owner.short}</span> : <span className="text-xs font-semibold text-sky-300">Free agent</span>}</td>
                     <td className="px-3 py-1.5"><PosBadge pos={p.position} dpos={p.dpos} alt={p.dalt} /></td>
                     <td className="px-3 py-1.5 tabular-nums">{p.age}</td>
                     <td className="px-3 py-1.5"><RatingCell player={p} field="ovr" known={known} k={knowledgeOf(state, p)} /></td>

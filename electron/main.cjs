@@ -1,5 +1,6 @@
 // FM-Lite desktop shell: one window, saves in a SQLite database in Documents\FM-Lite\Saves, remembered window size.
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, protocol, net } = require('electron');
+const { pathToFileURL } = require('url');
 const path = require('path');
 const fs = require('fs');
 const { SaveStore } = require('./storage.cjs');
@@ -11,6 +12,55 @@ const exportsDir = () => path.join(app.getPath('documents'), 'FM-Lite');
 const SAVE_FILES = { 'fm-lite:autosave': 'autosave.json', 'fm-lite:manual': 'manual-save.json' };
 const fileFor = (key) => path.join(savesDir(), SAVE_FILES[key] || `${String(key).replace(/[^a-z0-9-]/gi, '_')}.json`);
 const windowStateFile = () => path.join(app.getPath('userData'), 'window.json');
+
+// 2.47: your own graphics (badges, faces, competition logos) from Documents\FM-Lite\Graphics. The game only reads
+// them; nothing ships with FM-Lite. Served to the page through the read-only fmgfx:// scheme.
+const graphicsDir = () => path.join(app.getPath('documents'), 'FM-Lite', 'Graphics');
+const GFX_KINDS = { badges: 'Badges', faces: 'Faces', competitions: 'Competitions' };
+const GFX_EXT = /\.(png|jpe?g|webp|gif|svg)$/i;
+const GFX_README = `FM-Lite graphics folder
+=======================
+
+Put your own images here and FM-Lite shows them in the game. Name each file after what it shows:
+
+  Badges\\Manchester United.png        club badges, by club name (as in the game)
+  Faces\\Marcus Rashford.png           player faces, by player name
+  Competitions\\Premier League.png     competition logos, by competition name (FA Cup.png, Champions League.png...)
+
+PNG, JPG, WEBP, GIF or SVG. Subfolders are fine (graphics packs often use them). Accents and capitals don't matter.
+If two players share a name, add the club: "Danilo (Juventus).png".
+
+After adding files, use FM menu > Graphics > Reload, or restart FM-Lite.
+These images stay on your PC: they are not part of the game and are never uploaded anywhere.
+`;
+function ensureGraphicsDir() {
+  try {
+    Object.values(GFX_KINDS).forEach((sub) => ensureDir(path.join(graphicsDir(), sub)));
+    const readme = path.join(graphicsDir(), 'README.txt');
+    if (!fs.existsSync(readme)) fs.writeFileSync(readme, GFX_README);
+  } catch (e) { /* read-only Documents: graphics simply stay off */ }
+}
+/** Every image under each graphics subfolder (relative paths), up to 30,000 per kind. */
+function scanGraphics() {
+  const out = { dir: graphicsDir() };
+  Object.entries(GFX_KINDS).forEach(([kind, sub]) => {
+    const root = path.join(graphicsDir(), sub);
+    const files = [];
+    const walk = (dir, rel, depth) => {
+      if (depth > 4 || files.length >= 30000) return;
+      let entries = [];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+      entries.forEach((en) => {
+        if (en.isDirectory()) walk(path.join(dir, en.name), rel ? `${rel}/${en.name}` : en.name, depth + 1);
+        else if (GFX_EXT.test(en.name)) files.push(rel ? `${rel}/${en.name}` : en.name);
+      });
+    };
+    walk(root, '', 0);
+    out[kind] = files;
+  });
+  return out;
+}
+protocol.registerSchemesAsPrivileged([{ scheme: 'fmgfx', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 const dbFile = () => path.join(savesDir(), 'fm-lite-saves.db');
 let store = null;
 /** Opened on first use; older JSON save files are imported automatically. */
@@ -81,6 +131,7 @@ function createWindow() {
   const menu = Menu.buildFromTemplate([
     { label: 'File', submenu: [
       { label: 'Open Saves Folder', click: () => { ensureDir(savesDir()); shell.openPath(savesDir()); } },
+      { label: 'Open Graphics Folder', click: () => { ensureGraphicsDir(); shell.openPath(graphicsDir()); } },
       { type: 'separator' },
       { role: 'quit', label: 'Exit' },
     ] },
@@ -111,6 +162,8 @@ ipcMain.on('fm:has-save-sync', (e, key) => { try { e.returnValue = saves().has(k
 ipcMain.handle('fm:write-save', (e, key, text) => { try { return saves().set(key, text); } catch (err) { return writeSave(key, text); } });
 ipcMain.handle('fm:list-saves', () => { try { return saves().list(); } catch (err) { return []; } });
 ipcMain.handle('fm:open-saves-folder', () => { ensureDir(savesDir()); return shell.openPath(savesDir()); });
+ipcMain.handle('fm:graphics-index', () => { ensureGraphicsDir(); return scanGraphics(); });
+ipcMain.handle('fm:open-graphics-folder', () => { ensureGraphicsDir(); return shell.openPath(graphicsDir()); });
 ipcMain.handle('fm:save-file-dialog', async (e, filename, text) => {
   ensureDir(exportsDir());
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -161,6 +214,20 @@ function startAutoUpdates() {
 }
 
 app.whenReady().then(() => {
+  ensureGraphicsDir();
+  // fmgfx://<badges|faces|competitions>/<relative path>: images inside the graphics folder only.
+  protocol.handle('fmgfx', (req) => {
+    try {
+      const u = new URL(req.url);
+      const sub = GFX_KINDS[u.hostname];
+      const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+      if (!sub || !GFX_EXT.test(rel)) return new Response('', { status: 404 });
+      const root = path.join(graphicsDir(), sub);
+      const full = path.resolve(root, rel);
+      if (!full.startsWith(root + path.sep)) return new Response('', { status: 403 });
+      return net.fetch(pathToFileURL(full).toString());
+    } catch (e) { return new Response('', { status: 404 }); }
+  });
   createWindow();
   startAutoUpdates();
 });

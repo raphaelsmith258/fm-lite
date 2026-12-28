@@ -1,4 +1,5 @@
 // FM-Lite · ui/shell/TopBar.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { Crest, loadGraphics, openGraphicsFolder, useGraphics } from '../graphics.jsx';
 import { dposLabel } from '../../game/engine/tactics.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { ArrowLeftRight, Bookmark, BookmarkPlus, Calendar, Gauge, Check, ChevronRight, ClipboardList, Download, Dumbbell, Flame, FolderOpen, Globe, GraduationCap, HandCoins, HeartPulse, Hourglass, Landmark, Mail, Medal, Menu, Pencil, Play, PlusCircle, Repeat, Rows3, Rows4, Save, Search, Shield, Star, Telescope, Timer, Trophy, Upload, UserCog, Users, Wallet } from 'lucide-react';
@@ -161,7 +162,7 @@ export function GlobalSearch({ state, ui }) {
               <button type="button" onMouseEnter={() => setActive(i)} onClick={() => choose(r)}
                 className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left ${i === active ? 'bg-emerald-500/15' : 'hover:bg-slate-800'}`}>
                 {r.kind === 'player' && <span className={`inline-block w-9 shrink-0 rounded px-1 py-0.5 text-center text-[10px] font-bold ${POS_STYLE[r.group]}`}>{r.badge}</span>}
-                {r.kind === 'club' && <span className="flex h-6 w-9 shrink-0 items-center justify-center rounded text-[9px] font-black" style={{ backgroundColor: r.colours[0], color: r.colours[1] }}>{r.short}</span>}
+                {r.kind === 'club' && <Crest club={state.clubs[r.id]} className="h-6 w-9"><span className="flex h-6 w-9 shrink-0 items-center justify-center rounded text-[9px] font-black" style={{ backgroundColor: r.colours[0], color: r.colours[1] }}>{r.short}</span></Crest>}
                 {r.kind === 'staff' && <UserCog className="mx-2.5 h-4 w-4 shrink-0 text-slate-400" />}
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-sm ${r.mine ? 'font-semibold text-emerald-300' : 'text-slate-100'}`}>{r.title}</span>
@@ -187,7 +188,7 @@ export function ClubQuickView({ state, clubId, ui, onClose }) {
     <Modal title={c.name} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex h-12 w-14 items-center justify-center rounded-lg text-sm font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span>
+          <Crest club={c} className="h-12 w-14"><span className="flex h-12 w-14 items-center justify-center rounded-lg text-sm font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span></Crest>
           <div className="flex-1">
             <div className="text-lg font-semibold">{c.name}{c.id === state.userClubId ? <span className="ml-2 text-xs text-emerald-300">your club</span> : null}</div>
             <div className="text-xs text-slate-400">{NATIONS[divNation(div)].name} · {DIVISION_NAMES[div]} · {ordinal(pos)} · reputation {c.reputation} · budget {formatMoney(c.budget)}</div>
@@ -332,6 +333,7 @@ export function GameMenu({ actions, dispatch, prefs, setPrefs }) {
                   </button>
                 ))}
               </div>
+              <GraphicsMenuSection />
               <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Settings · Attribute scale</div>
               <div className="flex gap-1 px-1.5 pb-1" role="group" aria-label="Attribute scale">
                 {[['100', '1–100'], ['20', '1–20']].map(([val, label]) => (
@@ -414,7 +416,7 @@ export function TopBar({ state, dispatch, ui }) {
       {/* phone */}
       <div className="px-3 py-2 md:hidden">
         <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[11px] font-black" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</span>
+          <Crest club={club} className="h-9 w-9"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[11px] font-black" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</span></Crest>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold leading-tight">{club.name}</div>
             <div className="truncate text-[11px] text-slate-400">{gameDate(state.calendar.season, state.calendar.day)} · {DIVISION_NAMES[club.division || 1]}</div>
@@ -443,7 +445,7 @@ export function TopBar({ state, dispatch, ui }) {
       <div className="mx-auto hidden max-w-7xl px-4 md:block">
         <div className="flex items-center gap-3 py-2.5">
           <div className="flex min-w-0 shrink-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-black" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</span>
+            <Crest club={club} className="h-10 w-10"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-black" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</span></Crest>
             <div className="min-w-0">
               <div className="truncate font-semibold leading-tight">{club.name}</div>
               <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-400"><Calendar className="h-3 w-3" /> {gameDate(state.calendar.season, state.calendar.day)} · S{state.calendar.season} · {DIVISION_NAMES[club.division || 1]}</div>
@@ -463,5 +465,22 @@ export function TopBar({ state, dispatch, ui }) {
         {ui.prefs && <div className="pb-2"><BookmarksStrip prefs={ui.prefs} setPrefs={ui.setPrefs} ui={ui} /></div>}
       </div>
     </header>
+  );
+}
+
+/** 2.47: FM menu → Graphics: how many of your own images were found, open the folder, reload after adding files. */
+function GraphicsMenuSection() {
+  const g = useGraphics();
+  if (!(typeof window !== 'undefined' && window.fmDesktop && window.fmDesktop.graphicsIndex)) return null;
+  const c = g.counts || {};
+  return (
+    <div className="px-1.5 pb-1" data-testid="graphics-menu">
+      <div className="px-1 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Graphics (your own)</div>
+      <div className="px-1 pb-1.5 text-[11.5px] text-slate-400">{g.loaded ? `${c.badges || 0} badges · ${c.faces || 0} faces · ${c.competitions || 0} logos` : 'Loading…'}</div>
+      <div className="flex gap-1">
+        <button type="button" role="menuitem" onClick={() => openGraphicsFolder()} className="flex-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800">Open folder</button>
+        <button type="button" role="menuitem" onClick={() => loadGraphics()} className="flex-1 rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800">Reload</button>
+      </div>
+    </div>
   );
 }

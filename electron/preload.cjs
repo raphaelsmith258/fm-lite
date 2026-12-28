@@ -11,4 +11,6 @@ contextBridge.exposeInMainWorld('fmDesktop', {
   saveFileDialog: (filename, text) => ipcRenderer.invoke('fm:save-file-dialog', filename, text),
   saveBinaryDialog: (filename, base64) => ipcRenderer.invoke('fm:save-binary-dialog', filename, base64),
   openSavesFolder: () => ipcRenderer.invoke('fm:open-saves-folder'),
+  graphicsIndex: () => ipcRenderer.invoke('fm:graphics-index'), // 2.47: your own badges, faces, logos
+  openGraphicsFolder: () => ipcRenderer.invoke('fm:open-graphics-folder'),
 });

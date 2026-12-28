@@ -1,5 +1,6 @@
 // FM-Lite · ui/screens/Continental.jsx (2.36): Champions League, Europa League, Conference League, Libertadores,
 // Sudamericana and the Intercontinental Cup — league phase / groups, our matches, the two-legged knockouts, roll of honour.
+import { CompLogo } from '../graphics.jsx';
 import { useState } from 'react';
 import { Globe2, ListOrdered, ScrollText, Swords, Trophy } from 'lucide-react';
 import { compHistory, contStandings } from '../../game/systems/comps.js';
@@ -59,7 +60,7 @@ function CompHeader({ state, comp }) {
   const final = comp.rounds[comp.rounds.length - 1];
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-gradient-to-r from-indigo-950/80 via-slate-900 to-slate-900 p-4 ring-1 ring-inset ring-indigo-400/20" data-testid="cont-header">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.06] ring-1 ring-white/10"><Trophy className="h-7 w-7 text-amber-300" /></div>
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.06] ring-1 ring-white/10"><CompLogo names={[comp.name, comp.short]} className="h-11 w-11"><Trophy className="h-7 w-7 text-amber-300" /></CompLogo></div>
       <div className="min-w-0 flex-1">
         <div className="text-xl font-black text-slate-100">{comp.name}</div>
         <div className="text-[12.5px] text-slate-400">Season {comp.season} · Final: {gameDate(state.calendar.season, final.day)} at {comp.venue}</div>

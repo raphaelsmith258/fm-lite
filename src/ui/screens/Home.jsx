@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Home.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { Crest, Face } from '../graphics.jsx';
 import { Activity, ArrowUpRight, BookmarkPlus, Briefcase, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Dumbbell, FileSignature, GraduationCap, HandCoins, Handshake, HeartPulse, Landmark, Layers, Lightbulb, Mail, Medal, Play, Repeat, Shield, SkipForward, Smile, Sparkles, Telescope, Trophy, Users, Wallet, X } from 'lucide-react';
 import { MatchBoxScore } from '../panels/Stats.jsx';
 import { useMemo, useRef, useState } from 'react';
@@ -115,7 +116,7 @@ export function splitBody(body, skipFirst) {
 /** A club "badge": short name in club colours. */
 export function ClubBadge({ club, size = 'h-10 w-10 text-xs', ui }) {
   if (!club) return null;
-  const inner = <span className={`flex shrink-0 items-center justify-center rounded-lg font-black shadow ${size}`} style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</span>;
+  const inner = <Crest club={club} className={size}><span className={`flex shrink-0 items-center justify-center rounded-lg font-black shadow ${size}`} style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</span></Crest>; // 2.47: your badge if you have one
   return ui && ui.openClub ? <button type="button" title={club.name} onClick={() => ui.openClub(club.id)}>{inner}</button> : inner;
 }
 
@@ -151,11 +152,13 @@ export function NewsPlayerCard({ p, state, ui }) {
   const initials = p.name.split(' ').map((w) => w[0]).slice(0, 2).join('');
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+<Face p={p} club={club} className="h-12 w-12 ring-2 ring-white/10">
       <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-black ring-2 ring-white/10"
         style={club ? { backgroundColor: club.primary, color: club.secondary } : { backgroundColor: '#334155', color: '#e2e8f0' }}>
         {initials}
         {p.number ? <span className="absolute -bottom-1 -right-1 rounded bg-slate-950 px-1 text-[9px] font-bold text-slate-200 ring-1 ring-slate-700">{p.number}</span> : null}
       </span>
+      </Face>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-100">
           <PlayerName p={p} ui={ui} />
@@ -610,7 +613,7 @@ export function HomeTab({ state, dispatch, ui }) {
           {next && opponent ? (
             <div>
               <div className="flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-lg text-sm font-black" style={{ backgroundColor: opponent.primary, color: opponent.secondary }}>{opponent.short}</span>
+                <Crest club={opponent} className="h-12 w-12"><span className="flex h-12 w-12 items-center justify-center rounded-lg text-sm font-black" style={{ backgroundColor: opponent.primary, color: opponent.secondary }}>{opponent.short}</span></Crest>
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-lg font-semibold">{next.homeId === club.id ? 'vs' : '@'} {opponent.name}{isDerby(state, club.id, opponent.id) && <DerbyTag />}</div>
                   <div className="text-xs text-slate-400">{fixtureLabel(next, state)} · {gameDate(state.calendar.season, next.day)} · Opponent {ordinal(oppPos)}{oppDiv !== (club.division || 1) ? ` in ${DIVISION_NAMES[oppDiv]}` : ''}</div>

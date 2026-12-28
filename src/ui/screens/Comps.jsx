@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Comps.jsx (2.35): league cups and super cups — brackets, results around the world, roll of honour.
+import { logoIcon } from '../graphics.jsx';
 import { useState } from 'react';
 import { Globe2, ScrollText, Trophy } from 'lucide-react';
 import { NATIONS, divNation } from '../../game/config.js';
@@ -65,7 +66,7 @@ function CompPanel({ state, comp }) {
     return comp.rounds.map((r, i) => { if (i === 0) return first; teams /= 2; return Math.max(1, Math.round(teams)); });
   })();
   return (
-    <Panel title={`${comp.name} · Season ${comp.season}`} icon={Trophy} bodyClass="overflow-x-auto p-4"
+    <Panel title={`${comp.name} · Season ${comp.season}`} icon={logoIcon([comp.name, comp.short], Trophy)} bodyClass="overflow-x-auto p-4"
       right={comp.winnerId
         ? <span className="rounded bg-amber-400 px-2 py-0.5 text-[11px] font-black text-slate-950">WINNERS: {state.clubs[comp.winnerId] ? state.clubs[comp.winnerId].name : '—'}</span>
         : <span className={`rounded px-2 py-0.5 text-[11px] font-bold ${userIn && !userOut ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}`}>{!userIn ? 'Not entered' : userOut ? 'Knocked out' : 'Still in it'}</span>}>

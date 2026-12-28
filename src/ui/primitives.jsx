@@ -1,4 +1,5 @@
 // FM-Lite · ui/primitives.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { Crest } from './graphics.jsx';
 import { attrLegend, showAttr, showVal } from './attrDisplay.js';
 import { KNOW, attrRange, knowledgeOf } from '../game/systems/knowledge.js';
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, ChevronsDown, FolderOpen, GitCompare, Upload, X } from 'lucide-react';
@@ -314,7 +315,11 @@ export const CONTRACT_STATUS_BADGE = {
 export const FormChip = ({ r }) => (
   <span className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold ${r === 'W' ? 'bg-emerald-500 text-slate-950' : r === 'D' ? 'bg-slate-500 text-slate-950' : 'bg-rose-500 text-white'}`}>{r}</span>
 );
-export const ClubDot = ({ color, size = 'h-3 w-3' }) => <span className={`inline-block shrink-0 rounded-full ring-1 ring-white/20 ${size}`} style={{ backgroundColor: color }} />;
+/** A club's colour dot, or its badge from your Graphics folder when you've added one (pass `club`). */
+export const ClubDot = ({ color, size = 'h-3 w-3', club }) => {
+  const dot = <span className={`inline-block shrink-0 rounded-full ring-1 ring-white/20 ${size}`} style={{ backgroundColor: color }} />;
+  return club ? <Crest club={club} className="h-4 w-4">{dot}</Crest> : dot;
+};
 
 export const loanClubFor = (s, p, club) => (p.loan ? s.clubs[p.loan.toClubId] : club || { short: 'FA', name: 'Free agent', division: 0 });
 

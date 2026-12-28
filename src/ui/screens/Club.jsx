@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/Club.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { logoIcon } from '../graphics.jsx';
 import { facilityLevel } from '../../game/stadium.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { ArrowLeftRight, BookmarkPlus, Building2, Dumbbell, Handshake, Medal, Play, Star, Stethoscope, Ticket, Trophy, Wallet } from 'lucide-react';
@@ -31,7 +32,7 @@ export function CupTieCard({ tie, state, placeholder }) {
     const lost = tie.winnerId && !won;
     return (
       <div className={`flex items-center gap-2 ${lost ? 'text-slate-500' : 'text-slate-100'} ${won ? 'font-semibold' : ''}`}>
-        <ClubDot color={c.primary} />
+        <ClubDot color={c.primary} club={c} />
         <span className={`flex-1 truncate ${clubId === state.userClubId ? 'text-emerald-300' : ''}`}>{c.name}</span>
         {r && <span className="tabular-nums">{goals}{pens !== null ? <span className="ml-1 text-[11px] text-amber-300">({pens})</span> : null}</span>}
       </div>
@@ -70,7 +71,7 @@ export function CupTab({ state, ui }) {
           <Play className="h-4 w-4 text-fuchsia-300" />
         </button>
       )}
-      <Panel title={`${cupName(state)} · Season ${state.calendar.season}`} icon={Medal}
+      <Panel title={`${cupName(state)} · Season ${state.calendar.season}`} icon={logoIcon([cupName(state)], Medal)}
         right={active ? (
           cup.winnerId
             ? <span className="rounded bg-amber-400 px-2 py-0.5 text-[11px] font-black text-slate-950">WINNERS: {state.clubs[cup.winnerId].name}</span>
@@ -113,7 +114,7 @@ export function CupTab({ state, ui }) {
               {scorers.map((p, i) => (
                 <li key={p.id} className="flex items-center gap-2">
                   <span className="w-5 text-right tabular-nums text-slate-500">{i + 1}</span>
-                  <ClubDot color={state.clubs[p.clubId].primary} />
+                  <ClubDot color={state.clubs[p.clubId].primary} club={state.clubs[p.clubId]} />
                   <span className={`flex-1 truncate ${p.clubId === state.userClubId ? 'font-semibold text-emerald-300' : ''}`}><PlayerName p={p} ui={ui} /></span>
                   <span className="w-8 text-right font-bold tabular-nums">{p.stats.cupGoals}</span>
                 </li>
@@ -343,7 +344,7 @@ export function TransfersTab({ state, dispatch, ui }) {
                 <td className="px-3 py-1.5 tabular-nums">{p.age}</td>
                 <td className="px-3 py-1.5"><RatingCell player={p} field="ovr" known={known} k={knowledgeOf(state, p)} /></td>
                 <td className="px-3 py-1.5"><RatingCell player={p} field="potential" known={known} k={knowledgeOf(state, p)} /></td>
-                <td className="px-3 py-1.5">{owner ? <span className="flex items-center gap-1.5"><ClubDot color={owner.primary} />{owner.short}</span> : <span className="text-xs font-semibold text-sky-300">Free agent</span>}</td>
+                <td className="px-3 py-1.5">{owner ? <span className="flex items-center gap-1.5"><ClubDot color={owner.primary} club={owner} />{owner.short}</span> : <span className="text-xs font-semibold text-sky-300">Free agent</span>}</td>
                 <td className="px-3 py-1.5 tabular-nums text-slate-300">{formatMoney(p.value)}</td>
                 <td className={`px-3 py-1.5 font-semibold tabular-nums ${affordable ? 'text-slate-100' : 'text-rose-400'}`}>{formatMoney(askingPrice)}</td>
                 <td className="px-3 py-1.5 tabular-nums text-slate-300">{formatMoney(Math.round(calcWage(p) * 1.1 / 50) * 50)}</td>

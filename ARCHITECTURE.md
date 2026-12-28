@@ -806,6 +806,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Assistant advice in second-XI context (`firstSaved` on matchday, `editStash` while editing) rests the whole first-team matchday squad: starters and bench. Before, it rested only the starters, so first-team substitutes were suggested. `forSecond` puts a "Advice for your Second XI" note in the panel.
 - `refreshPlayerDetails` / `REFRESH_PLAYER_DETAILS` (Editor → Database → Update player details only): for a running career, brings in the database's detailed and other positions (keeping positions learned in training), nationality and exact 1–100 values (`atx`). Matched by name at the same club, else by a name unique in the file. Rating, attributes, form, stats, contracts and progress are untouched. Repairs careers started before 2.39 (random detailed positions: e.g. a winger stored as ST is "outside his unit" at LM).
 
+### 2.47 — your own graphics
+- The desktop app reads images from `Documents\FM-Lite\Graphics\Badges|Faces|Competitions` (created on first start, with a README). Files are matched by name: club name or short name for badges, player name (or `Name (Club)`) for faces, competition name for logos. Accents, case, `&`/`and` and punctuation don't matter; subfolders are fine.
+- Electron serves them through the `fmgfx://` scheme (read-only, image extensions only, never outside that folder); CSP `img-src` allows it. `fm:graphics-index` lists the files.
+- `src/ui/graphics.jsx`: `loadGraphics`, `Crest`, `Face`, `CompLogo`, `logoIcon`. Each falls back to the old coloured badge / initials when there is no file or it fails to load. `ClubDot` takes an optional `club` for the same.
+- FM menu → Graphics shows counts, Open folder and Reload. FM-Lite ships no logos or photos, and none go in the repo.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

@@ -1,4 +1,5 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { Crest } from '../graphics.jsx';
 import { showAttr } from '../attrDisplay.js';
 import { AssistantAdvice } from '../panels/Assistant.jsx';
 import { OppositionInstructions } from '../panels/TacticsExtras.jsx';
@@ -154,7 +155,7 @@ export function PreMatchModal({ state, fixture, onClose, onPlayLive, onQuickSim,
           <React.Fragment key={c.id}>
             {k === 1 && <span className="flex flex-col items-center gap-1 text-sm font-bold text-slate-500">VS{isDerby(state, home.id, away.id) && <DerbyTag />}</span>}
             <div className="flex flex-1 flex-col items-center gap-2 text-center">
-              <span className="flex h-14 w-14 items-center justify-center rounded-xl text-sm font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span>
+              <Crest club={c} className="h-14 w-14"><span className="flex h-14 w-14 items-center justify-center rounded-xl text-sm font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span></Crest>
               <span className={`text-sm font-semibold ${c.id === club.id ? 'text-emerald-300' : ''}`}>{c.name}</span>
             </div>
           </React.Fragment>
@@ -234,7 +235,7 @@ export function RatingsPanel({ match, view }) {
         return (
           <div key={sd}>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300"><ClubDot color={match.kits[sd].primary} />{match.names[sd]}</span>
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300"><ClubDot color={match.kits[sd].primary} club={match.kits[sd]} />{match.names[sd]}</span>
               <span className="text-[11px] text-slate-500">Team avg {avg.toFixed(2)}</span>
             </div>
             <ul className="space-y-1">
@@ -539,7 +540,7 @@ export function FullTimeCard({ match, view, onRatings }) {
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {SIDES.map((sd) => (
           <div key={sd}>
-            <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500"><span className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-slate-400"><ClubDot color={match.kits[sd].primary} />{match.shorts[sd]}</span><span>avg {avg(sd).toFixed(2)}</span></div>
+            <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500"><span className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-slate-400"><ClubDot color={match.kits[sd].primary} club={match.kits[sd]} />{match.shorts[sd]}</span><span>avg {avg(sd).toFixed(2)}</span></div>
             <ul className="space-y-0.5">
               {best(sd).map(({ pid, r }) => <li key={pid} className="flex items-center gap-2 text-[13px]"><span className="flex-1 truncate text-slate-200">{match.playerInfo[pid].short}</span><MatchRating value={r} motm={pid === motm} /></li>)}
             </ul>

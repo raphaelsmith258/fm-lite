@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/League.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { logoIcon } from '../graphics.jsx';
 import { Calendar, ChevronLeft, ChevronRight, Flame, Newspaper, Star, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { DIVISIONS, DIVISION_NAMES, NATIONS, PROMOTION_PLACES, promotionPlaces, divAbove, divBelow, divNation, divTier, isTransferWindow, nationDivs, nextWindowStart, DIV } from '../../game/config.js';
@@ -59,7 +60,7 @@ export function LeagueTab({ state, ui }) {
     <div className="space-y-4">
     <CompetitionOverview state={state} ui={ui} division={division} />
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <Panel title={`${DIVISION_NAMES[division]} · Season ${state.calendar.season}`} icon={Trophy} bodyClass="overflow-x-auto"
+      <Panel title={`${DIVISION_NAMES[division]} · Season ${state.calendar.season}`} icon={logoIcon([DIVISION_NAMES[division]], Trophy)} bodyClass="overflow-x-auto"
         right={(
           <div className="flex flex-wrap gap-2">
             {nationsWithLeagues.length > 1 && nationsWithLeagues.length <= 3 && <Segmented size="sm" options={nationsWithLeagues.map((n) => NATIONS[n].name)} value={NATIONS[divNation(division)].name}
@@ -90,7 +91,7 @@ export function LeagueTab({ state, ui }) {
                   return (
                     <tr key={r.clubId} className={`border-b border-slate-800/60 ${user ? 'bg-emerald-500/10' : 'hover:bg-slate-800/40'}`}>
                       <td className="px-2 py-2 text-right tabular-nums text-slate-400 sm:px-3">{i + 1}</td>
-                      <td className="px-2 py-2 sm:px-3"><span className="flex items-center gap-2"><ClubDot color={r.color} /><span className={user ? 'font-semibold text-emerald-300' : 'text-slate-100'}><span className="sm:hidden">{r.short}</span><span className="hidden sm:inline">{r.name}</span></span></span></td>
+                      <td className="px-2 py-2 sm:px-3"><span className="flex items-center gap-2"><ClubDot color={r.color} club={state.clubs[r.clubId]} /><span className={user ? 'font-semibold text-emerald-300' : 'text-slate-100'}><span className="sm:hidden">{r.short}</span><span className="hidden sm:inline">{r.name}</span></span></span></td>
                       <td className="px-2 py-2 text-right tabular-nums text-slate-300 sm:px-3">{r.p}</td>
                       <td className="hidden px-2 py-2 text-right tabular-nums text-slate-400 sm:table-cell sm:px-3">{r.gf}</td>
                       <td className="px-2 py-2 text-right font-semibold tabular-nums sm:px-3">{r.xg.toFixed(1)}</td>
@@ -125,7 +126,7 @@ export function LeagueTab({ state, ui }) {
               return (
                 <tr key={r.clubId} className={`border-b border-slate-800/60 ${zone} ${user ? 'bg-emerald-500/10' : 'hover:bg-slate-800/40'}`}>
                   <td className="px-2 py-2 text-right tabular-nums text-slate-400 sm:px-3">{i + 1}</td>
-                  <td className="px-2 py-2 sm:px-3"><span className="flex items-center gap-2"><ClubDot color={r.color} /><span className={user ? 'font-semibold text-emerald-300' : 'text-slate-100'}><span className="sm:hidden">{r.short}</span><span className="hidden sm:inline">{r.name}</span></span></span></td>
+                  <td className="px-2 py-2 sm:px-3"><span className="flex items-center gap-2"><ClubDot color={r.color} club={state.clubs[r.clubId]} /><span className={user ? 'font-semibold text-emerald-300' : 'text-slate-100'}><span className="sm:hidden">{r.short}</span><span className="hidden sm:inline">{r.name}</span></span></span></td>
                   {[r.p, r.w, r.d, r.l, r.gf, r.ga].map((v, k) => <td key={k} className={`px-2 py-2 text-right tabular-nums text-slate-300 sm:px-3 ${k > 0 ? 'hidden sm:table-cell' : ''}`}>{v}</td>)}
                   <td className={`px-2 py-2 text-right tabular-nums sm:px-3 ${r.gd > 0 ? 'text-emerald-300' : r.gd < 0 ? 'text-rose-300' : 'text-slate-300'}`}>{r.gd > 0 ? `+${r.gd}` : r.gd}</td>
                   <td className="px-2 py-2 text-right font-bold tabular-nums sm:px-3">{r.pts}</td>
@@ -160,9 +161,9 @@ export function LeagueTab({ state, ui }) {
               const user = involves(f, state.userClubId);
               return (
                 <li key={f.id} className={`grid grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)] items-center gap-2 rounded-md px-2 py-1.5 text-sm ${user ? 'bg-emerald-500/10' : ''}`}>
-                  <span className="flex items-center justify-end gap-1.5 truncate text-right">{isDerby(state, h.id, a.id) && <Flame title="Derby" className="h-3 w-3 shrink-0 text-orange-400" />}{h.name}<ClubDot color={h.primary} /></span>
+                  <span className="flex items-center justify-end gap-1.5 truncate text-right">{isDerby(state, h.id, a.id) && <Flame title="Derby" className="h-3 w-3 shrink-0 text-orange-400" />}{h.name}<ClubDot color={h.primary} club={h} /></span>
                   <span className={`rounded px-2 py-0.5 text-center font-bold tabular-nums ${f.result ? 'bg-slate-800 text-slate-100' : 'text-slate-500'}`}>{f.result ? `${f.result.home} - ${f.result.away}` : 'v'}</span>
-                  <span className="flex items-center gap-1.5 truncate"><ClubDot color={a.primary} />{a.name}</span>
+                  <span className="flex items-center gap-1.5 truncate"><ClubDot color={a.primary} club={a} />{a.name}</span>
                 </li>
               );
             })}
@@ -178,7 +179,7 @@ export function LeagueTab({ state, ui }) {
                 const c = state.clubs[n.clubId];
                 return (
                   <li key={n.id} className="flex gap-2">
-                    {c && <ClubDot color={c.primary} size="mt-1.5 h-2.5 w-2.5" />}
+                    {c && <ClubDot color={c.primary} size="mt-1.5 h-2.5 w-2.5" club={c} />}
                     <span className="flex-1">
                       <span className={n.type === 'signing' ? 'text-slate-100' : 'text-slate-400'}>{n.text}</span>
                       <span className="block text-[11px] text-slate-500">{gameDate(n.season, n.day)}</span>
@@ -195,7 +196,7 @@ export function LeagueTab({ state, ui }) {
               {scorers.map((p, i) => (
                 <li key={p.id} className="flex items-center gap-2">
                   <span className="w-5 text-right tabular-nums text-slate-500">{i + 1}</span>
-                  <ClubDot color={state.clubs[playingClubId(p)].primary} />
+                  <ClubDot color={state.clubs[playingClubId(p)].primary} club={state.clubs[playingClubId(p)]} />
                   <span className={`flex-1 truncate ${p.clubId === state.userClubId ? 'font-semibold text-emerald-300' : ''}`}><PlayerName p={p} ui={ui} /></span>
                   <span className="text-xs text-slate-500">{state.clubs[playingClubId(p)].short}{p.loan ? ' (loan)' : ''}</span>
                   <span className="w-8 text-right font-bold tabular-nums">{p.stats.goals}</span>

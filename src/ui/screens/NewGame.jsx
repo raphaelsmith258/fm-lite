@@ -1,4 +1,5 @@
 // FM-Lite · ui/screens/NewGame.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { Crest } from '../graphics.jsx';
 import { FolderOpen, Globe, Hourglass, Star, Trophy, Upload, UserCog } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { CONFIG, DIVISION_NAMES, LEAGUE_NATIONS, NATIONS, WORLDS, divNation, divTier, nationDivs } from '../../game/config.js';
@@ -110,7 +111,7 @@ export function NewGameScreen({ dispatch, notify, cloud }) {
               <button key={`${i}-${c.name}`} type="button" onClick={() => dispatch({ type: 'NEW_GAME', payload: { clubIndex: i, db, world } })}
                 className="group rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-left transition hover:border-emerald-500/60 hover:bg-slate-900">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg text-xs font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span>
+                  <Crest club={c} className="h-10 w-10"><span className="flex h-10 w-10 items-center justify-center rounded-lg text-xs font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span></Crest>
                   <div>
                     <div className="font-semibold">{c.name}</div>
                     <div className="mt-0.5 flex">{Array.from({ length: 5 }, (_, k) => <Star key={k} className={`h-3.5 w-3.5 ${k < stars ? 'fill-amber-400 text-amber-400' : 'text-slate-700'}`} />)}</div>

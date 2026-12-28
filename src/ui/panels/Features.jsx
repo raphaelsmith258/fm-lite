@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { Crest, Face } from '../graphics.jsx';
 import { showAttr } from '../attrDisplay.js';
 import { M } from '../../game/moneyScale.js';
 import { NationalJobPanel, NationsLeaguePanel, SummerPanel, TournamentPanel } from './Intl.jsx';
@@ -215,7 +216,7 @@ export function SackedModal({ state, dispatch }) {
             return (
               <button key={id} type="button" onClick={() => dispatch({ type: 'TAKE_JOB', payload: { clubId: id } })}
                 className="flex w-full items-center gap-3 rounded-lg border border-slate-700 px-3 py-2 text-left hover:border-emerald-500/60 hover:bg-slate-800/60">
-                <span className="flex h-8 w-10 items-center justify-center rounded text-[10px] font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span>
+                <Crest club={c} className="h-8 w-10"><span className="flex h-8 w-10 items-center justify-center rounded text-[10px] font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span></Crest>
                 <span className="min-w-0 flex-1"><span className="block font-semibold">{c.name}</span><span className="block text-xs text-slate-400">{NATIONS[divNation(c.division || 1)].name} · {DIVISION_NAMES[c.division || 1]} · reputation {c.reputation} · budget {formatMoney(c.budget)}</span></span>
                 <span className="text-xs font-semibold text-emerald-300">Take job →</span>
               </button>
@@ -438,7 +439,7 @@ export function AwardRow({ icon: Icon, label, e, ui, tone = 'text-amber-300' }) 
       <Icon className={`h-5 w-5 shrink-0 ${tone}`} />
       <div className="min-w-0 flex-1">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</div>
-        <div className="flex items-center gap-1.5 truncate text-sm font-semibold"><ClubDot color={e.primary} />{e.pid ? <PlayerName p={{ id: e.pid, name: e.name }} ui={ui} /> : e.club}{e.pid && <span className="text-xs font-normal text-slate-400">· {e.short}</span>}</div>
+        <div className="flex items-center gap-1.5 truncate text-sm font-semibold"><ClubDot color={e.primary} club={e} />{e.pid ? <PlayerName p={{ id: e.pid, name: e.name }} ui={ui} /> : e.club}{e.pid && <span className="text-xs font-normal text-slate-400">· {e.short}</span>}</div>
         <div className="truncate text-xs text-slate-400">{e.stat}</div>
       </div>
     </div>
@@ -878,7 +879,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
       <div className="space-y-4">
         {/* ---- header ---- */}
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 p-3" style={club ? { background: `linear-gradient(100deg, ${club.primary}33, transparent 60%)` } : undefined}>
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-lg font-black shadow-lg" style={club ? { backgroundColor: club.primary, color: club.secondary } : { backgroundColor: '#334155', color: '#e2e8f0' }}>{p.number || '—'}</span>
+          <Face p={p} club={club} className="h-16 w-16 ring-2 ring-white/10"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-lg font-black shadow-lg" style={club ? { backgroundColor: club.primary, color: club.secondary } : { backgroundColor: '#334155', color: '#e2e8f0' }}>{p.number || '—'}</span></Face>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-xl font-bold">
               {p.name}
@@ -998,7 +999,7 @@ export function PlayerProfileModal({ state, playerId, dispatch, ui, onClose }) {
                     <li key={x.clubId}>
                       <button type="button" onClick={() => { setLoanPicker(false); onClose(); ui.openLoan({ playerId: p.id, dir: 'out', clubId: x.clubId }); }}
                         className="flex w-full items-center gap-2 rounded-lg border border-slate-800 px-3 py-2 text-left text-sm hover:border-emerald-500/60 hover:bg-slate-800/60">
-                        <ClubDot color={x.primary} />
+                        <ClubDot color={x.primary} club={x} />
                         <span className="min-w-0 flex-1 truncate text-slate-100">{x.name} <span className="text-xs text-slate-500">· {DIVISION_NAMES[x.division]}</span></span>
                         <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[11px] font-bold text-emerald-300">Would start</span>
                       </button>

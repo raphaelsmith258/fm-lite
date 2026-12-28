@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Editor.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { Crest } from '../graphics.jsx';
 import { attrScale100, showAttr } from '../attrDisplay.js';
 import { Check, Download, Upload, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -123,7 +124,7 @@ export function EditorModal({ state, dispatch, ui, onClose }) {
               {clubs.map((c) => (
                 <button key={c.id} type="button" onClick={() => selectClub(c)}
                   className={`flex w-full items-center gap-2 border-b border-slate-800/60 px-2 py-1.5 text-left text-sm hover:bg-slate-800/50 ${c.id === clubId && clubDraft ? 'bg-emerald-500/10' : ''}`}>
-                  <span className="flex h-6 w-8 items-center justify-center rounded text-[10px] font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span>
+                  <Crest club={c} className="h-6 w-8"><span className="flex h-6 w-8 items-center justify-center rounded text-[10px] font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span></Crest>
                   <span className="min-w-0 flex-1 truncate">{c.name}</span><span className="text-[11px] text-slate-500">{divShort(c.division || 1)}</span>
                 </button>
               ))}

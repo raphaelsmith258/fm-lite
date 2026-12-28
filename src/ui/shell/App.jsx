@@ -1,6 +1,7 @@
 // FM-Lite · ui/shell/App.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { setMoneyScale } from '../../game/moneyScale.js';
 import { setAttrScale } from '../attrDisplay.js';
+import { Crest, loadGraphics } from '../graphics.jsx';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { Activity, ArrowLeftRight, Handshake, ArrowUpRight, BookmarkPlus, Building2, Calendar, Check, ChevronLeft, ChevronRight, ChevronsDown, ClipboardList, Dumbbell, FileSignature, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home, Landmark, Mail, MailOpen, Medal, MessageSquare, Play, PlusCircle, Repeat, Search, Shield, Stethoscope, Telescope, Timer, Trophy, UserCog, Users, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -415,7 +416,7 @@ export function TrainingCalendar({ state, ui }) {
                   const f = info.match; const home = f.homeId === club.id; const o = state.clubs[home ? f.awayId : f.homeId];
                   return (
                     <div className="rounded-md border border-white/10 bg-slate-800/80 p-1.5">
-                      <div className="flex items-center gap-1"><ClubDot color={o.primary} /><span className="truncate font-bold text-white">{o.short}</span><span className="text-slate-400">{home ? 'H' : 'A'}</span></div>
+                      <div className="flex items-center gap-1"><ClubDot color={o.primary} club={o} /><span className="truncate font-bold text-white">{o.short}</span><span className="text-slate-400">{home ? 'H' : 'A'}</span></div>
                       <div className="mt-0.5 truncate text-[10px] text-slate-400">{f.competition ? `${f.compName ? `${f.compName} ` : ''}${f.roundName}` : `League R${f.round}`}</div>
                       {f.result && <div className="mt-0.5 font-bold tabular-nums text-slate-200">{f.result.home}-{f.result.away}</div>}
                     </div>
@@ -462,7 +463,7 @@ export function TrainingCalendar({ state, ui }) {
           <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Fixture Schedule</div>
           <ul className="space-y-1 text-[12px]">
             {upcoming.map((f) => { const home = f.homeId === club.id; const o = state.clubs[home ? f.awayId : f.homeId]; return (
-              <li key={f.id} className="flex items-center gap-2"><span className="w-20 shrink-0 text-slate-500">{gameDate(state.calendar.season, f.day).split(' ').slice(0, 3).join(' ')}</span><ClubDot color={o.primary} /><span className="min-w-0 flex-1 truncate text-slate-200">{o.name} ({home ? 'H' : 'A'})</span></li>
+              <li key={f.id} className="flex items-center gap-2"><span className="w-20 shrink-0 text-slate-500">{gameDate(state.calendar.season, f.day).split(' ').slice(0, 3).join(' ')}</span><ClubDot color={o.primary} club={o} /><span className="min-w-0 flex-1 truncate text-slate-200">{o.name} ({home ? 'H' : 'A'})</span></li>
             ); })}
             {!upcoming.length && <li className="text-slate-500">Season finished.</li>}
           </ul>
@@ -517,7 +518,7 @@ export function RecruitmentOverview({ state, dispatch, ui }) {
                     <td className="px-4 py-1.5 font-semibold text-white">{r.p.name}</td>
                     <td className="text-right tabular-nums">{r.p.age}</td>
                     <td className="px-3"><NationTag code={r.p.nation} /></td>
-                    <td className="max-w-[160px] truncate">{c ? <span className="inline-flex items-center gap-1.5"><ClubDot color={c.primary} />{c.name}</span> : <span className="text-slate-500">Free agent</span>}</td>
+                    <td className="max-w-[160px] truncate">{c ? <span className="inline-flex items-center gap-1.5"><ClubDot color={c.primary} club={c} />{c.name}</span> : <span className="text-slate-500">Free agent</span>}</td>
                     <td><PosBadge pos={r.p.position} dpos={r.p.dpos} /></td>
                     <td className="text-right tabular-nums">{r.known ? <span className="font-bold text-white">{r.p.ovr}</span> : <span className="text-slate-400">{r.lo}–{r.hi}</span>}</td>
                     <td className={`px-3 text-right tabular-nums ${r.affordable ? '' : 'text-rose-300'}`}>{formatMoney(r.price)}</td>
@@ -812,9 +813,9 @@ export function CupDrawModal({ state, ui, onClose }) {
               return (
                 <li key={t.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px] ${mine ? 'border-fuchsia-500/50 bg-fuchsia-500/10' : 'border-white/5 bg-slate-900/60'}`}>
                   <span className="w-5 text-[11px] text-slate-500">{i + 1}</span>
-                  <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5 truncate text-right font-semibold text-white">{h ? <>{h.name}<ClubDot color={h.primary} /></> : <span className="text-slate-600">—</span>}</span>
+                  <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5 truncate text-right font-semibold text-white">{h ? <>{h.name}<ClubDot color={h.primary} club={h} /></> : <span className="text-slate-600">—</span>}</span>
                   <span className="px-1 text-[11px] text-slate-500">v</span>
-                  <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate font-semibold text-white">{a ? <><ClubDot color={a.primary} />{a.name}</> : <span className="text-slate-600">—</span>}</span>
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate font-semibold text-white">{a ? <><ClubDot color={a.primary} club={a} />{a.name}</> : <span className="text-slate-600">—</span>}</span>
                 </li>
               );
             })}
@@ -862,7 +863,7 @@ export function CompetitionOverview({ state, ui, division }) {
               <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-500">Round {f.round} · Full time</div>
               {[[h, f.result.home], [a, f.result.away]].map(([c, g]) => (
                 <div key={c.id} className={`flex items-center gap-1.5 ${c.id === state.userClubId ? 'font-semibold text-white' : 'text-slate-300'}`}>
-                  <ClubDot color={c.primary} /><span className="min-w-0 flex-1 truncate">{c.name}</span><span className="font-bold tabular-nums text-white">{g}</span>
+                  <ClubDot color={c.primary} club={c} /><span className="min-w-0 flex-1 truncate">{c.name}</span><span className="font-bold tabular-nums text-white">{g}</span>
                 </div>
               ))}
             </div>
@@ -901,7 +902,7 @@ export function CompetitionOverview({ state, ui, division }) {
                 <tr key={p.id} className="cursor-pointer border-t border-white/5 text-slate-300 hover:bg-white/[0.04]" onClick={() => ui.openPlayer(p.id)}>
                   <td className="py-1 font-semibold text-white">{p.name}</td>
                   <td><PosBadge pos={p.position} dpos={p.dpos} /></td>
-                  <td><span className="inline-flex items-center gap-1.5"><ClubDot color={c.primary} />{c.short}</span></td>
+                  <td><span className="inline-flex items-center gap-1.5"><ClubDot color={c.primary} club={c} />{c.short}</span></td>
                   <td className="text-right"><MatchRating value={p.lastMatchRating} /></td>
                 </tr>
               ); })}
@@ -1220,8 +1221,9 @@ export function FMNav({ state, dispatch, ui, nav, unread }) {
         <div className="relative flex items-center gap-1.5 pl-3 pr-2">
           <button type="button" className={arrow} onClick={nav.back} disabled={!nav.canBack} title="Back"><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" className={arrow} onClick={nav.forward} disabled={!nav.canForward} title="Forward"><ChevronRight className="h-4 w-4" /></button>
-          <button type="button" onClick={() => ui.navigate('club.overview')} title={club.name}
-            className="ml-1.5 mr-2 flex h-8 w-8 items-center justify-center rounded-lg text-[10.5px] font-extrabold shadow-[0_4px_14px_-4px_rgba(0,0,0,0.7)] ring-1 ring-white/20 transition hover:scale-105" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</button>
+          <button type="button" onClick={() => ui.navigate('club.overview')} title={club.name} className="ml-1.5 mr-2 transition hover:scale-105">
+            <Crest club={club} className="h-9 w-9 drop-shadow"><span className="flex h-8 w-8 items-center justify-center rounded-lg text-[10.5px] font-extrabold shadow-[0_4px_14px_-4px_rgba(0,0,0,0.7)] ring-1 ring-white/20" style={{ backgroundColor: club.primary, color: club.secondary }}>{club.short}</span></Crest>
+          </button>
         </div>
         <nav className="relative flex items-stretch">
           {sections.map((s) => (
@@ -1508,6 +1510,7 @@ export default function FootballManagerGame() {
   const [clubViewId, setClubViewId] = useState(null);
   const [prefs, setPrefs] = useUiPrefs();
   setAttrScale(prefs); // 2.42: attributes on 1–100 (or 1–20)
+  useEffect(() => { loadGraphics(); }, []); // 2.47: your own badges, faces and logos (desktop app)
   const [liveMatch, setLiveMatch] = useState(null);
   const [liveVenue, setLiveVenue] = useState(null); // 2.11: the ground for the 3D view
   const [preMatchOpen, setPreMatchOpen] = useState(false);
