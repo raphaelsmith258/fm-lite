@@ -1,4 +1,5 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { KitArt } from '../kits/KitArt.jsx';
 import { Crest } from '../graphics.jsx';
 import { showAttr } from '../attrDisplay.js';
 import { AssistantAdvice } from '../panels/Assistant.jsx';
@@ -6,7 +7,7 @@ import { OppositionInstructions } from '../panels/TacticsExtras.jsx';
 import { Volume2, VolumeX, AlertTriangle, Award, Check, CheckCircle2, Info, Wand2, Eye, FastForward, Gauge, Megaphone, Mic, Pause, Play, Repeat, Shield, SkipForward, Target, Telescope } from 'lucide-react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG, DIVISION_NAMES, FORMATIONS, MENTALITY, PRESSING, SHOUT, TEAM_TALKS, TOUCHLINE_SHOUTS, giveShout, giveTeamTalk, previewShout, shoutWait, sharpOf, suggestedTalk, talkSituation } from '../../game/config.js';
-import { AI, activeSlots, beginPeriod, makeSubstitution, setMatchTactics, simulateToEnd, stepMatchMinute } from '../../game/engine/match.js';
+import { matchKits, AI, activeSlots, beginPeriod, makeSubstitution, setMatchTactics, simulateToEnd, stepMatchMinute } from '../../game/engine/match.js';
 import { INSTRUCTIONS, XG_KIND_LABEL, instrOf, likelyXI, matchShots, piOf, predictAiPlan, spOf } from '../../game/engine/tactics.js';
 import { revealedView } from '../../game/matchDirector.js';
 import { clubDivision, computeTable, fixtureLabel, getUserClub, cupName } from '../../game/selectors.js';
@@ -177,6 +178,7 @@ export function PreMatchModal({ state, fixture, onClose, onPlayLive, onQuickSim,
             <div className="flex flex-1 flex-col items-center gap-2 text-center">
               <Crest club={c} className="h-14 w-14"><span className="flex h-14 w-14 items-center justify-center rounded-xl text-sm font-black" style={{ backgroundColor: c.primary, color: c.secondary }}>{c.short}</span></Crest>
               <span className={`text-sm font-semibold ${c.id === club.id ? 'text-emerald-300' : ''}`}>{c.name}</span>
+              {(() => { const mk = matchKits(home, away)[k === 0 ? 'home' : 'away']; return <KitArt kit={{ pattern: mk.pattern || 'plain', shirt: mk.primary, alt: mk.alt || mk.secondary, sleeves: mk.sleeves || mk.primary, trim: mk.secondary, collar: mk.collar || 'crew', shorts: mk.shorts || mk.secondary, socks: mk.socks || mk.primary }} className="h-10 w-10" title={`${c.name} kit`} />; })()}
             </div>
           </React.Fragment>
         ))}

@@ -1,4 +1,5 @@
 // FM-Lite · game/engine/match.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { designedMatchKits } from '../kits.js';
 import { traitFx } from '../systems/staffplus.js';
 import { CONFIG, cupNameFor, divNation, FORMATIONS, GOAL_LINES, MENTALITY, MISS_LINES, PLAY_LINES, PRESSING, ROLE_ASSIST_WEIGHT, ROLE_SHOT_WEIGHT, SAVE_LINES, moraleTier, sharpFactor, sharpOf, matchPrepFor } from '../config.js';
 import { DEFAULT_INSTR, OI_DEFS, userMatchPlans, DPOS_STYLE, DUTY_FX, INSTRUCTIONS, ROLES, SET_PIECE_DEFAULTS, aiInGameTactics, aiPlan, aiPlayerInstructions, aiSetPieces, chanceQuality, dposFamiliarity, instrOf, makeShot, matchProfile, piOf, piShotWeight, positionFactor, resolveCorner, resolveFreeKick, roleSlotValue, sideMods, slotDpos, slotDuty, slotRatingFor, slotRole, spOf, spTaker, transitionFactor, turnoverRate, slotGroup } from './tactics.js';
@@ -247,6 +248,7 @@ export function repairLineup(tactics, squad) {
 }
 
 export function matchKits(home, away) {
+  if (home.kits || away.kits) return designedMatchKits(home, away); // 2.54: a designed kit (display only)
   const h = { primary: home.primary, secondary: home.secondary };
   let a = { primary: away.primary, secondary: away.secondary };
   if (colorDistance(h.primary, a.primary) < 120) {

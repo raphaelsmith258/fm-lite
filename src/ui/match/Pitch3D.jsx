@@ -1,6 +1,7 @@
 // FM-Lite · ui/match/Pitch3D.jsx — 3D match view (2.7, step 1). See ARCHITECTURE.md "3D match view".
 // Draws the same match-director state as PitchCanvas (2D), so results, highlights and timing are identical.
 // Loaded on demand (React.lazy) so three.js only downloads when the 3D view is picked.
+import { shirtCanvas } from '../kits/KitArt.jsx';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GK_KITS, PITCH, VIS, createPitchVisual, revealedView, updatePitchVisual } from '../../game/matchDirector.js';
@@ -377,6 +378,17 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     // Shirt numbers on the back: a small canvas texture per number and kit (cached; textures on meshes are fine,
     // it was sprites that misbehaved).
     const numberMats = new Map();
+    const shirtTextures = new Map();
+    const shirtTexture = (kit) => {
+      const key = `${kit.pattern}|${kit.primary}|${kit.alt}`;
+      if (!shirtTextures.has(key)) {
+        const t = new THREE.CanvasTexture(shirtCanvas(kit));
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = THREE.RepeatWrapping;
+        shirtTextures.set(key, keep(t));
+      }
+      return shirtTextures.get(key);
+    };
     const numberMat = (num, kit) => {
       const key = `${num}|${kit.primary}|${kit.secondary}`;
       if (numberMats.has(key)) return numberMats.get(key);
@@ -566,12 +578,14 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           if (!f) { f = makeFigure(shared); figures.set(p.key, f); scene.add(f.root); }
           const kit = p.role === 'GK' ? GK_KITS[p.side] : m.kits[p.side];
           const info = m.playerInfo[p.pid] || {};
-          const kitKey = `${kit.primary}|${kit.secondary}|${p.pid}`;
+          const kitKey = `${kit.primary}|${kit.secondary}|${kit.pattern || ''}|${kit.alt || ''}|${kit.shorts || ''}|${kit.socks || ''}|${p.pid}`;
           if (f.kitKey !== kitKey) {
             f.kitKey = kitKey;
-            f.shirt.color.set(kit.primary);
-            f.shorts.color.set(kit.secondary);
-            f.socks.color.set(kit.primary);
+            const tex = kit.pattern && kit.pattern !== 'plain' && kit.alt ? shirtTexture(kit) : null; // 2.54: designed kits
+            if (f.shirt.map !== tex) { f.shirt.map = tex; f.shirt.needsUpdate = true; }
+            f.shirt.color.set(tex ? '#ffffff' : kit.primary);
+            f.shorts.color.set(kit.shorts || kit.secondary);
+            f.socks.color.set(kit.socks || kit.primary);
             styleFigure(f, p.pid, p.role === 'GK');
             if (p.role === 'GK') f.gloves.color.set('#f8fafc');
             f.back.material = numberMat(info.number, kit);

@@ -1,4 +1,5 @@
 // FM-Lite · ui/match/PitchCanvas.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { paintTokenPattern } from '../kits/KitArt.jsx';
 import { useEffect, useRef } from 'react';
 import { GK_KITS, PITCH, createPitchVisual, revealedView, updatePitchVisual } from '../../game/matchDirector.js';
 import { clamp, surname } from '../../game/utils.js';
@@ -96,6 +97,7 @@ export function drawPitch(ctx, v, m, revealedScore, k = 1) {
     }
     ctx.fillStyle = kit.primary;
     ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    if (p.role !== 'GK') { paintTokenPattern(ctx, px, py, r, kit); ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); } // 2.54: designed kits
     ctx.strokeStyle = p.leaving ? '#ef4444' : kit.secondary;
     ctx.lineWidth = 2;
     ctx.stroke();

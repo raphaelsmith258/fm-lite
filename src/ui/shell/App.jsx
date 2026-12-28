@@ -15,6 +15,7 @@ import { SearchTab } from '../screens/Search.jsx';
 import { ReviewTab, SeasonReviewModal } from '../screens/Review.jsx';
 import { DataHubTab } from '../screens/DataHub.jsx';
 import { SocialTab } from '../screens/Social.jsx';
+import { KitsTab } from '../screens/Kits.jsx';
 import { MomentsHost } from '../moments/MomentsHost.jsx';
 import { TitleScreen } from '../front/TitleScreen.jsx';
 import { CompsTab } from '../screens/Comps.jsx';
@@ -970,6 +971,7 @@ export const NAV_SECTIONS = [
     { id: 'club.board', label: 'Board', tab: 'board' },
     { id: 'club.fans', label: 'Supporters', tab: 'fans' },
     { id: 'club.facilities', label: 'Facilities', tab: 'facilities' },
+    { id: 'club.kits', label: 'Kits', tab: 'kits' }, // 2.54
     { id: 'club.finances', label: 'Finances', tab: 'finances' },
     { id: 'club.staff', label: 'Staff', tab: 'facilities', anchor: 'staff' },
   ] },
@@ -1464,6 +1466,7 @@ export const TABS = [
   { id: 'continental', label: 'Continental', icon: Medal, Component: ContinentalTab },
   { id: 'datahub', label: 'Data Hub', icon: Telescope, Component: DataHubTab }, // 2.50
   { id: 'social', label: 'Social', icon: Mail, Component: SocialTab }, // 2.51
+  { id: 'kits', label: 'Kits', icon: Landmark, Component: KitsTab }, // 2.54
 ];
 
 export default function FootballManagerGame() {

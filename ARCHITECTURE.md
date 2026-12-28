@@ -842,6 +842,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `screens/NewGame.jsx` is now a flow: title → World (cards with counts; load / clear your database) → Club (country chips, search, cards, sticky preview: budget the career will really get, board expectation from reputation rank in the league, stadium, key players from the database; double-click to go on) → Manager (name, saved to `manager.profile.name`) → Building (NEW_GAME runs in the sim worker via `runInBackground(null, …)` and arrives as LOAD_STATE; rotating tips).
 - Page fade on every screen change (`fm-page-in`, off with reduced motion). `Btn` passes `data-testid`. Social uses the manager's name in #…Out and praise posts.
 
+### 2.54 — kit designer
+- `game/kits.js`: kit = { pattern, shirt, alt, sleeves, trim, collar, shorts, socks }; 10 patterns (plain, stripes, pinstripes, hoops, halves, quarters, sash, chevron, chest band, fade), 3 collars. `defaultKits(club)` from the club colours, `kitsOf(club)`, `cleanKit` (validates), `designedMatchKits(home, away)`: home wears home; away wears home → away → third, the first that doesn't clash (colour distance ≥ 120), else white/dark. Match kits keep `primary` (shirt) and `secondary` (numbers/trim) and add shorts, socks, pattern, alt.
+- `engine/match.js` `matchKits` uses `designedMatchKits` only when a club has `kits` (only yours can), so other matches are exactly as before. Reducer: `SET_KITS { kits }`, `RESET_KITS`. Display only (test:batch identical).
+- Club → Kits (`screens/Kits.jsx`): home / away / third, pattern gallery, collar, colour swatches (club colours + common) and a colour picker per part, swap, reset, a next-match clash preview, Save. `ui/kits/KitArt.jsx`: SVG kit (shirt, or full with shorts and socks), `paintTokenPattern` for the 2D tokens, `shirtCanvas` for 3D shirt textures (cached CanvasTextures; shorts and socks colours too). The pre-match window shows both teams' match kits.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { cleanKit, defaultKits } from './kits.js';
 import { posTrainingAfterMatch, startPosTraining, stopPosTraining } from './systems/posTraining.js';
 import { TEAM_KINDS, editTeam, finishEditingSecond, prepareUserTeam, restoreFirstTeam, rotationXI, swapTodayTeam } from './systems/rotation.js';
 import { facilityLevel } from './stadium.js';
@@ -264,6 +265,13 @@ export const ACTIONS = {
     d.detail = { ...(d.detail || {}), [div]: level };
   }),
   QUIT_TO_MENU: () => null,
+  /** 2.54: your club's kits ({ home, away, third }); anything missing or invalid falls back to the defaults. */
+  SET_KITS: (s, { kits }) => produce(s, (d) => {
+    const c = d.clubs[d.userClubId];
+    const def = defaultKits(c);
+    c.kits = { home: cleanKit(kits && kits.home, def.home), away: cleanKit(kits && kits.away, def.away), third: cleanKit(kits && kits.third, def.third) };
+  }),
+  RESET_KITS: (s) => produce(s, (d) => { delete d.clubs[d.userClubId].kits; }),
 
   ADVANCE_DAY: (s) => {
     if (dayBlocked(s)) return s;
