@@ -14,6 +14,7 @@
 // Save data: `d.negotiations` = { deals: [...], blocks: { playerId: { season, day } } }, created on your first bid,
 // so games that never negotiate are unchanged (the determinism fingerprint depends on that).
 // Free agents and the old quick paths keep their instant behaviour.
+import { pl } from '../plural.js';
 import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG, SQUAD_ROLES, isTransferWindow, nextWindowStart, seasonWindows } from '../config.js';
@@ -574,7 +575,7 @@ function runMedical(d, neg) {
   let result;
   if (p.injuryDays > 28) result = { grade: 'failed', kind: 'injury', text: `He is injured and will be out for about ${Math.round(p.injuryDays / 7)} more weeks.` };
   else if (r < risk) result = { grade: 'failed', kind: 'chronic', text: `The doctors found ${ISSUES[Math.floor(r * 1000) % ISSUES.length]} that is likely to flare up.` };
-  else if (p.injuryDays > 0) result = { grade: 'concerns', kind: 'injury', text: `He's carrying a knock and will miss about ${p.injuryDays} days, but nothing long-term.` };
+  else if (p.injuryDays > 0) result = { grade: 'concerns', kind: 'injury', text: `He's carrying a knock and will miss about ${p.injuryDays} ${pl(p.injuryDays, 'days')}, but nothing long-term.` };
   else if (r < risk * 2.2) result = { grade: 'concerns', kind: 'minor', text: `Minor concerns about his ${p.age >= 30 ? 'fitness at his age' : 'conditioning'}, but nothing to stop the deal.` };
   else result = { grade: 'clear', kind: null, text: 'He passed with no concerns.' };
   neg.medical = result;

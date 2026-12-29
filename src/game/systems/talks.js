@@ -3,6 +3,7 @@
 // Everything here is decided by rules (form, personality, trust, results), never dice, so the player can read a
 // situation and predict the reaction. Nothing happens unless the manager talks to someone; the only automatic
 // effects are promises coming due and "wants a word" notes from unhappy players.
+import { pl } from '../plural.js';
 import { persVal } from '../engine/tactics.js';
 import { getSquad, getUserClub } from '../selectors.js';
 import { clamp, formatMoney } from '../utils.js';
@@ -40,7 +41,8 @@ export function talkOptions(s, p) {
   const c = p.contract || {};
   const finalYear = p.contractYears <= 1;
   const cooldown = p.lastTalk != null && s.calendar.day - p.lastTalk < TALK.COOLDOWN && p.lastTalkSeason === s.calendar.season;
-  const why = cooldown ? `You spoke to him ${s.calendar.day - p.lastTalk} days ago. Give it ${TALK.COOLDOWN - (s.calendar.day - p.lastTalk)} more days.` : null;
+  const ago = s.calendar.day - p.lastTalk; const wait = TALK.COOLDOWN - ago;
+  const why = cooldown ? `You spoke to him ${ago <= 0 ? 'earlier today' : `${ago} ${pl(ago, 'days')} ago`}. Give it ${wait} more ${pl(wait, 'days')}.` : null;
   const hasPromise = !!p.promise;
   const b = bar(s, p);
   const games = leagueFrom(s, p);
@@ -179,7 +181,7 @@ export function meetingOptions(s) {
   const room = dressingRoom(s, s.userClubId);
   const last = s.talks && s.talks.lastMeeting;
   const cooldown = last && last.season === s.calendar.season && s.calendar.day - last.day < TALK.MEETING_COOLDOWN;
-  const why = cooldown ? `The last meeting was ${s.calendar.day - last.day} days ago.` : null;
+  const why = cooldown ? `The last meeting was ${s.calendar.day - last.day <= 0 ? 'earlier today' : `${s.calendar.day - last.day} ${pl(s.calendar.day - last.day, 'days')} ago`}.` : null;
   return {
     form: r.join(''),
     options: [

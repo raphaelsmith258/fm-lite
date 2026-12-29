@@ -38,8 +38,15 @@ export const KEY_EVENT_TYPES = new Set(['goal', 'save', 'miss', 'red', 'shootout
 export const GOAL_HALF = 3.66 / PITCH.WID;
 export const GK_KITS = { home: { primary: '#facc15', secondary: '#0f172a' }, away: { primary: '#22d3ee', secondary: '#0f172a' } };
 
-export const ownX = (side, x) => (side === 'home' ? x : 1 - x);
-export const toWorld = (side, ox, oy) => (side === 'home' ? { x: ox, y: oy } : { x: 1 - ox, y: 1 - oy });
+// 3.0.1: teams change ends at half-time (and again for the second period of extra time). ENDS_SWAPPED follows the
+// minute of the event being shown; every "which way is this side attacking" question goes through atRight().
+let ENDS_SWAPPED = false;
+const swappedAt = (minute) => (minute >= 46 && minute <= 90) || minute > 105;
+const atRight = (side) => (side === 'home') !== ENDS_SWAPPED;
+/** +1 if `side` is attacking the right-hand goal (x → 1) right now, -1 if the left. */
+export const attackDir = (side) => (atRight(side) ? 1 : -1);
+export const ownX = (side, x) => (atRight(side) ? x : 1 - x);
+export const toWorld = (side, ox, oy) => (atRight(side) ? { x: ox, y: oy } : { x: 1 - ox, y: 1 - oy });
 export const metersBetween = (ax, ay, bx, by) => Math.hypot((ax - bx) * PITCH.LEN, (ay - by) * PITCH.WID);
 
 export function anchorFor(m, side, i, kickoff) {
@@ -125,7 +132,7 @@ export function setKickoff(v, m, side) {
   v.territory = 0.45;
   const taker = activeVis(v, side).filter((p) => p.role !== 'GK').sort((a, b) => ownX(side, b.x) - ownX(side, a.x))[0];
   if (taker) {
-    taker.x = side === 'home' ? 0.495 : 0.505;
+    taker.x = atRight(side) ? 0.495 : 0.505;
     taker.y = 0.5;
     v.carrier = taker.key;
   } else {
@@ -138,7 +145,9 @@ export function createPitchVisual(m) {
     players: {}, ball: { x: 0.5, y: 0.5 }, carrier: null, flight: null, trail: [],
     cursor: m.events.length, hl: null, script: [], passTimer: 1, territory: 0.45,
     status: '', statusTimer: 0, statusPoss: null, banner: null, flash: null, time: 0,
+    swapped: swappedAt(m.minute || 0), // opened in the second half: the teams have already changed ends
   };
+  ENDS_SWAPPED = v.swapped;
   syncVisualPlayers(v, m, true);
   setKickoff(v, m, m.possession);
   return v;
@@ -174,7 +183,7 @@ export function updateBall(v, dt) {
   if (v.trail.length) v.trail.shift();
   const c = v.carrier ? v.players[v.carrier] : null;
   if (c) {
-    const dir = c.side === 'home' ? 1 : -1;
+    const dir = attackDir(c.side);
     v.ball = { x: c.x + dir * 0.007, y: c.y + 0.006 };
   }
 }
@@ -234,8 +243,8 @@ export function shotSteps(v, m, e, shooterKey) {
   const att = e.side;
   const def = other(att);
   const gkKey = goalkeeperKey(v, def);
-  const goalX = att === 'home' ? 1 : 0;
-  const dir = att === 'home' ? 1 : -1;
+  const goalX = atRight(att) ? 1 : 0;
+  const dir = attackDir(att);
   const lineX = goalX - dir * 0.012;
   const corner = Math.random() < 0.5 ? -1 : 1;
   const steps = [];
@@ -334,7 +343,7 @@ export function buildAttackScript(v, m, e) {
     if (idx === 0) return;
     const isShooter = idx === n - 1;
     const t = idx / Math.max(1, n - 1);
-    const ownY = p.side === 'home' ? p.y : 1 - p.y;
+    const ownY = atRight(p.side) ? p.y : 1 - p.y;
     const ox = isShooter ? rand(0.83, 0.88) : (counter ? 0.5 : 0.6) + t * 0.22;
     const oy = isShooter ? rand(0.36, 0.64) : clamp(ownY + rand(-0.1, 0.1), 0.1, 0.9);
     hl.overrides[p.key] = toWorld(att, ox, oy);
@@ -490,7 +499,7 @@ export function applyStep(v, m, s) {
       hl.timer = 3.6; // 2.62: long enough for a knee slide, a pile-on or a point to the crowd
       hl.celebrateKey = s.key;
       const scorer = v.players[s.key];
-      hl.corner = scorer && (scorer.side === 'home' ? scorer.y : 1 - scorer.y) > 0.5 ? 0.94 : 0.06;
+      hl.corner = scorer && (atRight(scorer.side) ? scorer.y : 1 - scorer.y) > 0.5 ? 0.94 : 0.06;
       hl.overrides = {};
       v.banner = { title: 'GOAL!', subtitle: `${s.scorer ? `${s.scorer} · ` : ''}${m.names[hl.side]}`, color: m.kits[hl.side].primary };
       break;
@@ -540,11 +549,13 @@ export function processEvents(v, m) {
     v.script = [];
     v.banner = null;
     v.flash = null;
+    v.swapped = swappedAt(m.minute || 0); ENDS_SWAPPED = v.swapped;
     setKickoff(v, m, m.possession);
     return;
   }
   while (!v.hl && v.cursor < m.events.length) {
     const e = m.events[v.cursor];
+    v.swapped = swappedAt(e.minute || 0); ENDS_SWAPPED = v.swapped;
     if (KEY_EVENT_TYPES.has(e.type) && e.side) { startHighlight(v, m, e); return; }
     if ((e.type === 'kickoff' && e.minute > 1) || e.type === 'extratime') setKickoff(v, m, m.possession);
     v.cursor += 1;
@@ -573,7 +584,7 @@ export function shapeTarget(v, m, p, ballSide) {
       ox = clamp(slot.x + shift, lo, hi);
     }
   }
-  const baseY = p.side === 'home' ? slot.y : 1 - slot.y;
+  const baseY = atRight(p.side) ? slot.y : 1 - slot.y;
   const pull = hl ? (inPoss ? 0.12 : 0.35) : 0.22;
   p.tx = ownX(p.side, ox);
   p.ty = slot.role === 'GK'
@@ -623,14 +634,14 @@ export function computeTargets(v, m) {
     .sort((a, b) => distToBall(v, a) - distToBall(v, b))
     .slice(0, chasers)
     .forEach((p) => {
-      p.tx = v.ball.x + (p.side === 'home' ? -0.012 : 0.012);
+      p.tx = v.ball.x + (atRight(p.side) ? -0.012 : 0.012);
       p.ty = v.ball.y;
       p.chasing = true;
     });
 
   const c = v.carrier ? v.players[v.carrier] : null;
   if (c && !c.leaving) {
-    const dir = c.side === 'home' ? 1 : -1;
+    const dir = attackDir(c.side);
     if (hl && hl.carryTimer > 0) {
       c.tx = clamp(c.x + dir * 0.08, 0.02, 0.98);
       c.ty = c.y + (0.5 - c.y) * 0.25;
@@ -672,6 +683,7 @@ export function movePlayers(v, dt) {
  * multiplier; highlights by its square root so they stay watchable at 4x.
  */
 export function updatePitchVisual(v, m, realDt, speed = 1) {
+  ENDS_SWAPPED = !!v.swapped;
   syncVisualPlayers(v, m, false);
   processEvents(v, m);
   if (realDt <= 0) return;

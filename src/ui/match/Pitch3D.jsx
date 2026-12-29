@@ -1,13 +1,14 @@
 // FM-Lite · ui/match/Pitch3D.jsx — 3D match view (2.7, step 1). See ARCHITECTURE.md "3D match view".
 // Draws the same match-director state as PitchCanvas (2D), so results, highlights and timing are identical.
 // Loaded on demand (React.lazy) so three.js only downloads when the 3D view is picked.
+import { defaultShorts } from '../../game/kits.js';
 import { buildWeatherFx } from './weather3d.js';
 import { buildMatchday } from './matchday3d.js';
 import { faceTexture, playerGeometries, torsoCanvas } from './players3d.js';
 import { PRESETS, grassDetail, loadGfx, makeComposer, pitchTexture, setupRenderer, setupSunShadow } from './graphics3d.js';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { GK_KITS, PITCH, VIS, createPitchVisual, revealedView, updatePitchVisual } from '../../game/matchDirector.js';
+import { GK_KITS, PITCH, VIS, createPitchVisual, revealedView, updatePitchVisual, attackDir } from '../../game/matchDirector.js';
 import { surname } from '../../game/utils.js';
 import { SUN_POS, buildStadium } from './stadium3d.js';
 
@@ -787,7 +788,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
             if (f.shirt.map !== tex) { f.shirt.map = tex; f.shirt.needsUpdate = true; }
             f.shirt.color.set('#ffffff');
             f.trim.color.set(kit.secondary || '#ffffff');
-            f.shorts.color.set(kit.shorts || kit.secondary);
+            f.shorts.color.set(kit.shorts || defaultShorts(kit.primary, kit.secondary));
             f.socks.color.set(kit.socks || kit.primary);
             styleFigure(f, p.pid, p.role === 'GK');
             if (p.role === 'GK') f.gloves.color.set('#f8fafc');
@@ -920,6 +921,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
             // The ball went in just before the celebration starts.
             rec.goalT = rec.t;
             rec.side = hl.side;
+            rec.dir = attackDir(hl.side); // 3.0.1: which goal it went in, after any change of ends
           }
         }
         if (rec.goalT !== null && (!hl || hl.phase !== 'celebrate') && !replay.active) {
@@ -930,7 +932,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
             replay.i = 0;
             replay.netDone = false;
             replay.cam = 'spider'; // 2.63: the replay director cuts between angles (see replayCam)
-            rig.goalEnd = rec.side === 'home' ? 1 : -1;
+            rig.goalEnd = rec.dir || (rec.side === 'home' ? 1 : -1);
           } else resetRec();
         }
         if (!hl && !replay.active && rec.frames.length) resetRec();
@@ -955,14 +957,14 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       cam.x += (clampX(cx, 22) - cam.x) * follow;
       cam.z += (cz * 0.35 - cam.z) * follow;
       if (!replay.active) {
-        if (visual.hl) rig.goalEnd = visual.hl.side === 'home' ? 1 : -1;
+        if (visual.hl) rig.goalEnd = attackDir(visual.hl.side);
         else if (Math.abs(cx) > 12) rig.goalEnd = Math.sign(cx);
       }
       // Which way play is going, and who has the ball (for lead room and the player camera).
       const carrierKey = replay.active ? null : visual.carrier;
       const carrierFig = carrierKey ? figures.get(carrierKey) : null;
       const carrierSide = carrierKey && visual.players[carrierKey] ? visual.players[carrierKey].side : visual.hl ? visual.hl.side : m.possession;
-      const dir = replay.active ? rig.goalEnd : carrierSide === 'home' ? 1 : -1;
+      const dir = replay.active ? rig.goalEnd : attackDir(carrierSide);
       camFx.dir = camFx.dir === undefined ? dir : camFx.dir + (dir - camFx.dir) * Math.min(1, real * 1.2);
       cam.lead += (camFx.dir * 6 * (m.phase === 'pre' || m.phase === 'ht' || m.phase === 'ft' ? 0.3 : 1) - cam.lead) * Math.min(1, real * 0.8);
       const tight = !!visual.hl && visual.hl.phase === 'play' && Math.abs(cx) > LEN / 2 - 34;

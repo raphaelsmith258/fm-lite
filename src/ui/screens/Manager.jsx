@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Award, Briefcase, GraduationCap, Pencil, Search, Sparkles, UserRound } from 'lucide-react';
 import { DIVISION_NAMES, NATIONS, NATION_CODES, divNation } from '../../game/config.js';
-import { LICENCES, MANAGER_TRAITS, applicationOutlook, ensureMgr, licenceNeeded, licenceOf, managerName, traitProgress } from '../../game/systems/mgr.js';
+import { LICENCES, MANAGER_TRAITS, applicationOutlook, ensureMgr, licenceNeeded, licenceOf, traitProgress } from '../../game/systems/mgr.js';
 import { formatMoney } from '../../game/utils.js';
 import { ManagerPanel } from '../panels/Features.jsx';
 import { NationTag } from '../panels/Editor.jsx';
@@ -42,7 +42,7 @@ function ProfileCard({ state, m, dispatch }) {
     <Panel title="Manager" icon={UserRound} right={!editing && <Btn size="sm" variant="ghost" onClick={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> Edit</Btn>}>
       <div className="flex flex-wrap items-start gap-5" data-testid="manager-profile">
         <div className="flex items-center gap-3">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500/40 to-sky-500/30 text-xl font-black text-white ring-1 ring-white/10">{(managerName(state)[0] || 'Y').toUpperCase()}</div>
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500/40 to-sky-500/30 text-xl font-black text-white ring-1 ring-white/10">{prof.name ? prof.name[0].toUpperCase() : '?'}</div>
           {editing ? (
             <div className="flex flex-wrap items-center gap-2">
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={32} className="w-44 rounded-lg bg-slate-950/60 px-2.5 py-1.5 text-sm ring-1 ring-inset ring-white/10" />
@@ -54,7 +54,7 @@ function ProfileCard({ state, m, dispatch }) {
             </div>
           ) : (
             <div>
-              <div className="flex items-center gap-2 text-lg font-semibold text-slate-100">{prof.name || 'Unnamed manager'} {prof.nation && <NationTag code={prof.nation} />}</div>
+              <div className="flex items-center gap-2 text-lg font-semibold text-slate-100">{prof.name || <span className="text-slate-400">No name yet <span className="text-xs font-normal text-slate-500">· press Edit to add yours</span></span>} {prof.nation && <NationTag code={prof.nation} />}</div>
               <div className="text-[12.5px] text-slate-400">Age {prof.age} · {club.name} · {LICENCES[licenceOf(state)].name}</div>
               {(m.traits || []).length > 0 && <div className="mt-1 flex flex-wrap gap-1">{m.traits.map((t) => <span key={t} title={MANAGER_TRAITS[t].perk} className="rounded bg-violet-500/15 px-1.5 py-px text-[10.5px] font-semibold text-violet-200">{MANAGER_TRAITS[t].name}</span>)}</div>}
             </div>

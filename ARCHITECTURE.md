@@ -910,6 +910,18 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `src/ui/match/weather3d.js` (`buildWeatherFx`): sun disc sprite along the light direction (sets behind roofs), rain splashes near play and drops on the camera lens (canvas overlay; heavier on low cameras), a snow layer that thickens with the minute, drifting mist sheets, breath puffs from every player on cold nights (small point shader). The ball turns orange in snow.
 - `src/ui/front/Welcome3.jsx`: one-time "Welcome to FM-Lite 3.0" card (`fmlite.seen3`).
 
+
+### 3.0.1 — bug hunt
+- Players whose contract ran out at the user's club are now free agents (they were never listed, so the rollover deleted them).
+- AI clubs keep at least two keepers (`topUpAISquads`); the user gets an emergency trialist keeper at season start if they have none.
+- AI transfer cap scales with the world (`max(4, aiClubs/10)` a week in the window, `max(1, aiClubs/40)` outside); market value tapers past 33 (0.3 at 34, 0.2 at 35, 0.12 from 36) and AI targets lose 1.5 points a year past 32. New fingerprint baseline: FINGERPRINT fc7ffe25a6b4eb34, RESULTS d23b724c0e860a25.
+- Continental league phase: clash-repair pass after the draw, so clubs from one nation no longer meet (the Manchester derby was in the Champions League).
+- Teams change ends at half-time and for the second period of extra time: `ENDS_SWAPPED` in matchDirector follows the minute of the event shown; `attackDir(side)` for the 3D cameras and replays.
+- Names: database players without a nationality take the club's country; no two team-mates share a full name (generated squads, and newcomers without a career in `addPlayerToClub`). Pre-match checks keep "de Ligt".
+- Text: `src/game/plural.js` (`pl(n, word)`) on ~40 strings that can show 1; cup ties no longer talk about points (commentary, press, social); a shootout win isn't "honours even"; match messages for league games no longer show as the FA Cup (stored competition 'league' was read as a cup), and their button goes to the right competition.
+- Default shorts: gold/yellow accent colours give white shorts (`defaultShorts` in kits.js), so Man Utd and Liverpool no longer play in yellow shorts.
+- Small: talks "earlier today" instead of "0 days ago", portal league card says "not started" before the first game, unnamed managers get a "?" avatar and an Edit hint. `window.__fmNav` test hook when `window.FM_TEST` is set.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

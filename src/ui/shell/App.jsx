@@ -1095,7 +1095,7 @@ export function ControlStrip({ section, state, ui }) {
   if (section === 'portal') tiles = [
     { icon: Calendar, title: 'Next Match', line: nextLine, go: 'tactics.opposition' },
     { icon: Mail, title: 'Messages', line: `${unread} unread${pending ? ` · ${pending} need a reply` : ''}`, tone: pending ? 'text-amber-300' : undefined, go: 'portal.messages' },
-    { icon: Trophy, title: 'League', line: `${ordinal(pos)} in ${DIVISION_NAMES[club.division || 1]}`, go: 'comp.league' },
+    { icon: Trophy, title: 'League', line: table[pos - 1] && table[pos - 1].p > 0 ? `${ordinal(pos)} in ${DIVISION_NAMES[club.division || 1]}` : `${DIVISION_NAMES[club.division || 1]} · not started`, go: 'comp.league' }, // 3.0.1: no "6th" before a ball is kicked
     { icon: Landmark, title: 'Board', line: `${mood} (${state.board.confidence})`, tone: moodTone, go: 'club.board' },
   ];
   if (section === 'squad') tiles = [
@@ -1518,6 +1518,7 @@ export default function FootballManagerGame() {
     const p = NAV_PAGE[id];
     if (p) navPush({ tab: p.tab, squadView: p.squadView, transferView: p.transferView, academyView: p.academyView, anchor: p.anchor });
   }, [navPush]);
+  useEffect(() => { if (typeof window !== 'undefined' && window.FM_TEST) window.__fmNav = navigate; }, [navigate]); // test hook (3.0.1)
   // Apply a route (also when going back/forward): sub-views, then scroll to the anchor or the top.
   useEffect(() => {
     const r = nav.route;

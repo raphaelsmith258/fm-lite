@@ -13,6 +13,7 @@
 //     be stepping down can refuse), and the buyer can pull out after a medical. Then he moves.
 //   - Player reaction: turning down a good bid from a bigger club upsets him.
 // Everything is stored on the bid messages (`action.kind = 'transferOffer'`), so there's no new save data.
+import { pl } from '../plural.js';
 import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG } from '../config.js';
@@ -190,7 +191,7 @@ function completeSale(d, msg) {
   // Other bids for him lapse.
   liveBids(d, p.id).forEach((m) => { if (m !== msg) m.action.status = 'expired'; });
   logNews(d, { type: 'signing', clubId: buyer.id, text: `${buyer.name} sign ${p.name} from ${user.name} (${formatMoney(fee)}).`, ovr: p.ovr, fee });
-  pushInbox(d, { category: 'transfer', title: `Sold: ${p.name}`, body: `${p.name} has joined ${buyer.name}: ${describeSale(a)}.${a.sellOnPct ? ` We get ${a.sellOnPct}% of any future sale.` : ''}${a.addOn ? ` We get ${formatMoney(a.addOn.amount)} more if he plays ${a.addOn.apps} games for them.` : ''}`, ref: { playerId: p.id } });
+  pushInbox(d, { category: 'transfer', title: `Sold: ${p.name}`, body: `${p.name} has joined ${buyer.name}: ${describeSale(a)}.${a.sellOnPct ? ` We get ${a.sellOnPct}% of any future sale.` : ''}${a.addOn ? ` We get ${formatMoney(a.addOn.amount)} more if he plays ${a.addOn.apps} ${pl(a.addOn.apps, 'games')} for them.` : ''}`, ref: { playerId: p.id } });
 }
 
 /** Declining: a player wanted by a bigger club, for a fair fee, takes it badly. */
@@ -302,7 +303,7 @@ export function processSales(d) {
       if (buyer) buyer.budget -= ao.amount;
       getUserClub(d).budget += ao.amount;
       book(d, 'transfersIn', ao.amount);
-      pushInbox(d, { category: 'finance', title: `Add-on received: ${p.name}`, body: `${p.name} has played ${ao.apps} games for ${buyer ? buyer.name : 'his new club'}, so we receive the ${formatMoney(ao.amount)} add-on.`, ref: { playerId: p.id } });
+      pushInbox(d, { category: 'finance', title: `Add-on received: ${p.name}`, body: `${p.name} has played ${ao.apps} ${pl(ao.apps, 'games')} for ${buyer ? buyer.name : 'his new club'}, so we receive the ${formatMoney(ao.amount)} add-on.`, ref: { playerId: p.id } });
       delete p.saleAddOn;
     });
   }

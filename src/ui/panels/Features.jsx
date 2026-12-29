@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Features.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { pl } from '../../game/plural.js';
 import { identityView, styleFit } from '../../game/identity.js';
 import { gamesTogether, linkValue } from '../../game/chemistry.js';
 import { Crest, Face } from '../graphics.jsx';
@@ -1301,7 +1302,7 @@ function ScoutKnowledgeBar({ state, p, k, dispatch, ui }) {
                 {idle.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.spec})</option>)}
               </select>
             )}
-            <Btn size="sm" variant="primary" onClick={() => { dispatch({ type: 'ASSIGN_SCOUT', payload: { scoutId: scout.id, playerId: p.id } }); ui.notify(`${scout.name} will report on ${p.name} in ${singleDays(state, scout, p)} days.`, 'success'); }}>
+            <Btn size="sm" variant="primary" onClick={() => { dispatch({ type: 'ASSIGN_SCOUT', payload: { scoutId: scout.id, playerId: p.id } }); ui.notify(`${scout.name} will report on ${p.name} in ${singleDays(state, scout, p)} ${pl(singleDays(state, scout, p), 'days')}.`, 'success'); }}>
               <Telescope className="h-4 w-4" /> Scout him ({singleDays(state, scout, p)} days)
             </Btn>
             {fit && !fit.home && <span className="text-[11px] text-amber-300">Outside {scout.name.split(' ')[0]}'s region: slower, less sure</span>}

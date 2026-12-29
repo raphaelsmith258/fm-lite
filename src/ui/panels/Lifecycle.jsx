@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Lifecycle.jsx (2.30): career arc on the profile, retirements archive, ex-player badge.
+import { pl } from '../../game/plural.js';
 import { Hourglass, Sunset } from 'lucide-react';
 import { CURVES, arcText, curveOf, projectCareer } from '../../game/systems/lifecycle.js';
 import { Panel } from '../primitives.jsx';
@@ -42,7 +43,7 @@ export function RetirementsPanel({ state }) {
     <li className="flex items-baseline gap-2 py-1 text-[13px]">
       <span className="font-semibold text-slate-100">{e.name}</span>
       <span className="text-[11.5px] text-slate-400">{e.position} · {e.club} · retired S{e.season} at {e.age}</span>
-      <span className="ml-auto text-[11.5px] tabular-nums text-slate-300">{e.apps ? `${e.apps} apps · ${e.goals} goals` : ''}{e.honours ? ` · ${e.honours} honours` : ''}{e.farewell ? ' · farewell' : ''}</span>
+      <span className="ml-auto text-[11.5px] tabular-nums text-slate-300">{e.apps ? `${e.apps} ${pl(e.apps, 'apps')} · ${e.goals} ${pl(e.goals, 'goals')}` : ''}{e.honours ? ` · ${e.honours} honours` : ''}{e.farewell ? ' · farewell' : ''}</span>
     </li>
   );
   return (

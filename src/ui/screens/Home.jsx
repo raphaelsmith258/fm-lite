@@ -84,7 +84,9 @@ export function messageEntities(state, msg) {
   // Scoreline: from the stored ref, or the first line of an older match report ("Home 2-1 Away").
   let score = null;
   if (ref.score && ref.homeId) {
-    score = { home: state.clubs[ref.homeId], away: state.clubs[ref.awayId], hg: ref.score.home, ag: ref.score.away, pens: ref.pens, cup: !!ref.competition };
+    // 3.0.1: league games are stored as competition 'league' (every league result used to show as the FA Cup).
+    const isCup = !!ref.competition && ref.competition !== 'league';
+    score = { home: state.clubs[ref.homeId], away: state.clubs[ref.awayId], hg: ref.score.home, ag: ref.score.away, pens: ref.pens, cup: isCup, compLabel: isCup && msg.title.includes(':') ? msg.title.split(':')[0] : null };
   } else if (msg.category === 'match') {
     const m = /^(.+?) (\d+)-(\d+) (.+)$/.exec(msg.body.split('\n')[0] || '');
     if (m) {
@@ -128,7 +130,7 @@ export function ScorelineCard({ score, state, ui }) {
   const tone = ourGoals > theirGoals ? 'text-emerald-300' : ourGoals < theirGoals ? 'text-rose-300' : 'text-slate-200';
   return (
     <div className="rounded-lg border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 p-3">
-      <div className="mb-1 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">{score.cup ? cupName(state) : 'League'}</div>
+      <div className="mb-1 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">{score.cup ? (score.compLabel || cupName(state)) : 'League'}</div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <div className="flex min-w-0 flex-col items-center gap-1">
           <ClubBadge club={score.home} ui={ui} />
@@ -221,7 +223,11 @@ export function newsQuickActions(state, msg, ents, ui, dispatch) {
   if (msg.category === 'match') {
     if (msg.title.startsWith('Matchday') && getTodayUserFixture(state)) add('play', 'Go to matchday', Play, ui.openPreMatch, 'warn');
     if (msg.title.startsWith('Matchday')) add('tactics', 'Set tactics', Shield, () => ui.goTo('tactics'));
-    else add('table', score && score.cup ? 'Cup' : 'League table', score && score.cup ? Medal : Trophy, () => ui.goTo(score && score.cup ? 'cup' : 'league'));
+    else {
+      const comp = msg.ref && msg.ref.competition;
+      const tab = !(score && score.cup) ? 'league' : comp === 'cup' ? 'cup' : /^(super_|lcup_)/.test(comp || '') ? 'comps' : comp ? 'continental' : 'cup';
+      add('table', score && score.cup ? 'Competition' : 'League table', score && score.cup ? Medal : Trophy, () => ui.goTo(tab));
+    }
   }
   if (msg.category === 'cup') { if (/^msg_comp\w*_(ucl|uel|uecl|lib|sud)_|^msg_icc/.test(String(msg.id)) || /Champions League|Europa|Conference|Libertadores|Sudamericana|Intercontinental/.test(msg.title)) add('continental', 'Continental', Medal, () => ui.goTo('continental')); else if (String(msg.id).startsWith('msg_comp')) add('comps', 'Other cups', Medal, () => ui.goTo('comps')); else add('cup', cupName(state), Medal, () => ui.goTo('cup')); }
   if (msg.category === 'training') add('training', 'Training', Dumbbell, () => ui.goTo('training'));

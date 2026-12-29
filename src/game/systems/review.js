@@ -4,6 +4,7 @@
 //   finishReview (after them: money closed, reputations and awards updated).
 // Stored in d.reviews (newest first, last 12) and shown once as a full-screen review, then in the archive.
 // Pure bookkeeping: no randomness, no ids, nothing the simulation reads.
+import { pl } from '../plural.js';
 import { CONFIG, DIVISION_NAMES } from '../config.js';
 import { allFixtures, computeTable, getSquad, getUserClub, userDivision, cupName } from '../selectors.js';
 
@@ -113,10 +114,10 @@ export function beginReview(d, { table, userPos, expectation }) {
     champion: table[0] ? table[0].name : '', path: positionPath(d, div), months, form: league.slice(-10).map((x) => x.out),
     bestWin, worst, unbeaten: best, winStreak: bestW, cup, cupName: cupName(d),
     players: {
-      pots: entry(pots, pots && `${pots.avgRating.toFixed(2)} average rating, ${pots.stats.goals} goals, ${pots.stats.assists} assists`),
-      young: entry(young, young && `${young.avgRating.toFixed(2)} average rating in ${young.stats.apps} games`),
+      pots: entry(pots, pots && `${pots.avgRating.toFixed(2)} average rating, ${pots.stats.goals} ${pl(pots.stats.goals, 'goals')}, ${pots.stats.assists} ${pl(pots.stats.assists, 'assists')}`),
+      young: entry(young, young && `${young.avgRating.toFixed(2)} average rating in ${young.stats.apps} ${pl(young.stats.apps, 'games')}`),
       scorer: entry(scorer, scorer && `${scorer.stats.goals} league goals`),
-      creator: entry(creator, creator && `${creator.stats.assists} assists`),
+      creator: entry(creator, creator && `${creator.stats.assists} ${pl(creator.stats.assists, 'assists')}`),
       ever: entry(ever, ever && `${ever.stats.apps} appearances`),
       signing: entry(signing, signing && `${signing.avgRating.toFixed(2)} average rating since joining`),
       improver: entry(improver, improver && `${start.ovr[improver.id]} → ${improver.ovr} ability`),

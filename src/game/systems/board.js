@@ -13,6 +13,7 @@
 //    change to the vision. Decided by rules (confidence, owner wealth and patience), never by dice.
 //
 // Randomness (owner generation, takeovers) runs on the board's own stream (state.board.rng), like the academy.
+import { pl } from '../plural.js';
 import { facilityLevel } from '../stadium.js';
 import { M } from '../moneyScale.js';
 import { ACADEMY_LEVELS, CLASSIC_LAST_DAY, DIVISION_NAMES, FACILITIES, divTier, seasonWeekScale } from '../config.js';
@@ -197,7 +198,7 @@ export function objectiveStatus(d, o, { atEnd = false, finalPos = 0 } = {}) {
       const me = rows.find((r) => r.clubId === d.userClubId) || { gf: 0 };
       const rank = rows.filter((r) => r.gf > me.gf).length + 1; // ties share the better place
       const target = o.top || 3;
-      const now = `${me.gf} goals, ${ordinal(rank)} in the league`;
+      const now = `${me.gf} ${pl(me.gf, 'goals')}, ${ordinal(rank)} in the league`;
       if (atEnd) return { status: rank === 1 && target > 1 ? 'exceeded' : rank <= target ? 'met' : 'missed', now };
       if (share < 0.15) return { status: 'on', now };
       return { status: rank <= target ? 'on' : rank <= target + 2 ? 'risk' : 'behind', now };

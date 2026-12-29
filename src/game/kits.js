@@ -29,10 +29,26 @@ export function colorDistance(a, b) {
 const light = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150; };
 
 /** Default kits from a club's colours (the same colours the game always used). */
+/** Is this a gold / yellow accent colour (a badge colour, rarely a kit's shorts)? */
+const goldAccent = (h) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b); const mn = Math.min(r, g, b);
+  if (mx - mn < 0.35 || mx < 0.55) return false;
+  let hue = mx === r ? ((g - b) / (mx - mn)) * 60 : mx === g ? (2 + (b - r) / (mx - mn)) * 60 : (4 + (r - g) / (mx - mn)) * 60;
+  if (hue < 0) hue += 360;
+  return hue >= 35 && hue <= 65;
+};
+/** Default shorts for a shirt colour and an accent colour (3.0.1: gold accents gave Man Utd yellow shorts). */
+export function defaultShorts(primary, secondary) {
+  const p = hex(primary, '#334155'); const s = hex(secondary, '#f8fafc');
+  if (goldAccent(s) && !goldAccent(p)) return light(p) ? p : '#f8fafc';
+  return s;
+}
+
 export function defaultKits(club) {
   const p = hex(club.primary, '#334155'); const s = hex(club.secondary, '#f8fafc');
   return {
-    home: { pattern: 'plain', shirt: p, alt: s, sleeves: p, trim: s, collar: 'crew', shorts: s, socks: p },
+    home: { pattern: 'plain', shirt: p, alt: s, sleeves: p, trim: s, collar: 'crew', shorts: defaultShorts(p, s), socks: p },
     away: { pattern: 'plain', shirt: s, alt: p, sleeves: s, trim: p, collar: 'crew', shorts: p, socks: s },
     third: { pattern: 'plain', shirt: light(p) && light(s) ? '#0f172a' : '#f8fafc', alt: p, sleeves: light(p) && light(s) ? '#0f172a' : '#f8fafc', trim: p, collar: 'v', shorts: light(p) && light(s) ? '#0f172a' : '#f8fafc', socks: light(p) && light(s) ? '#0f172a' : '#f8fafc' },
   };

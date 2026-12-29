@@ -6,6 +6,7 @@
 //   Simulated with hash-based randomness so it never shifts the club game's random stream.
 // - The national team job: rival nations offer the manager their job (alongside the club job). He picks the
 //   squad for breaks and tournaments; results move his reputation; a poor run gets him sacked.
+import { pl } from '../plural.js';
 import { INTL_CODES, NAME_POOLS, NATIONS, confedOf } from '../config.js';
 import { clamp, hashUnit } from '../utils.js';
 
@@ -166,7 +167,7 @@ export function resignNatJob(d, pushInbox) {
   if (!job) return;
   d.intl.pastJobs = [...(d.intl.pastJobs || []), { nation: job.nation, from: job.since, to: d.calendar.season, w: job.w, dr: job.dr, l: job.l, sacked: false }];
   d.intl.job = null;
-  pushInbox(d, { id: `msg_natresign_${job.nation}_${d.calendar.season}_${d.calendar.day}`, category: 'board', title: `You leave ${NATIONS[job.nation].name}`, body: `You have stepped down as national coach of ${NATIONS[job.nation].name} after ${job.played} games (${job.w}W ${job.dr}D ${job.l}L).` });
+  pushInbox(d, { id: `msg_natresign_${job.nation}_${d.calendar.season}_${d.calendar.day}`, category: 'board', title: `You leave ${NATIONS[job.nation].name}`, body: `You have stepped down as national coach of ${NATIONS[job.nation].name} after ${job.played} ${pl(job.played, 'games')} (${job.w}W ${job.dr}D ${job.l}L).` });
 }
 
 /** Saves the manager's 23 (validated: 23 players, at least 2 keepers, all from the pool). */
@@ -189,7 +190,7 @@ export function natBreakReminder(d, pushInbox) {
   if (!next || next - d.calendar.day > 6) return;
   const id = `msg_natpick_${job.nation}_${d.calendar.season}_${next}`;
   if (d.inbox.some((m) => m.id === id)) return;
-  pushInbox(d, { id, category: 'board', title: `${NATIONS[job.nation].name}: squad for the international break`, body: `The international break starts in ${next - d.calendar.day} days. ${job.picks ? 'Your saved squad will be used (injured players replaced by your assistant).' : 'You have not picked a squad: your assistant will pick the best 23.'} Check it in Internationals.` });
+  pushInbox(d, { id, category: 'board', title: `${NATIONS[job.nation].name}: squad for the international break`, body: `The international break starts in ${next - d.calendar.day} ${pl(next - d.calendar.day, 'days')}. ${job.picks ? 'Your saved squad will be used (injured players replaced by your assistant).' : 'You have not picked a squad: your assistant will pick the best 23.'} Check it in Internationals.` });
 }
 
 // ---------- the international calendar (2.38) ----------
@@ -355,10 +356,10 @@ export function playTournament(d, id, { pushInbox, logNews } = {}) {
     if (p.nation === winner) p.honours = [...(p.honours || []), `${T.honour} winner (S${season})`];
     if (ours.has(pid)) {
       p.morale = clamp(p.morale + (p.nation === winner ? 6 : 2), 1, 100);
-      ourLines.push(`• ${p.name} (${NATIONS[p.nation].name}): ${n} games${goals[pid] ? `, ${goals[pid]} goal${goals[pid] > 1 ? 's' : ''}` : ''}, ${stageText(out[p.nation])}`);
+      ourLines.push(`• ${p.name} (${NATIONS[p.nation].name}): ${n} ${pl(n, 'games')}${goals[pid] ? `, ${goals[pid]} goal${goals[pid] > 1 ? 's' : ''}` : ''}, ${stageText(out[p.nation])}`);
     }
   });
-  if (boot && boot.real && d.players[boot.id]) d.players[boot.id].honours = [...(d.players[boot.id].honours || []), `${T.honour} Golden Boot (S${season}, ${boot.goals} goals)`];
+  if (boot && boot.real && d.players[boot.id]) d.players[boot.id].honours = [...(d.players[boot.id].honours || []), `${T.honour} Golden Boot (S${season}, ${boot.goals} ${pl(boot.goals, 'goals')})`];
   const rec = { id, season, name: T.name, groups: groups.map((g) => ({ name: g.name, table: g.table })), ko, winner, runnerUp, boot: boot && { name: boot.name, nation: boot.nation, goals: boot.goals, id: boot.real ? boot.id : null }, stages: out, teams: codes.length };
   d.intl.tournaments = [rec, ...(d.intl.tournaments || []).filter((x) => !(x.season === season && x.id === id))].slice(0, 20);
   d.intl.rankings[winner] = (d.intl.rankings[winner] || 1500) + (id === 'wc' ? 50 : 25);

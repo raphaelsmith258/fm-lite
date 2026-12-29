@@ -16,6 +16,7 @@
 //  • Pro contracts and approaches: rival clubs bid for promising prospects. Refuse a 17+ prospect who is only on a
 //    scholarship and he can walk, with a tribunal setting the compensation, unless you give him a pro deal in time.
 //  • Graduates: every promoted or sold prospect is remembered, for the record and for the board (2.23).
+import { pl } from '../plural.js';
 import { M } from '../moneyScale.js';
 import { traitFx } from './staffplus.js';
 import { ACADEMY_LEVELS, CLASSIC_LAST_DAY, CONFIG, FIRST_NAMES, LAST_NAMES, NAME_POOLS, NATION_CODES, academyGrowthChance, divNation, seasonWeekScale } from '../config.js';
@@ -219,7 +220,7 @@ function previewCrop(d) {
   const h = headOfYouth(d);
   pushInbox(d, {
     category: 'academy', title: `Intake preview: ${shown === 'Golden' ? 'a golden generation?' : `${shown.toLowerCase()} crop expected`}`,
-    body: `${h ? h.name : 'Our youth staff'}: "I've watched the lads due in on the next intake day (${a.nextIntakeDay - d.calendar.day} days). It looks like ${CROPS[shown].line}."${a.prospects.length >= academyCapacity(a) - 1 ? '\n\nThe academy is nearly full: release or promote someone to make room.' : ''}`,
+    body: `${h ? h.name : 'Our youth staff'}: "I've watched the lads due in on the next intake day (${a.nextIntakeDay - d.calendar.day} ${pl(a.nextIntakeDay - d.calendar.day, 'days')}). It looks like ${CROPS[shown].line}."${a.prospects.length >= academyCapacity(a) - 1 ? '\n\nThe academy is nearly full: release or promote someone to make room.' : ''}`,
   });
 }
 
@@ -331,7 +332,7 @@ function finishLeague(d) {
   if (pos === 1) { getUserClub(d).budget += YOUTH.LEAGUE_PRIZE; book(d, 'prize', YOUTH.LEAGUE_PRIZE); }
   pushInbox(d, {
     category: 'academy', title: pos === 1 ? 'U18 league champions!' : `U18 league: finished ${pos}${['st', 'nd', 'rd'][pos - 1] || 'th'}`,
-    body: `Our U18s finished ${pos === 1 ? 'top of the table' : `in position ${pos}`} with ${rows[pos - 1].pts} points.${pos === 1 ? ` The title is worth ${formatMoney(YOUTH.LEAGUE_PRIZE)} in prize money.` : ''}${best ? `\n\nPlayer of the season: ${best.name} (${(best.yRatSum / best.yApps).toFixed(2)} average).` : ''}${top ? `\nTop scorer: ${top.name}, ${top.yGoals} goal${top.yGoals === 1 ? '' : 's'}.` : ''}`,
+    body: `Our U18s finished ${pos === 1 ? 'top of the table' : `in position ${pos}`} with ${rows[pos - 1].pts} ${pl(rows[pos - 1].pts, 'points')}.${pos === 1 ? ` The title is worth ${formatMoney(YOUTH.LEAGUE_PRIZE)} in prize money.` : ''}${best ? `\n\nPlayer of the season: ${best.name} (${(best.yRatSum / best.yApps).toFixed(2)} average).` : ''}${top ? `\nTop scorer: ${top.name}, ${top.yGoals} goal${top.yGoals === 1 ? '' : 's'}.` : ''}`,
   });
 }
 

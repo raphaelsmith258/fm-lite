@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/career.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { pl } from '../plural.js';
 import { compRoundDays } from './comps.js';
 import { canManage, hasMgrTrait } from './mgr.js';
 import { ensureIntl, hashPoisson, jobBreakMatch, jobSackCheck, jobSquad, recordLeagueMatch } from './intl.js';
@@ -159,7 +160,7 @@ export function runInternationalBreak(d) {
           p.sharp = Math.min(100, sharpOf(p) + (idx < 11 ? 10 : 4));
           if (ours.has(p.id)) {
             p.fitness = Math.max(55, p.fitness - (idx < 11 ? 12 : 5));
-            if (hashUnit(`${mk}:inj:${p.id}`) < (idx < 11 ? 0.03 : 0.01)) { p.injuryDays = Math.max(p.injuryDays, 7 + Math.floor(hashUnit(`${mk}:injd:${p.id}`) * 15)); report.injured.push(`${p.name} (${p.injuryDays} days)`); }
+            if (hashUnit(`${mk}:inj:${p.id}`) < (idx < 11 ? 0.03 : 0.01)) { p.injuryDays = Math.max(p.injuryDays, 7 + Math.floor(hashUnit(`${mk}:injd:${p.id}`) * 15)); report.injured.push(`${p.name} (${p.injuryDays} ${pl(p.injuryDays, 'days')})`); }
           }
         });
       });

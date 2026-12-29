@@ -1,4 +1,5 @@
 // FM-Lite · game/reducer.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { pl } from './plural.js';
 import { cleanKit, defaultKits } from './kits.js';
 import { posTrainingAfterMatch, startPosTraining, stopPosTraining } from './systems/posTraining.js';
 import { TEAM_KINDS, editTeam, finishEditingSecond, prepareUserTeam, restoreFirstTeam, rotationXI, swapTodayTeam } from './systems/rotation.js';
@@ -93,7 +94,7 @@ export function pushMatchReport(d, match, ctx) {
   match.injuries.forEach((inj) => {
     const p = d.players[inj.pid];
     if (p && p.clubId === d.userClubId) {
-      pushInbox(d, { category: 'medical', title: `Injury: ${p.name}`, body: `${p.name} was injured against ${match.names[them]} and will be out for about ${inj.days} days.`, ref: { playerId: p.id, days: inj.days } });
+      pushInbox(d, { category: 'medical', title: `Injury: ${p.name}`, body: `${p.name} was injured against ${match.names[them]} and will be out for about ${inj.days} ${pl(inj.days, 'days')}.`, ref: { playerId: p.id, days: inj.days } });
     }
   });
 }

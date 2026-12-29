@@ -1,5 +1,6 @@
 // FM-Lite · ui/panels/Compare.jsx (2.33): compare up to four players side by side.
 // A small tray follows the manager around the game; "Compare" opens the full view.
+import { pl } from '../../game/plural.js';
 import { useState } from 'react';
 import { GitCompare, X } from 'lucide-react';
 import { AI, ATTR_GROUPS, attrTile } from '../../game/engine/match.js';
@@ -54,7 +55,7 @@ export function CompareModal({ state, players, dispatch, ui, onClose }) {
     ['Apps / goals / assists', (p) => `${p.stats.apps} / ${p.stats.goals} / ${p.stats.assists}`, null],
     ['Avg rating', (p) => (p.ratingCount ? p.avgRating.toFixed(2) : '—'), (p) => (p.ratingCount ? p.avgRating : -1)],
     ['Goals + assists per 90', (p) => (p.stats.min >= 90 ? (((p.stats.goals + p.stats.assists) * 90) / p.stats.min).toFixed(2) : '—'), (p) => (p.stats.min >= 90 ? (p.stats.goals + p.stats.assists) / p.stats.min : -1)],
-    ['Caps', (p) => `${p.caps || 0} (${p.intGoals || 0} goals)`, null],
+    ['Caps', (p) => `${p.caps || 0} (${p.intGoals || 0} ${pl(p.intGoals || 0, 'goals')})`, null],
     ['Scouting knowledge', (p, v) => `${v.k}%`, null],
   ];
   return (

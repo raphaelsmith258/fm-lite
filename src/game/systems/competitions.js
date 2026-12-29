@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/competitions.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { pl } from '../plural.js';
 import { REAL_GATE, baseDemand, clubGround } from '../stadium.js';
 import { M } from '../moneyScale.js';
 import { book } from './money.js';
@@ -415,8 +416,8 @@ export function buildPressQuestions(d, phase, fixture) {
     if (gf - ga >= 3) {
       q(pick([`A ${score} thrashing of ${opp.name}. Is this your best performance yet?`, `${gf} goals against ${opp.name}. Were you surprised how easy that was?`]), [
         A('That was as good as we can play. Magnificent.', 'Praise', 'Squad morale up', { squad: 4 }),
-        A("Nice result, but it's only three points.", 'Grounded', 'Board impressed', { board: 2, squad: 1 }),
-        A("That's a message to everyone else in the league.", 'Bold', 'Squad buzzing, fans excited', { squad: 2, fans: 0.05 }),
+        A(isCup ? "Nice result, but we've only won a round." : "Nice result, but it's only three points.", 'Grounded', 'Board impressed', { board: 2, squad: 1 }),
+        A(isCup ? "That's a message to everyone left in this competition." : "That's a message to everyone else in the league.", 'Bold', 'Squad buzzing, fans excited', { squad: 2, fans: 0.05 }),
       ]);
     } else if (gap >= 8) {
       q(pick([`A famous ${score} ${cupWord}win over ${opp.name}. Did you believe beforehand?`, `Nobody gave you a chance against ${opp.name}. How does this feel?`]), [
@@ -431,7 +432,7 @@ export function buildPressQuestions(d, phase, fixture) {
         A("We should have scored more, though.", 'Demanding', 'Board likes it; squad a bit flat', { board: 1, squad: -1 }),
       ]);
     } else {
-      q(pick([`A ${score} ${cupWord}win over ${opp.name}. What pleased you most?`, `Three points against ${opp.name}. Job done?`, `A hard-fought ${score} ${cupWord}win. Were you nervous at the end?`]), [
+      q(pick([`A ${score} ${cupWord}win over ${opp.name}. What pleased you most?`, isCup ? `Through to the next round at ${opp.name}'s expense. Job done?` : `Three points against ${opp.name}. Job done?`, `A hard-fought ${score} ${cupWord}win. Were you nervous at the end?`]), [
         A('The players were magnificent today.', 'Praise', 'Squad morale up', { squad: 3 }),
         A('Good win, but we can still improve.', 'Grounded', 'Board impressed', { board: 2, squad: 1 }),
         A('The fans drove us on. That noise was incredible.', 'Fans', 'Bigger crowds at the next home game', { fans: 0.08 }),
@@ -590,7 +591,7 @@ export function computeAwards(d, div, table) {
     division: div,
     pots: awardEntry(d, pots, `${pots.avgRating.toFixed(2)} avg · ${pots.stats.goals} G · ${pots.stats.assists} A`),
     young: young ? awardEntry(d, young, `${young.avgRating.toFixed(2)} avg · ${young.stats.goals} G`) : null,
-    boot: boot ? awardEntry(d, boot, `${boot.stats.goals} goals`) : null,
+    boot: boot ? awardEntry(d, boot, `${boot.stats.goals} ${pl(boot.stats.goals, 'goals')}`) : null,
     glove: glove ? awardEntry(d, glove.p, `${glove.gapg.toFixed(2)} conceded per game`) : null,
     tots,
     manager: { clubId: mClub.id, club: mClub.name, primary: mClub.primary, isUser: mClub.id === d.userClubId, stat: `Finished ${ordinal(mgr.pos)}${mgr.over > 0 ? `, ${mgr.over} place${mgr.over === 1 ? '' : 's'} above expectations` : ''}` },

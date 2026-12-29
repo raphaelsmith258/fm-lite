@@ -1,9 +1,10 @@
 // FM-Lite · game/systems/scouting.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { pl } from '../plural.js';
 import { showAttr } from '../attrScale.js';
 import { M } from '../moneyScale.js';
 import { transferReaction } from './fans.js';
 import { book } from './money.js';
-import { CONFIG, FORMATIONS, NATIONS, POSITIONS, POSITION_NAMES, ROLE_WAGE_FACTOR, SCOUT_FOCI, divNation, isTransferWindow } from '../config.js';
+import { CONFIG, FORMATIONS, NATIONS, POSITIONS, POSITION_NAMES, ROLE_WAGE_FACTOR, SCOUT_FOCI, divNation, isTransferWindow, nameFor } from '../config.js';
 import { staffEffectFor } from './staff.js';
 import { AI, ATTRS, ROLE_WEIGHTS } from '../engine/match.js';
 import { DPOS, ROLES, dposFamiliarity, persVal, roleSlotValue, rolesForDpos, slotDpos, slotRatingFor, slotRole } from '../engine/tactics.js';
@@ -58,6 +59,12 @@ export function addPlayerToClub(d, pid, clubId) {
   const p = d.players[pid];
   const c = d.clubs[clubId];
   const taken = new Set(c.playerIds.map((id) => d.players[id]?.number));
+  // 3.0.1: two team-mates never share a full name. Only a newcomer with no career to speak of (a generated youngster,
+  // trialist or squad filler) gets a new surname from his own country; established players keep theirs.
+  const names = new Set(c.playerIds.map((id) => d.players[id]?.name));
+  if (names.has(p.name) && !(p.career && p.career.length) && !(p.honours && p.honours.length)) {
+    for (let k = 0; k < 8 && names.has(p.name); k += 1) p.name = `${p.name.split(' ')[0]} ${nameFor(p.nation || 'RSA').split(' ').slice(1).join(' ')}`;
+  }
   p.clubId = clubId;
   p.number = nextShirtNumber(taken, p.position);
   c.playerIds.push(pid);
@@ -147,7 +154,27 @@ export function runAiYouthIntake(d) {
 
 export function topUpAISquads(d) {
   Object.values(d.clubs).forEach((c) => {
-    if (c.id === d.userClubId || c.playerIds.length >= CONFIG.AI_MIN_SQUAD + CONFIG.AI_TOPUP_TRIGGER) return;
+    if (c.id === d.userClubId) return;
+    // 3.0.1: every AI club keeps at least two keepers (retirements and free transfers could leave none).
+    let gkGuard = 0;
+    while (positionCounts(d, c).GK < 2 && gkGuard < 2) {
+      gkGuard += 1;
+      const level = clubBaseRating(c.reputation);
+      const free = d.market.listings.map((l) => d.players[l.playerId])
+        .filter((x) => x && !x.clubId && x.position === 'GK' && x.age <= 35 && x.ovr >= level - 12 && x.ovr <= level + CONFIG.FREE_AGENT_TOPUP_MAX)
+        .sort((a, b) => b.ovr - a.ovr)[0];
+      if (free) {
+        d.market.listings = d.market.listings.filter((l) => l.playerId !== free.id);
+        addPlayerToClub(d, free.id, c.id);
+        free.contractYears = randInt(1, 3); free.wage = calcWage(free); free.squadRole = 'Auto';
+        (free.transfers = free.transfers || []).push({ season: d.calendar.season, day: d.calendar.day, from: 'Free agent', to: c.name, fee: 0 });
+      } else {
+        const p = generatePlayer({ position: 'GK', base: clubBaseRating(c.reputation) - 3, clubId: null, ageRange: [18, 26] });
+        d.players[p.id] = p;
+        addPlayerToClub(d, p.id, c.id);
+      }
+    }
+    if (c.playerIds.length >= CONFIG.AI_MIN_SQUAD + CONFIG.AI_TOPUP_TRIGGER) return;
     let guard = 0;
     while (c.playerIds.length < CONFIG.AI_MIN_SQUAD + 2 && guard < 12) {
       guard += 1;
@@ -650,7 +677,7 @@ function finishWatch(d, a) {
   const name = (NATIONS[a.region] && NATIONS[a.region].name) || a.region;
   pushInbox(d, {
     category: 'scouting', title: `Scouting trip: ${name}`,
-    body: `${scout.name} has finished watching football in ${name}. Everyone playing there is better known now, and he knows the region better (${familiarity(d, scout.id, a.region)} weeks there; 8 makes it one of his home regions).\n\nThe players who caught his eye:\n${top.map((p) => `• ${p.name} (${d.clubs[p.clubId].name}), ${p.position}, age ${p.age}`).join('\n')}\n\nThe best of them are on your shortlist.`,
+    body: `${scout.name} has finished watching football in ${name}. Everyone playing there is better known now, and he knows the region better (${familiarity(d, scout.id, a.region)} ${pl(familiarity(d, scout.id, a.region), 'weeks')} there; 8 makes it one of his home regions).\n\nThe players who caught his eye:\n${top.map((p) => `• ${p.name} (${d.clubs[p.clubId].name}), ${p.position}, age ${p.age}`).join('\n')}\n\nThe best of them are on your shortlist.`,
   });
 }
 

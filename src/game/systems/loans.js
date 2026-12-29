@@ -14,6 +14,7 @@
 //
 // Wage splits are settled weekly. Everything new lives on the player (`p.loanIn`, `p.loan.terms`) and in
 // `d.loans.in`, created on first use, so games without these loans are unchanged.
+import { pl } from '../plural.js';
 import { M } from '../moneyScale.js';
 import { book } from './money.js';
 import { CONFIG, isTransferWindow, seasonWindows } from '../config.js';
@@ -304,7 +305,7 @@ export function processLoans(d) {
     const parent = d.clubs[L.fromClubId];
     if (L.warnings >= 2 && L.terms.recall) { endLoanIn(d, p.id, 'recalled'); return; }
     p.morale = clamp(p.morale - 6, 0, 100);
-    pushInbox(d, { category: 'transfer', title: `${parent ? parent.name : 'His club'} unhappy: ${p.name}`, body: `${parent ? parent.name : 'His club'} say ${p.name} has started only ${starts} of our last ${games} games, when we promised he'd be a ${L.terms.playTime.toLowerCase()}.${L.terms.recall ? ' If it carries on, they will recall him.' : ''}`, ref: { playerId: p.id } });
+    pushInbox(d, { category: 'transfer', title: `${parent ? parent.name : 'His club'} unhappy: ${p.name}`, body: `${parent ? parent.name : 'His club'} say ${p.name} has started only ${starts} of our last ${games} ${pl(games, 'games')}, when we promised he'd be a ${L.terms.playTime.toLowerCase()}.${L.terms.recall ? ' If it carries on, they will recall him.' : ''}`, ref: { playerId: p.id } });
   });
   // Promises made to us.
   outs.filter((p) => p.loan).forEach((p) => {
@@ -314,7 +315,7 @@ export function processLoans(d) {
     const starts = (p.stats.starts || 0) - L.startStarts;
     if (!need || L.brokenPromise || games < LOANS.WARN_AFTER_GAMES || starts >= games * need) return;
     L.brokenPromise = true;
-    pushInbox(d, { category: 'transfer', title: `Broken promise: ${p.name}`, body: `${p.name} has started only ${starts} of ${d.clubs[L.toClubId].name}'s last ${games} games, though they promised he'd be a ${L.terms.playTime.toLowerCase()}. We can recall him now, whatever the terms say.`, ref: { playerId: p.id } });
+    pushInbox(d, { category: 'transfer', title: `Broken promise: ${p.name}`, body: `${p.name} has started only ${starts} of ${d.clubs[L.toClubId].name}'s last ${games} ${pl(games, 'games')}, though they promised he'd be a ${L.terms.playTime.toLowerCase()}. We can recall him now, whatever the terms say.`, ref: { playerId: p.id } });
   });
 }
 

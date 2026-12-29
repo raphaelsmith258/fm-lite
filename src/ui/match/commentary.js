@@ -148,7 +148,11 @@ export function commentaryFor(match, events, e, info) {
   if (e.type === 'fulltime') {
     const { home: h, away: a } = s.score;
     const win = h > a ? 'home' : a > h ? 'away' : null;
-    say('pbp', win ? pickFrom(seed, [`And that's it! ${team(win)} win it!`, `Full-time, and the points go to ${team(win)}.`]) : pickFrom(seed, ['Full-time. Honours even.', "That's the final whistle. A draw it is."]));
+    // 3.0.1: cup ties go through (no points), shootouts are won on penalties (not "honours even"), second legs on aggregate.
+    if (match.shootout) say('pbp', pickFrom(seed, [`${team(match.shootout.winner)} win it on penalties!`, `It's ${team(match.shootout.winner)} who hold their nerve from the spot!`]));
+    else if (match.agg && match.tieWinner) say('pbp', `Full-time. ${team(match.tieWinner)} go through on aggregate!`);
+    else if (match.knockout && win) say('pbp', pickFrom(seed, [`And that's it! ${team(win)} are through!`, `Full-time, and ${team(win)} march on to the next round.`]));
+    else say('pbp', win ? pickFrom(seed, [`And that's it! ${team(win)} win it!`, `Full-time, and the points go to ${team(win)}.`]) : pickFrom(seed, ['Full-time. Honours even.', "That's the final whistle. A draw it is."]));
     if (win && Math.abs(h - a) >= 3) say('co', 'Emphatic. A statement result, that.');
     else if (win && s.xg[other(win)] > s.xg[win] + 0.6) say('co', `${team(other(win))} will feel hard done by tonight.`);
     else if (chance(`${seed}c`, 0.6)) say('co', pickFrom(`${seed}cc`, ['Plenty for both managers to think about.', 'Entertaining game, that.', "Fair result on the balance of play."]));

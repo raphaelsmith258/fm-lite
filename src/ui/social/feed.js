@@ -2,6 +2,7 @@
 // Posts are worked out from the save (results, xG, scorers, transfers, listings, injuries, contracts, board
 // confidence, fan mood). Nothing is stored and no game random numbers are used: the same save gives the same feed.
 // Every account and outlet is fictional.
+import { pl } from '../../game/plural.js';
 import { DIVISION_NAMES } from '../../game/config.js';
 import { allFixtures, clubDivision, computeTable } from '../../game/selectors.js';
 import { fanScore } from '../../game/systems/fans.js';
@@ -72,14 +73,15 @@ function userMatchPosts(state, f, userId, rivalId) {
   const seed = `${f.id}`;
   const card = { type: 'score', home: state.clubs[f.homeId], away: state.clubs[f.awayId], hs: r.home, as: r.away, comp: f.competition ? (f.compName || 'Cup') : DIVISION_NAMES[f.division || clubDivision(state, f.homeId)], round: f.competition ? f.roundName : `Round ${f.round}`, pens: r.pens };
   const won = gf > ga; const drew = gf === ga;
+  const cup = !!f.competition; // 3.0.1: cup ties go through — no points
   const margin = gf - ga;
   const scorerBit = ts ? (ts.n >= 3 ? `${surname(ts.name)} HAT-TRICK 🎩` : ts.n === 2 ? `${surname(ts.name)} with two` : `${surname(ts.name)} on the scoresheet`) : '';
   // 1. A fan reacts.
   let fan;
   if (won && derby) fan = pick(`${seed}f`, [`DERBY DAY BELONGS TO US 🔥 ${gf}-${ga}. ${tagOf(opp)} fans very quiet tonight 🤫`, `${club.short} ${gf}-${ga} ${opp.short}. City is ours. ${scorerBit ? `${scorerBit}. ` : ''}Get in!!`]);
   else if (won && margin >= 3) fan = pick(`${seed}f`, [`WHAT. A. PERFORMANCE. ${gf}-${ga} 🔥 ${scorerBit}`, `${gf}-${ga}! Absolute demolition job. This is the team I know ${tagOf(club)}`, `Ruthless today. ${gf} goals and it could've been more. ${scorerBit}`]);
-  else if (won && xgf !== null && xga > xgf + 0.5) fan = pick(`${seed}f`, ['Not pretty, not deserved, don\'t care. 3 points 😅', `Robbery? Call it what you like. ${gf}-${ga} ✅`, 'Smash and grab. We take those all day.']);
-  else if (won) fan = pick(`${seed}f`, [`Job done. ${gf}-${ga}. ${scorerBit}${scorerBit ? ' 👏' : ''}`, `3 points ✅ ${scorerBit ? `${scorerBit}. ` : ''}Onto the next one ${tagOf(club)}`, `Big win that. ${gf}-${ga} vs ${opp.short} 💪`]);
+  else if (won && xgf !== null && xga > xgf + 0.5) fan = pick(`${seed}f`, [cup ? 'Not pretty, not deserved, don\'t care. We\'re through 😅' : 'Not pretty, not deserved, don\'t care. 3 points 😅', `Robbery? Call it what you like. ${gf}-${ga} ✅`, 'Smash and grab. We take those all day.']);
+  else if (won) fan = pick(`${seed}f`, [`Job done. ${gf}-${ga}. ${scorerBit}${scorerBit ? ' 👏' : ''}`, `${cup ? 'Through ✅' : '3 points ✅'} ${scorerBit ? `${scorerBit}. ` : ''}Onto the next one ${tagOf(club)}`, `Big win that. ${gf}-${ga} vs ${opp.short} 💪`]);
   else if (drew && xgf !== null && xgf > xga + 0.7) fan = pick(`${seed}f`, [`How did we not win that?? ${xgf.toFixed(1)} xG and one point. Finishing is a joke.`, `Dominated and drew ${gf}-${ga}. Need a striker. Simple.`]);
   else if (drew) fan = pick(`${seed}f`, [`${gf}-${ga}. Meh. Point's a point I guess`, 'Frustrating afternoon. Should be beating teams like that.', `Draw vs ${opp.short}. Not good enough if we want to go anywhere.`]);
   else if (derby) fan = pick(`${seed}f`, [`Losing the derby. Worst feeling in football. ${gf}-${ga}. Players should be ashamed.`, `Can't show my face at work tomorrow. ${gf}-${ga} to THEM 😡`]);
@@ -91,8 +93,8 @@ function userMatchPosts(state, f, userId, rivalId) {
   const scorers = goalsFor(r, us).map((g) => surname(g.name));
   const uniq = [...new Set(scorers)];
   const rep = won
-    ? `${club.name} ${gf}-${ga} ${opp.name}: ${uniq.length ? `${uniq.slice(0, 3).join(', ')} ${uniq.length === 1 ? 'does' : 'do'} the damage` : 'a clean sheet earns the points'}${derby ? ' in the derby' : ''}.`
-    : drew ? `${club.name} and ${opp.name} share the points in a ${gf}-${ga} draw${uniq.length ? `. ${uniq.join(', ')} scored for ${club.short}` : ''}.`
+    ? `${club.name} ${gf}-${ga} ${opp.name}: ${uniq.length ? `${uniq.slice(0, 3).join(', ')} ${uniq.length === 1 ? 'does' : 'do'} the damage` : (cup ? 'a clean sheet sees them through' : 'a clean sheet earns the points')}${derby ? ' in the derby' : ''}.`
+    : drew ? `${club.name} and ${opp.name} ${cup ? `draw ${gf}-${ga}${r.pens ? ' and it goes to penalties' : ''}` : `share the points in a ${gf}-${ga} draw`}${uniq.length ? `. ${uniq.join(', ')} scored for ${club.short}` : ''}.`
       : `${opp.name} beat ${club.name} ${ga}-${gf}${derby ? ' in the derby' : ''}. Questions for the ${club.short} manager after ${margin <= -3 ? 'a heavy defeat' : 'another loss'}.`;
   out.push({ id: `${seed}-rep`, day: f.day, author: MEDIA.reporter, text: rep, weight: 0.5 + (derby ? 0.3 : 0), tags: ['club'] });
   // 3. Stats, when the numbers tell a story.
@@ -104,7 +106,7 @@ function userMatchPosts(state, f, userId, rivalId) {
   // 4. A pundit, now and then.
   if (h01(`${seed}pd`) < 0.4) {
     const t = won ? pick(`${seed}pd2`, [`Good from ${club.name}. ${ts ? `${surname(ts.name)} was the difference.` : 'Organised, hard to break down.'}`, `${club.short} were the better side. ${xgf !== null && xgf > xga ? 'Created more, deserved it.' : 'Rode their luck a bit, mind.'}`])
-      : drew ? pick(`${seed}pd2`, [`Two points dropped for ${club.name} if you ask me.`, 'Fair result. Neither side did enough to win it.'])
+      : drew ? pick(`${seed}pd2`, [cup ? `${club.name} should have finished that off in normal time.` : `Two points dropped for ${club.name} if you ask me.`, 'Fair result. Neither side did enough to win it.'])
         : pick(`${seed}pd2`, [`Worrying for ${club.name}. They look short of ideas.`, `${opp.name} wanted it more. Simple as that.`]);
     out.push({ id: `${seed}-pundit`, day: f.day, author: MEDIA.pundit, text: t, weight: 0.4, tags: ['club'] });
   }
@@ -193,7 +195,7 @@ function clubPosts(state, userId) {
     const opp = state.clubs[next.homeId === userId ? next.awayId : next.homeId];
     const when = next.day === day ? 'today' : next.day === day + 1 ? 'tomorrow' : (next.day - day === 2 ? 'in two days' : 'in three days');
     const derby = opp.id === club.rival;
-    out.push({ id: `hype-${next.id}`, day, author: fanAccount(club, hash(next.id) % 3), text: derby ? `DERBY ${when.toUpperCase()} 🔥🔥 ${tagOf(club)} v ${tagOf(opp)}. Nothing else matters.` : pick(`hype${next.id}`, [`${opp.name} ${when}. Need a big performance 💪 ${tagOf(club)}`, `Matchday ${when}! ${club.short} v ${opp.short}. Predictions? 👇`, `Can't wait for ${when}. Three points or bust.`]), weight: derby ? 0.7 : 0.35, tags: ['club'] });
+    out.push({ id: `hype-${next.id}`, day, author: fanAccount(club, hash(next.id) % 3), text: derby ? `DERBY ${when.toUpperCase()} 🔥🔥 ${tagOf(club)} v ${tagOf(opp)}. Nothing else matters.` : pick(`hype${next.id}`, [`${opp.name} ${when}. Need a big performance 💪 ${tagOf(club)}`, `Matchday ${when}! ${club.short} v ${opp.short}. Predictions? 👇`, next.competition ? `Cup tie ${when}. Let's have a run this year 🏆` : `Can't wait for ${when}. Three points or bust.`]), weight: derby ? 0.7 : 0.35, tags: ['club'] });
   }
   const conf = state.board ? state.board.confidence : 60;
   const mgrName = state.manager && state.manager.profile && state.manager.profile.name ? state.manager.profile.name : '';
@@ -206,7 +208,7 @@ function clubPosts(state, userId) {
     if (conf < 35 || mood < 35) out.push({ id: `mgr-out-${weekDay}`, day: weekDay, author: fanAccount(club, 4), text: `${ordinal(pos)} in the league. Board confidence on the floor. Time for a change? #${mgrName ? `${clean(surname(mgrName))}Out` : `${club.short}ManagerOut`}`, weight: 0.6, tags: ['club'] });
     else if (conf > 75 && mood > 60) out.push({ id: `mgr-in-${weekDay}`, day: weekDay, author: fanAccount(club, 5), text: `Say what you want, ${mgrName ? surname(mgrName) : 'the manager'} has us flying. ${ordinal(pos)} and playing proper football 👏 ${tagOf(club)}`, weight: 0.5, tags: ['club'] });
     const top = tableNow[0];
-    if (top) out.push({ id: `table-${weekDay}`, day: weekDay, author: MEDIA.stats, text: `${DIVISION_NAMES[clubDivision(state, userId)]} after ${played} games: ${top.name} lead on ${top.pts} pts. ${tableNow[1] ? (top.pts === tableNow[1].pts ? `${tableNow[1].name} level on points.` : `${tableNow[1].name} ${top.pts - tableNow[1].pts} behind.`) : ''} 📊`, card: { type: 'table', rows: tableNow.slice(0, 5), userId }, weight: 0.35, tags: ['league'] });
+    if (top) out.push({ id: `table-${weekDay}`, day: weekDay, author: MEDIA.stats, text: `${DIVISION_NAMES[clubDivision(state, userId)]} after ${played} ${pl(played, 'games')}: ${top.name} lead on ${top.pts} pts. ${tableNow[1] ? (top.pts === tableNow[1].pts ? `${tableNow[1].name} level on points.` : `${tableNow[1].name} ${top.pts - tableNow[1].pts} behind.`) : ''} 📊`, card: { type: 'table', rows: tableNow.slice(0, 5), userId }, weight: 0.35, tags: ['league'] });
     const pundit = pos <= 2 ? `${club.name} look the real deal this season. Hard to see anyone stopping them.` : pos > tableNow.length - 3 ? `I'll be honest, ${club.name} are in trouble. No identity, no confidence.` : null;
     if (pundit) out.push({ id: `pundit-${weekDay}`, day: weekDay, author: MEDIA.pundit, text: pundit, weight: 0.45, tags: ['club'] });
   }

@@ -5,7 +5,7 @@ import { FORMATIONS, sharpOf } from '../../game/config.js';
 import { getUserClub } from '../../game/selectors.js';
 import { clubChemistry } from '../../game/chemistry.js';
 
-const surname = (name) => (name || '').split(' ').slice(-1)[0];
+const surname = (name) => { const parts = (name || '').split(' '); return parts.length > 1 ? parts.slice(1).join(' ') : parts[0]; }; // 3.0.1: "de Ligt", not "Ligt"
 const list = (ps, extra = () => '') => ps.map((p) => `${surname(p.name)}${extra(p)}`).join(', ');
 
 /**

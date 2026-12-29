@@ -355,7 +355,10 @@ export function replaceSquad(d, clubId, entries) {
   club.tactics.lineup = [];
   club.tactics.bench = [];
   entries.forEach((e) => {
-    const p = playerFromDb(e, null);
+    // 3.0.1: a player listed without a nationality is from the club's own country (it used to be random, so a
+    // Brazilian side was full of "South Africans" with Brazilian names). Duplicate names: see addPlayerToClub.
+    const nation = e.nation || divNation(club.division || 1);
+    const p = playerFromDb({ ...e, nation }, null);
     d.players[p.id] = p;
     addPlayerToClub(d, p.id, clubId);
     if (d.scouting && clubId !== d.userClubId) d.scouting.knownPlayers[p.id] = true;

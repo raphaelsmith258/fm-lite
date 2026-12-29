@@ -1,4 +1,5 @@
 // FM-Lite · ui/panels/Youth.jsx (2.22: recruitment, approaches, prospect card, U18 league, graduates)
+import { pl } from '../../game/plural.js';
 import { attrScale100, showVal } from '../attrDisplay.js';
 import { Award, Binoculars, FileSignature, GraduationCap, Handshake, HeartHandshake, Shield, Trophy, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -164,7 +165,7 @@ export function ProspectModal({ state, prospectId, dispatch, ui, onClose }) {
               })}
             </select>
             <p className="mt-1.5 text-[12px] text-slate-400">
-              {mentor ? `${mentor.name} (${prospectPersLabel(mentor)}) has looked after him for ${p.mentorDays || 0} days. His habits rub off every four weeks: good ones and bad ones.` : `A senior player (${YOUTH.MENTOR_MIN_AGE}+) speeds up development and passes on his professionalism. Each can mentor ${YOUTH.MENTEES_PER_MENTOR} prospects. Pick a professional; a hothead teaches bad habits.`}
+              {mentor ? `${mentor.name} (${prospectPersLabel(mentor)}) has looked after him for ${p.mentorDays || 0} ${pl(p.mentorDays || 0, 'days')}. His habits rub off every four weeks: good ones and bad ones.` : `A senior player (${YOUTH.MENTOR_MIN_AGE}+) speeds up development and passes on his professionalism. Each can mentor ${YOUTH.MENTEES_PER_MENTOR} prospects. Pick a professional; a hothead teaches bad habits.`}
             </p>
           </section>
           <section className="rounded-xl bg-white/[0.03] p-3 ring-1 ring-inset ring-white/[0.06]">
@@ -173,7 +174,7 @@ export function ProspectModal({ state, prospectId, dispatch, ui, onClose }) {
             {canPro && <Btn size="sm" className="mt-2" onClick={() => { dispatch({ type: 'OFFER_PRO_CONTRACT', payload: { prospectId: p.id } }); ui.notify(`${p.name} signs a professional contract.`, 'success'); }}><FileSignature className="h-3.5 w-3.5" /> Offer pro deal · {formatMoney(proWageFor(p))}/wk</Btn>}
             {p.contract !== 'pro' && !canPro && <p className="mt-1 text-[12px] text-slate-500">Pro contracts from age {YOUTH.PRO_AGE - 1}.</p>}
             <p className="mt-1.5 text-[12px] text-slate-400">Scholars aged {YOUTH.PRO_AGE}+ can force a move if you turn a club down. Pro players can't, and rivals bid for them less often.</p>
-            <div className="mt-2 text-[12.5px] text-slate-300">U18 this season: <span className="font-semibold tabular-nums">{p.yApps ? `${p.yApps} apps, ${p.yGoals || 0} goals, ${(p.yRatSum / p.yApps).toFixed(2)} avg` : 'no games yet'}</span></div>
+            <div className="mt-2 text-[12.5px] text-slate-300">U18 this season: <span className="font-semibold tabular-nums">{p.yApps ? `${p.yApps} ${pl(p.yApps, 'apps')}, ${p.yGoals || 0} ${pl(p.yGoals || 0, 'goals')}, ${(p.yRatSum / p.yApps).toFixed(2)} avg` : 'no games yet'}</span></div>
           </section>
         </div>
 
@@ -261,7 +262,7 @@ export function U18Panel({ state }) {
   const rows = leagueTable(L);
   return (
     <Panel title={`U18 League · round ${L.round}/${YOUTH.LEAGUE_ROUNDS}`} icon={Trophy}
-      right={<span className="text-xs text-slate-400">{L.done ? 'Season finished' : `Next game in ${Math.max(0, L.nextDay - state.calendar.day)} days`} · title worth {formatMoney(YOUTH.LEAGUE_PRIZE)}</span>}>
+      right={<span className="text-xs text-slate-400">{L.done ? 'Season finished' : `Next game in ${Math.max(0, L.nextDay - state.calendar.day)} ${pl(Math.max(0, L.nextDay - state.calendar.day), 'days')}`} · title worth {formatMoney(YOUTH.LEAGUE_PRIZE)}</span>}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <table className="w-full text-[13px]" data-testid="u18-table">
           <thead><tr className="text-left text-[10.5px] uppercase tracking-wider text-slate-500">{['', 'Team', 'P', 'W', 'D', 'L', 'GD', 'Pts'].map((h, i) => <th key={i} className={`px-1.5 py-1 font-semibold ${i > 1 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>

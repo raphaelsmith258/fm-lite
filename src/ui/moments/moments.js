@@ -2,6 +2,7 @@
 // Read-only: works out from the save which big moments have happened (trophies, clinching the title, promotion,
 // relegation, manager milestones) and what's at stake in a match. Which moments you've already seen is kept on
 // this computer (localStorage, per game), so nothing is added to the save.
+import { pl } from '../../game/plural.js';
 import { DIVISION_NAMES, divTier } from '../../game/config.js';
 import { allFixtures, clubDivision, computeTable, cupActive, cupName } from '../../game/selectors.js';
 
@@ -87,7 +88,7 @@ export function momentsOf(state) {
   const stint = state.manager && (state.manager.stints || []).find((s) => s.clubId === uid && s.toSeason === null);
   if (stint) {
     [50, 100, 150, 200, 300, 400, 500].filter((n) => stint.p >= n).slice(-1).forEach((n) => {
-      out.push({ key: `games|${uid}|${n}`, type: 'milestone', title: `${n} games in charge`, club, text: `${stint.w} wins, ${stint.d} draws, ${stint.l} defeats at ${club.name} (${Math.round((stint.w / Math.max(1, stint.p)) * 100)}% won).` });
+      out.push({ key: `games|${uid}|${n}`, type: 'milestone', title: `${n} ${pl(n, 'games')} in charge`, club, text: `${stint.w} ${pl(stint.w, 'wins')}, ${stint.d} ${pl(stint.d, 'draws')}, ${stint.l} defeats at ${club.name} (${Math.round((stint.w / Math.max(1, stint.p)) * 100)}% won).` });
     });
     [50, 100, 200, 300].filter((n) => stint.w >= n).slice(-1).forEach((n) => {
       out.push({ key: `wins|${uid}|${n}`, type: 'milestone', title: `${n} wins with ${club.short}`, club, text: `Your ${n}th win as ${club.name} manager.` });

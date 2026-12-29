@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/fun.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { pl } from '../plural.js';
 import { ensureIdentity, learnIdentity, styleName } from '../identity.js';
 import { pruneChemistry, recordGamesTogether } from '../chemistry.js';
 import { facilityLevel } from '../stadium.js';
@@ -625,7 +626,7 @@ export const MODULES = [
           kp: p.stats.kp || 0, pas: p.stats.pas || 0, pc: p.stats.pc || 0, tkl: p.stats.tkl || 0, int: p.stats.int || 0, cs: p.stats.cs || 0,
         });
         if (p.stats.apps > 0) (honour[playingClubId(p)] || []).forEach((h) => p.honours.push(h));
-        if (boots.some((b) => b.id === p.id)) p.honours.push(`Golden Boot, ${DIVISION_NAMES[club.division || 1]} (S${season}, ${p.stats.goals} goals)`);
+        if (boots.some((b) => b.id === p.id)) p.honours.push(`Golden Boot, ${DIVISION_NAMES[club.division || 1]} (S${season}, ${p.stats.goals} ${pl(p.stats.goals, 'goals')})`);
       });
     },
   },
@@ -742,7 +743,7 @@ export const MODULES = [
           changeBoard(d, 12, 'Ultimatum met');
           pushInbox(d, { category: 'board', title: 'Ultimatum met', body: 'The results have come. The board is satisfied for now and the ultimatum is lifted.' });
         } else if (u.played >= u.games) {
-          sackManager(d, `We won only ${u.wins} of the ${u.games} games the board demanded.`);
+          sackManager(d, `We won only ${u.wins} of the ${u.games} ${pl(u.games, 'games')} the board demanded.`);
         }
       }
     },
@@ -1080,7 +1081,7 @@ export const MODULES = [
       Object.entries(r.allTime || {}).forEach(([pid, e]) => {
         if (isHallOfFamer(e) && !r.inducted.includes(pid)) {
           r.inducted.push(pid);
-          pushInbox(d, { category: 'news', title: `🏛️ ${e.name} enters the Hall of Fame`, body: `${e.name} joins the club's Hall of Fame: ${e.apps} appearances, ${e.goals} goals and ${e.assists} assists since season ${e.first}.` });
+          pushInbox(d, { category: 'news', title: `🏛️ ${e.name} enters the Hall of Fame`, body: `${e.name} joins the club's Hall of Fame: ${e.apps} appearances, ${e.goals} ${pl(e.goals, 'goals')} and ${e.assists} ${pl(e.assists, 'assists')} since season ${e.first}.` });
         }
       });
     },
@@ -1189,14 +1190,20 @@ export const MODULES = [
             delete d.players[id];
             if (isUser) {
               if (rec.farewell) rec.entry.farewell = true;
-              pushInbox(d, { id: `msg_retired_${id}`, category: 'board', title: `${p.name} retires`, body: `${p.name} hangs up his boots at ${p.age}${rec.entry.apps ? ` after ${rec.entry.apps} career appearances and ${rec.entry.goals} goals` : ''}.${rec.farewell ? ' The supporters gave him a standing ovation at his farewell.' : ''}${rec.coach ? ` He is now in Staff search as a ${STAFF_ROLES[rec.coach.role].label} and will join you for less.` : ''}` });
+              pushInbox(d, { id: `msg_retired_${id}`, category: 'board', title: `${p.name} retires`, body: `${p.name} hangs up his boots at ${p.age}${rec.entry.apps ? ` after ${rec.entry.apps} career appearances and ${rec.entry.goals} ${pl(rec.entry.goals, 'goals')}` : ''}.${rec.farewell ? ' The supporters gave him a standing ovation at his farewell.' : ''}${rec.coach ? ` He is now in Staff search as a ${STAFF_ROLES[rec.coach.role].label} and will join you for less.` : ''}` });
             } else if (rec.notable) logNews(d, { type: 'retire', clubId: c.id, text: `${p.name} (${p.age}) retires after ${rec.entry.apps} career appearances${rec.entry.honours ? ` and ${rec.entry.honours} honours` : ''}.` });
             return;
           }
           if (p.contractYears > 0) return;
           if (isUser) {
             removePlayerFromClub(d, id);
-            pushInbox(d, { category: 'transfer', title: `${p.name} leaves on a free`, body: `${p.name}'s contract expired and he has left the club. Renew contracts from the Squad tab to avoid this.` });
+            // 3.0.1: he becomes a free agent like anyone else (before, he wasn't listed and was deleted at the rollover).
+            p.contract = defaultContract();
+            p.contractYears = 0;
+            d.market.listings = d.market.listings.filter((l) => l.playerId !== id);
+            d.market.listings.push({ playerId: id, askingPrice: Math.max(M(5000), round1k(p.value * 0.1)), listedDay: d.calendar.day, free: true });
+            freeAgents.push(p);
+            pushInbox(d, { category: 'transfer', title: `${p.name} leaves on a free`, body: `${p.name}'s contract expired and he has left the club. He's a free agent now, so you could still re-sign him from Transfers before someone else does. Renew contracts from the Squad tab to avoid this.` });
           } else if (!CONFIG.AI_FREE_TRANSFERS || aiKeepsPlayer(d, c, p)) {
             p.contractYears = randInt(1, 3);
             p.wage = calcWage(p);
@@ -1225,6 +1232,14 @@ export const MODULES = [
         d.players[p.id] = p;
         addPlayerToClub(d, p.id, user.id);
         signed.push(`${p.name} (${p.position}, ${p.ovr})`);
+      }
+      // 3.0.1: never start a season without a keeper.
+      if (positionCounts(d, user).GK === 0) {
+        const p = generatePlayer({ position: 'GK', base: clubBaseRating(user.reputation) - 6, clubId: null, ageRange: [18, 22] });
+        p.contractYears = 2;
+        d.players[p.id] = p;
+        addPlayerToClub(d, p.id, user.id);
+        signed.push(`${p.name} (GK, ${p.ovr}) — we had no goalkeeper at all`);
       }
       if (signed.length) {
         pushInbox(d, { category: 'board', title: 'Trialists signed to fill the squad', body: `The squad fell below ${CONFIG.MIN_SQUAD} players, so the board signed these young trialists on 2-year deals: ${signed.join(', ')}.` });
@@ -1480,7 +1495,7 @@ export const MODULES = [
         pushInbox(d, {
           category: 'match',
           title: `🔥 Derby week: ${user.name} v ${opp.name}`,
-          body: `The whole town is talking about it. ${user.name} against ${opp.name} on ${gameDate(d.calendar.season, soon.day)}.\n\nHead to head: ${user.short} ${r.aWins} wins · ${r.draws} draws · ${opp.short} ${r.bWins} wins.\n${lastLine}\n\nDerby wins lift the dressing room and the board for weeks. Defeats sting just as long. Expect a fierce, physical game.`,
+          body: `The whole town is talking about it. ${user.name} against ${opp.name} on ${gameDate(d.calendar.season, soon.day)}.\n\nHead to head: ${user.short} ${r.aWins} ${r.aWins === 1 ? 'win' : 'wins'} · ${r.draws} ${r.draws === 1 ? 'draw' : 'draws'} · ${opp.short} ${r.bWins} ${r.bWins === 1 ? 'win' : 'wins'}.\n${lastLine}\n\nDerby wins lift the dressing room and the board for weeks. Defeats sting just as long. Expect a fierce, physical game.`,
           ref: { clubId: oppId },
         });
       }

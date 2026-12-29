@@ -61,7 +61,8 @@ export const newPlayerFields = () => ({
 
 export function calcMarketValue(p) {
   const base = M(10000) * Math.pow(1.15, p.ovr - 40);
-  const ageF = p.age <= 21 ? 1.35 : p.age <= 25 ? 1.15 : p.age <= 29 ? 1 : p.age <= 31 ? 0.75 : 0.45;
+  // 3.0.1: value keeps falling past 33 (a 35-year-old was worth as much as a 32-year-old).
+  const ageF = p.age <= 21 ? 1.35 : p.age <= 25 ? 1.15 : p.age <= 29 ? 1 : p.age <= 31 ? 0.75 : p.age <= 33 ? 0.45 : p.age === 34 ? 0.3 : p.age === 35 ? 0.2 : 0.12;
   const potF = p.age <= 24 ? 1 + Math.max(0, p.potential - p.ovr) * 0.03 : 1;
   const contractF = p.contractYears <= 1 ? 0.75 : 1;
   return Math.max(M(10000), round1k(base * ageF * potF * contractF));
@@ -268,11 +269,14 @@ export function leagueDaysFor(cal, rounds) {
 export function addSeededClub(state, seed, index) {
   const club = createClub(seed, index);
   const taken = new Set();
+  const names = new Set(); // 3.0.1: no two team-mates with the same name
   Object.entries(CONFIG.SQUAD_TEMPLATE).forEach(([pos, count]) => {
     for (let k = 0; k < count; k += 1) {
       const number = nextShirtNumber(taken, pos);
       taken.add(number);
       const p = generatePlayer({ position: pos, base: clubBaseRating(seed.rep), clubId: club.id, number, nation: randomNation(divNation(club.division)) });
+      for (let g = 0; g < 8 && names.has(p.name); g += 1) p.name = nameFor(p.nation);
+      names.add(p.name);
       state.players[p.id] = p;
       club.playerIds.push(p.id);
     }

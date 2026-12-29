@@ -384,6 +384,29 @@ function swissRounds(d, ids) {
     if (!best || clash < best.clash) best = { rounds, clash };
     if (clash === 0) break;
   }
+  // 3.0.1: repair the clashes left over — swap partners between two matches of the same round, as long as nobody
+  // ends up facing a club they already play (UEFA keeps clubs of one nation apart in the league phase).
+  const nat = (id) => divNation(d.clubs[id].division || 1);
+  const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const met = new Set(best.rounds.flat().map(([a, b]) => key(a, b)));
+  for (let pass = 0; pass < 4; pass += 1) {
+    let fixed = false;
+    best.rounds.forEach((pairs) => pairs.forEach((p, k) => {
+      if (nat(p[0]) !== nat(p[1])) return;
+      for (let j = 0; j < pairs.length; j += 1) {
+        if (j === k) continue;
+        const q = pairs[j];
+        // try (p0 v q1, q0 v p1)
+        if (nat(p[0]) !== nat(q[1]) && nat(q[0]) !== nat(p[1]) && !met.has(key(p[0], q[1])) && !met.has(key(q[0], p[1]))) {
+          met.delete(key(p[0], p[1])); met.delete(key(q[0], q[1]));
+          const np = [p[0], q[1]]; const nq = [q[0], p[1]];
+          pairs[k] = np; pairs[j] = nq; met.add(key(...np)); met.add(key(...nq));
+          fixed = true; return;
+        }
+      }
+    }));
+    if (!fixed) break;
+  }
   // balance home games: 3 each (swap venues of a match between a club with too many and one with too few)
   const homes = Object.fromEntries(ids.map((id) => [id, 0]));
   best.rounds.flat().forEach(([a]) => { homes[a] += 1; });

@@ -1,4 +1,5 @@
 // FM-Lite · game/systems/aiSquads.js (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { pl } from '../plural.js';
 import { posTrainingWeek } from './posTraining.js';
 import { facilityLevel } from '../stadium.js';
 import { M } from '../moneyScale.js';
@@ -153,7 +154,7 @@ export function tryAiSigning(d, c, cache, { freeAgentsOnly = false } = {}) {
       if (fee > maxFee || calcWage(p) * 1.1 > wageRoom) return;
       // Clubs watch form too: a player rated well over 6+ league games is worth a little more to them.
       const form = p.ratingCount >= 6 ? clamp((p.avgRating - 6.7) * CONFIG.AI_FORM_WEIGHT, -3, 3) : 0;
-      const score = (p.ovr - need.currentOvr) + (p.age < 21 ? (p.potential - need.currentOvr) * 0.3 : 0) - (fee / M(1e6)) * 1.5 - (p.age >= 31 ? 2 : 0) + form;
+      const score = (p.ovr - need.currentOvr) + (p.age < 21 ? (p.potential - need.currentOvr) * 0.3 : 0) - (fee / M(1e6)) * 1.5 - (p.age >= 31 ? 2 + Math.max(0, p.age - 32) * 1.5 : 0) + form; // 3.0.1: older targets fall away faster
       cands.push({ p, fee, score });
     });
     if (cands.length) {
@@ -238,7 +239,8 @@ export function runAiTransferWeek(d) {
   // Window open: full trading (one signing per club per week). Window closed: only emergency
   // free-agent signings to cover positions with fewer than two players.
   const windowOpen = isTransferWindow(d.calendar.day);
-  const maxMoves = windowOpen ? CONFIG.AI_MAX_MOVES_PER_WEEK : 1;
+  // 3.0.1: the weekly cap grows with the world (4 a week was meant for 40 clubs; with ~600 the market barely moved).
+  const maxMoves = windowOpen ? Math.max(CONFIG.AI_MAX_MOVES_PER_WEEK, Math.round(aiClubs.length / 10)) : Math.max(1, Math.round(aiClubs.length / 40));
   let moves = 0;
   aiClubs.slice().sort(() => Math.random() - 0.5).forEach((c) => {
     if (moves >= maxMoves) return;
@@ -323,7 +325,7 @@ export function runWeeklyTraining(d) {
     const injuryRisk = weekScale * sched.injury * (isUser && p.trainingFocus === 'Physical Conditioning' ? 0.5 : 1) * (1 - medical.injuryCut) * (1 - sf.fitnessInjury);
     if (p.injuryDays <= 0 && Math.random() < injuryRisk) {
       p.injuryDays = Math.max(1, Math.round(randInt(3, 12) * (1 - medical.injuryCut - sf.physio)));
-      if (isUser) report.injured.push(`${p.name} (${p.injuryDays} days)`);
+      if (isUser) report.injured.push(`${p.name} (${p.injuryDays} ${pl(p.injuryDays, 'days')})`);
     }
     const unitCoach = isUser && p.position !== 'GK' ? coachUnitEffect(d, p.clubId, p.position) : null; // 2.21: coaches assigned to units
     const facilityMult = (isUser ? userFacility(d, 'training').devMult : 1) * (p.position === 'GK' ? sf.gk : unitCoach || sf.coach);
