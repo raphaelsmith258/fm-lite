@@ -903,6 +903,13 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - New live cameras: Player (behind the ball carrier, looking the way they attack) and Skycam (cable cam above and behind play). Tactical/TV cut to Close for celebrations.
 - Replay director: Skycam for the build-up (0.7× speed), then behind-the-net or far-touchline at 0.4× for the finish, then the scorer close up. Letterbox bars and a home-colour REPLAY wipe at start/end; small camera jolt when the ball hits the net (close angles), handheld drift on low cameras.
 
+
+### 3.0 — 3D graphics step 6: weather and time of day (and the 3.0 release)
+- `venue.js` adds `time` ('day' | 'dusk' | 'evening'), a 'fog' weather (autumn/winter) and `cold` (breath shows). Visual only.
+- `stadium3d.js`: dusk and fog skies, low golden dusk sun (`SUN_POS`) with long shadows and floodlights half-on, fog distance by weather, bigger floodlight halos in damp air, snow on roofs and the surrounds, round soft snowflakes.
+- `src/ui/match/weather3d.js` (`buildWeatherFx`): sun disc sprite along the light direction (sets behind roofs), rain splashes near play and drops on the camera lens (canvas overlay; heavier on low cameras), a snow layer that thickens with the minute, drifting mist sheets, breath puffs from every player on cold nights (small point shader). The ball turns orange in snow.
+- `src/ui/front/Welcome3.jsx`: one-time "Welcome to FM-Lite 3.0" card (`fmlite.seen3`).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

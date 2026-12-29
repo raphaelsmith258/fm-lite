@@ -34,7 +34,7 @@ const BigCrest = ({ side, size = 'h-16 w-16 sm:h-20 sm:w-20' }) => (
 );
 
 const WeatherIcon = ({ w }) => {
-  const I = !w ? null : w.startsWith('Rain') ? CloudRain : w.startsWith('Snow') ? Snowflake : w.startsWith('Over') ? Cloud : Sun;
+  const I = !w ? null : w.startsWith('Rain') ? CloudRain : w.startsWith('Snow') ? Snowflake : w.startsWith('Over') || w.startsWith('Mist') ? Cloud : Sun;
   return I ? <I className="h-3.5 w-3.5" /> : null;
 };
 

@@ -21,7 +21,8 @@ export function stadiumCapacity(state, club) {
 
 /**
  * The venue for a fixture: capacity, attendance (the user's gate formula without its random part), kits, kick-off
- * (evening = floodlights) and weather ('clear', 'cloudy', 'rain', 'snow').
+ * (evening = floodlights), weather ('clear', 'cloudy', 'rain', 'snow', 'fog'), time ('day', 'dusk', 'evening') and cold
+ * (players' breath shows).
  */
 export function matchVenue(state, fixture) {
   const home = state.clubs[fixture.homeId];
@@ -48,7 +49,11 @@ export function matchVenue(state, fixture) {
   const roll = hash01(`${key}|wx`);
   let weather = 'clear';
   if (roll < wet) weather = winter && SNOWY.has(nation) && hash01(`${key}|snow`) < 0.45 ? 'snow' : 'rain';
+  else if ((winter || autumn) && roll < wet + 0.07) weather = 'fog'; // 3.0: mist in the colder months
   else if (roll < wet + 0.25) weather = 'cloudy';
+  // 3.0: time of day — afternoon, a late kick-off at dusk (low golden sun, floodlights coming on), or evening.
+  const time = evening ? 'evening' : hash01(`${key}|dusk`) < (winter ? 0.45 : 0.25) ? 'dusk' : 'day';
+  const cold = weather === 'snow' || (winter && (time !== 'day' || weather === 'fog')); // breath shows
 
   return {
     ground: fixture.neutral ? null : ground.name,
@@ -56,6 +61,8 @@ export function matchVenue(state, fixture) {
     attendance,
     evening,
     weather,
+    time,
+    cold,
     home: { primary: home.primary || '#334155', secondary: home.secondary || '#f8fafc' },
     away: { primary: away.primary || '#334155', secondary: away.secondary || '#f8fafc' },
   };

@@ -1,6 +1,7 @@
 // FM-Lite · ui/match/Pitch3D.jsx — 3D match view (2.7, step 1). See ARCHITECTURE.md "3D match view".
 // Draws the same match-director state as PitchCanvas (2D), so results, highlights and timing are identical.
 // Loaded on demand (React.lazy) so three.js only downloads when the 3D view is picked.
+import { buildWeatherFx } from './weather3d.js';
 import { buildMatchday } from './matchday3d.js';
 import { faceTexture, playerGeometries, torsoCanvas } from './players3d.js';
 import { PRESETS, grassDetail, loadGfx, makeComposer, pitchTexture, setupRenderer, setupSunShadow } from './graphics3d.js';
@@ -8,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GK_KITS, PITCH, VIS, createPitchVisual, revealedView, updatePitchVisual } from '../../game/matchDirector.js';
 import { surname } from '../../game/utils.js';
-import { buildStadium } from './stadium3d.js';
+import { SUN_POS, buildStadium } from './stadium3d.js';
 
 const LEN = PITCH.LEN; // metres
 const WID = PITCH.WID;
@@ -368,8 +369,11 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     const preset = PRESETS[quality || gfx.quality] || PRESETS.Medium;
     const evening = !!(venue && venue.evening);
     const weather = (venue && venue.weather) || 'clear';
+    const timeOfDay = (venue && venue.time) || (evening ? 'evening' : 'day');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     setupRenderer(renderer, preset, evening);
+    if (timeOfDay === 'dusk') renderer.toneMappingExposure = 1.12;
+    if (weather === 'fog') renderer.toneMappingExposure *= 1.05;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -411,6 +415,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     // The ground (2.11): stands from capacity, crowd from attendance, sky, floodlights and weather.
     const stadium = buildStadium(scene, { ...(venue || { capacity: 15000, attendance: 11000, home: matchRef.current.kits.home, away: matchRef.current.kits.away }), homeShort: matchRef.current.shorts && matchRef.current.shorts.home }, keep, { hemi, sun, detail: preset.detail });
     setupSunShadow(sun, preset); scene.add(sun.target);
+    // 3.0: the sun disc, rain on the lens and splashes, settling snow, mist, breath on cold nights.
+    const wfx = buildWeatherFx(scene, host, keep, { weather, time: timeOfDay, cold: !!(venue && venue.cold), L: LEN, W: WID, sunDir: new THREE.Vector3(...(SUN_POS[timeOfDay] || SUN_POS.day)) });
     if (window.FM3D_CAPTURE) window.__fm3dStadium = stadium.info;
 
     // 2.61: LED boards, dugouts, managers, fourth official, ball boys, photographers, corner flags.
@@ -551,7 +557,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     };
     const removeFigure = (f) => { scene.remove(f.root); f.mats.forEach((mat) => mat.dispose()); f.tag.remove(); };
 
-    const ball = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(BALL_R, 2)), keep(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, flatShading: true })));
+    const ball = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(BALL_R, 2)), keep(new THREE.MeshStandardMaterial({ color: weather === 'snow' ? '#f97316' : '#ffffff', roughness: 0.35, flatShading: true }))); // the orange winter ball in snow
     ball.castShadow = preset.shadows;
     scene.add(ball);
     const ballShadow = new THREE.Mesh(keep(new THREE.CircleGeometry(BALL_R * 1.2, 14)), shared.shadowMat);
@@ -1004,6 +1010,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       const cheer = !replay.active && visual.hl && visual.hl.phase === 'celebrate' ? visual.hl.side : null;
       stadium.update(paused ? 0 : real, cheer, camera, { x: cx, z: cz }, !replay.active && !!visual.hl && visual.hl.phase !== 'celebrate');
       matchday.update(paused ? 0 : real, { ballX: cx, scoringSide: cheer });
+      wfx.update(paused ? 0 : real * (replay.active ? 0.5 : 1), { camera, mode, figures, minute: m.minute || 0, centre: { x: cx, z: cz } });
       if (!paused) netClock += real * (replay.active ? (rec.goalT - replay.t > 1.7 ? 0.7 : REPLAY_RATE) : 1);
       updateNets();
       if (comp) comp.render(); else renderer.render(scene, camera);
@@ -1065,6 +1072,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       cancelAnimationFrame(raf);
       ro.disconnect();
       if (comp) comp.dispose();
+      wfx.dispose();
       officials.forEach((o) => o.f.mats.forEach((mat) => mat.dispose()));
       if (fpsEl && fpsEl.parentNode) fpsEl.parentNode.removeChild(fpsEl);
       directorRef.current = { highlight: false };

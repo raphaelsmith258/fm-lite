@@ -110,6 +110,13 @@ const fanHeadTexture = () => canvasTex(16, 16, (g) => {
   g.fillStyle = 'rgba(30,20,10,0.55)'; g.beginPath(); g.arc(8, 6, 7, Math.PI, 0); g.fill(); // hair
 });
 
+/** A soft round snowflake. */
+const flakeTexture = () => canvasTex(32, 32, (g) => {
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+});
+
 /** A radial glow texture for floodlight heads. */
 function glowTexture() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
@@ -133,9 +140,12 @@ function skyTexture(top, bottom) {
 }
 
 const SKIES = {
-  day: { clear: ['#3b82c4', '#b9d7ee'], cloudy: ['#6b7a8a', '#b8c2cc'], rain: ['#4b5563', '#8b95a1'], snow: ['#9aa4ae', '#d6dce2'] },
-  evening: { clear: ['#020617', '#1e293b'], cloudy: ['#0b1020', '#1f2937'], rain: ['#05070d', '#1c2230'], snow: ['#111827', '#374151'] },
+  day: { clear: ['#3b82c4', '#b9d7ee'], cloudy: ['#6b7a8a', '#b8c2cc'], rain: ['#4b5563', '#8b95a1'], snow: ['#9aa4ae', '#d6dce2'], fog: ['#a3aab1', '#cfd4d8'] },
+  dusk: { clear: ['#2f3f6e', '#f2a65e'], cloudy: ['#4b4f66', '#c98f72'], rain: ['#3a404e', '#8f8580'], snow: ['#5d6476', '#d4bfb3'], fog: ['#8d8790', '#d6c4b6'] },
+  evening: { clear: ['#020617', '#1e293b'], cloudy: ['#0b1020', '#1f2937'], rain: ['#05070d', '#1c2230'], snow: ['#111827', '#374151'], fog: ['#0d1118', '#2a313d'] },
 };
+/** Where the sun is (3.0): high in the afternoon, low over the far stand at dusk (long shadows towards the camera). */
+export const SUN_POS = { day: [-40, 60, 45], dusk: [-75, 30, -45], evening: [10, 90, 10] };
 
 /**
  * Builds the ground into `scene`. `venue` comes from matchVenue(). `keep(x)` registers things to dispose.
@@ -147,21 +157,25 @@ export function buildStadium(scene, venue, keep, lights) {
   const fill = Math.max(0.05, Math.min(1, (v.attendance || capacity * 0.6) / capacity));
   const evening = !!v.evening;
   const weather = v.weather || 'clear';
+  const time = v.time || (evening ? 'evening' : 'day');
+  const dusk = time === 'dusk';
+  const lit = evening || dusk; // floodlights on
   const home = v.home || { primary: '#334155', secondary: '#e2e8f0' };
   const away = v.away || { primary: '#64748b', secondary: '#f8fafc' };
   const root = new THREE.Group();
   scene.add(root);
 
   // Sky, fog and light for the time of day and the weather.
-  const [skyTop, skyBottom] = SKIES[evening ? 'evening' : 'day'][weather];
+  const [skyTop, skyBottom] = (SKIES[time] || SKIES.day)[weather] || SKIES.day.clear;
   scene.background = keep(skyTexture(skyTop, skyBottom));
-  scene.fog = new THREE.Fog(skyBottom, 140, 420);
-  const dim = weather === 'clear' ? 1 : weather === 'cloudy' ? 0.85 : 0.72;
-  lights.hemi.intensity = (evening ? 0.75 : 1.15) * dim;
-  lights.hemi.color.set(evening ? '#c7d2fe' : '#e0f2fe');
-  lights.sun.intensity = (evening ? 1.25 : 1.7) * dim;
-  lights.sun.color.set(evening ? '#f1f5ff' : '#fff7e6');
-  lights.sun.position.set(evening ? 10 : -40, evening ? 90 : 60, evening ? 10 : 45);
+  // Mist closes the far stands in; rain softens them.
+  scene.fog = weather === 'fog' ? new THREE.Fog(skyBottom, 30, 175) : weather === 'rain' ? new THREE.Fog(skyBottom, 100, 330) : new THREE.Fog(skyBottom, 140, 420);
+  const dim = weather === 'clear' ? 1 : weather === 'cloudy' ? 0.85 : weather === 'fog' ? 0.78 : 0.72;
+  lights.hemi.intensity = (evening ? 0.75 : dusk ? 1.2 : 1.15) * dim;
+  lights.hemi.color.set(evening ? '#c7d2fe' : dusk ? '#ffd9b8' : '#e0f2fe');
+  lights.sun.intensity = (evening ? 1.25 : dusk ? 2.6 : 1.7) * dim;
+  lights.sun.color.set(evening ? '#f1f5ff' : dusk ? '#ffb070' : '#fff7e6');
+  lights.sun.position.set(...SUN_POS[time] || SUN_POS.day);
 
   // Stand sizes from capacity: seats per row ≈ stand length / seat width. Small grounds have one main stand
   // (the far side, behind play on the TV camera), a smaller stand opposite and terraces behind the goals.
@@ -197,7 +211,7 @@ export function buildStadium(scene, venue, keep, lights) {
   const stripMat = keep(new THREE.MeshBasicMaterial({ color: evening ? '#fffbeb' : '#94a3b8' }));
   let screenSpot = null;
   const concrete = keep(new THREE.MeshStandardMaterial({ color: evening ? '#1f2937' : '#6b7280', roughness: 1 }));
-  const roofMat = keep(new THREE.MeshStandardMaterial({ color: evening ? '#1e293b' : '#4b5563', roughness: 0.7, metalness: 0.1, side: THREE.DoubleSide })); // you mostly see the underside
+  const roofMat = keep(new THREE.MeshStandardMaterial({ color: weather === 'snow' ? '#e2e8f0' : evening ? '#1e293b' : '#4b5563', roughness: 0.7, metalness: 0.1, side: THREE.DoubleSide })); // you mostly see the underside
   const fanSpots = []; // [x, y, z, stand]
   const totalSeats = stands.reduce((t, s) => t + s.rows * (s.len / SEAT_W), 0);
   const spacing = SEAT_W * Math.max(1, Math.sqrt(totalSeats * fill / MAX_FANS));
@@ -280,7 +294,7 @@ export function buildStadium(scene, venue, keep, lights) {
   });
 
   // Ground outside the stands.
-  const apron = new THREE.Mesh(keep(new THREE.PlaneGeometry(600, 600)), keep(new THREE.MeshStandardMaterial({ color: evening ? '#0b1220' : '#3f4a3f', roughness: 1 })));
+  const apron = new THREE.Mesh(keep(new THREE.PlaneGeometry(600, 600)), keep(new THREE.MeshStandardMaterial({ color: weather === 'snow' ? (evening ? '#4b5563' : '#d1d5db') : evening ? '#0b1220' : '#3f4a3f', roughness: 1 })));
   apron.rotation.x = -Math.PI / 2; apron.position.y = -0.05;
   root.add(apron);
 
@@ -379,11 +393,12 @@ export function buildStadium(scene, venue, keep, lights) {
 
   // Floodlights: four pylons behind the corners (lit in the evening).
   const pylonH = Math.max(28, Math.min(55, 22 + Math.sqrt(capacity) * 0.12));
-  const glowMat = keep(new THREE.MeshBasicMaterial({ map: keep(glowTexture()), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: evening ? 1 : 0 }));
-  const glowGeo = keep(new THREE.PlaneGeometry(16, 16));
+  const glowMat = keep(new THREE.MeshBasicMaterial({ map: keep(glowTexture()), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: evening ? 1 : dusk ? 0.55 : 0 }));
+  const halo = weather === 'fog' ? 2 : weather === 'rain' || weather === 'snow' ? 1.45 : 1; // lights bloom in damp air
+  const glowGeo = keep(new THREE.PlaneGeometry(16 * halo, 16 * halo));
   const glows = [];
   const lampTex = keep(lampTexture());
-  const lampMat = keep(new THREE.MeshStandardMaterial({ color: '#ffffff', map: lampTex, emissiveMap: lampTex, emissive: evening ? '#fffbe6' : '#000000', emissiveIntensity: evening ? 1.4 : 0, roughness: 0.4 }));
+  const lampMat = keep(new THREE.MeshStandardMaterial({ color: '#ffffff', map: lampTex, emissiveMap: lampTex, emissive: lit ? '#fffbe6' : '#000000', emissiveIntensity: evening ? 1.4 : dusk ? 1 : 0, roughness: 0.4 }));
   [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => {
     const px = sx * (HALF_L + GAP + 14); const pz = sz * (HALF_W + GAP + 14);
     const mast = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.5, 0.9, pylonH, 8)), concrete);
@@ -393,7 +408,7 @@ export function buildStadium(scene, venue, keep, lights) {
     head.position.set(px, pylonH + 1.5, pz);
     head.lookAt(0, 0, 0);
     root.add(head);
-    if (evening) {
+    if (lit) {
       const glow = new THREE.Mesh(glowGeo, glowMat);
       glow.position.copy(head.position);
       glow.renderOrder = 5;
@@ -418,7 +433,7 @@ export function buildStadium(scene, venue, keep, lights) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     weatherObj = weather === 'rain'
       ? new THREE.LineSegments(geo, keep(new THREE.LineBasicMaterial({ color: '#c7d2fe', transparent: true, opacity: 0.35, depthWrite: false })))
-      : new THREE.Points(geo, keep(new THREE.PointsMaterial({ color: '#ffffff', size: 0.28, transparent: true, opacity: 0.9, depthWrite: false })));
+      : new THREE.Points(geo, keep(new THREE.PointsMaterial({ color: '#ffffff', size: 0.42, map: keep(flakeTexture()), transparent: true, opacity: 0.95, depthWrite: false }))); // round, soft flakes (3.0)
     weatherObj.frustumCulled = false;
     root.add(weatherObj);
   }
@@ -471,5 +486,5 @@ export function buildStadium(scene, venue, keep, lights) {
       weatherObj.position.set(centre.x, 0, centre.z * 0.5);
     }
   };
-  return { update, setScreen, root, info: { capacity, fill, fans: spots.length, rows: baseRows, evening, weather } };
+  return { update, setScreen, root, info: { capacity, fill, fans: spots.length, rows: baseRows, evening, weather, time } };
 }

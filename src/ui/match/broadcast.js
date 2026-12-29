@@ -4,7 +4,7 @@ import { DIVISION_NAMES } from '../../game/config.js';
 import { allFixtures, clubDivision, computeTable, cupName, resultLetter } from '../../game/selectors.js';
 import { gameDate, ordinal } from '../../game/utils.js';
 
-const WEATHER = { clear: 'Clear skies', cloudy: 'Overcast', rain: 'Rain', snow: 'Snow' };
+const WEATHER = { clear: 'Clear skies', cloudy: 'Overcast', rain: 'Rain', snow: 'Snow', fog: 'Mist' };
 
 /** Last five results for a club in any competition, oldest first. */
 function formOf(state, clubId) {

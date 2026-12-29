@@ -1,4 +1,5 @@
 // FM-Lite · ui/shell/App.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import Welcome3 from '../front/Welcome3.jsx';
 import { setMoneyScale } from '../../game/moneyScale.js';
 import { setAttrScale } from '../attrDisplay.js';
 import { Crest, loadGraphics } from '../graphics.jsx';
@@ -1694,6 +1695,7 @@ export default function FootballManagerGame() {
       {!liveMatch && <CompareTray state={state} dispatch={dispatch} ui={ui} />}
       <Toast toast={toast} />
       <MomentsHost state={state} blocked={!!liveMatch || busy || titleOpen} ui={ui} />
+      {state && <Welcome3 blocked={!!liveMatch || busy || titleOpen || preMatchOpen} />}
       <TutorialHost state={state} tab={tab} navigate={navigate} blocked={!!liveMatch || busy || titleOpen || preMatchOpen || !!state.reviewPending || !!(state.press && state.press.pending)} />
       {achPopup && !liveMatch && !titleOpen && <AchievementPopup key={achPopup.key} achievement={achPopup.a} count={achPopup.count} onClose={() => setAchPopup(null)} onOpen={() => { setAchPopup(null); navigate('portal.trophies'); }} />}
       {titleOpen && !liveMatch && (
