@@ -305,7 +305,21 @@ export const CAMERAS = [
   { id: 'close', label: 'Close', title: 'Low camera close to the ball' },
   { id: 'tactical', label: 'Tactical', title: 'High camera showing the whole pitch' },
   { id: 'goal', label: 'Behind goal', title: 'Behind the goal being attacked' },
+  { id: 'player', label: 'Player', title: 'Low camera behind the player on the ball' },
+  { id: 'spider', label: 'Skycam', title: 'Cable camera flying above and behind play' },
 ];
+
+/** Critically damped spring (no overshoot): eases in and out like a camera operator. Works on numbers. */
+function smoothDamp(cur, target, state, key, smoothTime, dt) {
+  const st = Math.max(0.0001, smoothTime);
+  const omega = 2 / st; const x = omega * dt;
+  const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const change = cur - target;
+  const v = state[key] || 0;
+  const temp = (v + omega * change) * dt;
+  state[key] = (v - omega * temp) * exp;
+  return target + (change + temp) * exp;
+}
 const CAM_KEY = 'fmlite.camera3d';
 const REPLAY_KEY = 'fmlite.replays3d';
 const readPref = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
@@ -329,6 +343,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
   const [camMode, setCamMode] = useState(() => { const v = readPref(CAM_KEY, 'tv'); return CAMERAS.some((c) => c.id === v) ? v : 'tv'; });
   const [replaysOn, setReplaysOn] = useState(() => readPref(REPLAY_KEY, 'on') !== 'off');
   const camModeRef = useRef(camMode);
+  const letterTopRef = useRef(null); const letterBotRef = useRef(null); const wipeRef = useRef(null);
+  const letterRef = useRef(null);
   const replaysRef = useRef(replaysOn);
   const skipRef = useRef(false);
   useEffect(() => { camModeRef.current = camMode; savePref(CAM_KEY, camMode); }, [camMode]);
@@ -543,26 +559,61 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
 
     const camera = new THREE.PerspectiveCamera(38, ASPECT, 0.5, 600);
     if (window.FM3D_CAPTURE) window.__fm3d = { renderer, scene, camera };
-    const cam = { x: 0, z: 0 }; // where the TV camera is pointing (lags the ball)
+    const cam = { x: 0, z: 0, lead: 0 }; // where the TV camera is pointing (lags the ball); lead = room ahead of play
     const rig = { pos: new THREE.Vector3(0, 21, 47), look: new THREE.Vector3(0, 0, -3), goalEnd: 1, ready: false };
-    const want = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+    const want = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 38 };
+    const spring = {}; // velocities for the camera spring
+    const camFx = { mode: null, shake: 0, clock: 0, fov: 38 };
     const clampX = (x, edge) => Math.max(-LEN / 2 + edge, Math.min(LEN / 2 - edge, x));
     /** Where camera `mode` wants to be for a ball at (bx, by, bz); `end` = which goal (+1 right, -1 left). */
-    const aim = (mode, bx, by, bz, end) => {
+    // 2.63 cameras. Each mode sets a wanted position, look-at point and field of view; a damped spring glides the
+    // rig there. Changing mode cuts (like a TV director) instead of flying across the stadium.
+    want.fov = 38;
+    const aim = (mode, bx, by, bz, end, ctx = {}) => {
+      const dir = ctx.dir || end || 1; // which way play is going (+1 = towards the right goal)
       if (mode === 'close') {
         want.pos.set(clampX(bx, 6), 9.5, Math.min(bz + 21, 43)); // never inside the near stand
         want.look.set(clampX(bx, 2), by * 0.4, bz - 1.5);
+        want.fov = 36;
       } else if (mode === 'tactical') {
         want.pos.set(0, 106, 47);
         want.look.set(0, 0, 3.5);
+        want.fov = 38;
       } else if (mode === 'goal') {
         // Stop aiming once the ball is in the goal mouth, so the whole goal stays in shot.
         const lookX = end > 0 ? Math.min(bx, LEN / 2 - 7) : Math.max(bx, -LEN / 2 + 7);
         want.pos.set(end * (LEN / 2 + 13), 10, bz * 0.3);
         want.look.set(lookX, Math.min(by, 2) * 0.4, bz * 0.6);
+        want.fov = 40;
+      } else if (mode === 'net') {
+        // Replay angle: low behind the goal, looking out at the shooter through the net.
+        want.pos.set(end * (LEN / 2 + 3.4), 1.25, Math.max(-2.2, Math.min(2.2, bz * 0.12)));
+        want.look.set(bx, Math.max(0.6, by * 0.8), bz);
+        want.fov = 52;
+      } else if (mode === 'pitchside') {
+        // Replay angle: low on the far touchline, the reverse of the broadcast view.
+        want.pos.set(clampX(bx - dir * 6, 4), 2.4, -WID / 2 - 3.5);
+        want.look.set(bx + dir * 3, Math.max(0.8, by * 0.5), bz);
+        want.fov = 34;
+      } else if (mode === 'player') {
+        // Behind the player on the ball (or the ball), looking up the pitch the way they attack.
+        const px = ctx.carrierX !== undefined ? ctx.carrierX : bx; const pz = ctx.carrierZ !== undefined ? ctx.carrierZ : bz;
+        want.pos.set(px - dir * 11.5, 5.2, pz + 3);
+        want.look.set(px + dir * 10, 0.4, pz * 0.85);
+        want.fov = 54;
+      } else if (mode === 'spider') {
+        // Cable camera above and behind play.
+        want.pos.set(clampX(bx - dir * 20, -6), 17, Math.max(-WID / 2, Math.min(WID / 2, bz * 0.5)) + 15);
+        want.look.set(bx + dir * 7, 0, bz * 0.85);
+        want.fov = 46;
       } else {
-        want.pos.set(cam.x * 0.9, 21, 47 + cam.z * 0.25);
-        want.look.set(cam.x, 0, cam.z * 0.6 - 3);
+        // Broadcast camera: a fixed gantry high on the halfway line that pans and zooms (a slight track only),
+        // keeps room ahead of play, and goes a little tighter when an attack reaches the final third.
+        want.pos.set(cam.x * 0.25, 21, 50);
+        want.look.set(cam.x + cam.lead, 0, cam.z * 0.6 - 3);
+        const d = want.pos.distanceTo(want.look);
+        const width = ctx.tight ? 42 : 52; // metres of pitch across the shot
+        want.fov = THREE.MathUtils.radToDeg(2 * Math.atan(width / 2 / d / camera.aspect)); // vertical FOV for that width
       }
     };
 
@@ -666,7 +717,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     };
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    if (window.FM3D_CAPTURE) Object.assign(window.__fm3d, { rec, replay, rig, fly, ballSim, figures, applyPose }); // test-page hooks
+    if (window.FM3D_CAPTURE) Object.assign(window.__fm3d, { rec, replay, rig, fly, ballSim, figures, applyPose, aim, want }); // test-page hooks
     const frame = (now) => {
       const real = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -686,7 +737,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
 
       if (replay.active) {
         // Replay: play recorded frames back, slowly.
-        if (!paused) replay.t += real * REPLAY_RATE;
+        if (!paused) replay.t += real * (rec.goalT - replay.t > 1.7 ? 0.7 : REPLAY_RATE); // 2.63: brisk build-up, slow-motion finish
         while (replay.i < rec.frames.length - 1 && rec.frames[replay.i + 1].t <= replay.t) replay.i += 1;
         const fr = rec.frames[replay.i];
         figures.forEach((f, key) => {
@@ -821,6 +872,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           if (fly.outcome === 'goal' && SHOTS.has(fly.kind)) {
             hitNet(fly.lastX, fly.lastH, fly.lastZ);
             if (visual.hl) rec.impact = { t: rec.t, x: fly.lastX, y: fly.lastH, z: fly.lastZ };
+            camFx.shake = 1;
           }
           if (fly.kind === 'cross' && fly.toKey && figures.get(fly.toKey)) figures.get(fly.toKey).jumpT = 0.6;
           ballSim.h = fly.lastH; ballSim.vy = fly.kind === 'header' || fly.kind === 'shot' ? -1 : 0;
@@ -871,7 +923,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
             replay.end = Math.min(rec.t, rec.goalT + REPLAY_AFTER);
             replay.i = 0;
             replay.netDone = false;
-            replay.cam = camModeRef.current === 'goal' ? 'close' : 'goal';
+            replay.cam = 'spider'; // 2.63: the replay director cuts between angles (see replayCam)
             rig.goalEnd = rec.side === 'home' ? 1 : -1;
           } else resetRec();
         }
@@ -880,9 +932,15 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       ballShadow.position.set(bx + by * 0.15, 0.025, bz + by * 0.1);
       ballShadow.scale.setScalar(1 + by * 0.08);
 
-      // Cameras: each mode aims at the ball; the rig glides there, so switching is smooth.
+      // Cameras (2.63). Live: the chosen camera (TV cuts tight for celebrations). Replays: build-up from the skycam,
+      // the finish from behind the net or the touchline, then the scorer close up. A change of camera is a cut.
       const celebratingNow = !replay.active && visual.hl && visual.hl.phase === 'celebrate';
-      const mode = replay.active ? replay.cam : celebratingNow && camModeRef.current === 'tv' ? 'close' : camModeRef.current; // 2.62: TV cuts in tight on the celebration
+      let mode = celebratingNow && (camModeRef.current === 'tv' || camModeRef.current === 'tactical') ? 'close' : camModeRef.current;
+      if (replay.active) {
+        const toGoal = rec.goalT - replay.t;
+        mode = toGoal > 1.7 ? 'spider' : toGoal > -0.5 ? (rec.goalT % 2 < 1 ? 'net' : 'pitchside') : 'close';
+        replay.cam = mode;
+      }
       const follow = Math.min(1, real * 1.6 + (m.phase === 'pre' ? 1 : 0));
       // During a celebration the cameras follow the scorer rather than the ball in the net.
       let cx = bx; let cy = by; let cz = bz;
@@ -894,19 +952,59 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
         if (visual.hl) rig.goalEnd = visual.hl.side === 'home' ? 1 : -1;
         else if (Math.abs(cx) > 12) rig.goalEnd = Math.sign(cx);
       }
-      aim(mode, cx, cy, cz, rig.goalEnd);
-      const k = rig.ready ? 1 - Math.exp(-real * (mode === 'tv' ? 6 : 3.2)) : 1;
+      // Which way play is going, and who has the ball (for lead room and the player camera).
+      const carrierKey = replay.active ? null : visual.carrier;
+      const carrierFig = carrierKey ? figures.get(carrierKey) : null;
+      const carrierSide = carrierKey && visual.players[carrierKey] ? visual.players[carrierKey].side : visual.hl ? visual.hl.side : m.possession;
+      const dir = replay.active ? rig.goalEnd : carrierSide === 'home' ? 1 : -1;
+      camFx.dir = camFx.dir === undefined ? dir : camFx.dir + (dir - camFx.dir) * Math.min(1, real * 1.2);
+      cam.lead += (camFx.dir * 6 * (m.phase === 'pre' || m.phase === 'ht' || m.phase === 'ft' ? 0.3 : 1) - cam.lead) * Math.min(1, real * 0.8);
+      const tight = !!visual.hl && visual.hl.phase === 'play' && Math.abs(cx) > LEN / 2 - 34;
+      aim(mode, cx, cy, cz, rig.goalEnd, { dir: camFx.dir, tight, carrierX: carrierFig ? carrierFig.root.position.x : undefined, carrierZ: carrierFig ? carrierFig.root.position.z : undefined });
+      const cut = camFx.mode !== mode || !rig.ready;
+      camFx.mode = mode;
+      if (cut) {
+        rig.pos.copy(want.pos); rig.look.copy(want.look); camFx.fov = want.fov;
+        Object.keys(spring).forEach((k2) => { spring[k2] = 0; });
+      } else {
+        const dt = Math.max(0.0001, replay.active ? real * 0.7 : real);
+        const posT = mode === 'tv' ? 0.9 : mode === 'player' ? 0.35 : mode === 'tactical' ? 1.2 : 0.55;
+        const lookT = mode === 'tv' ? 0.42 : mode === 'player' ? 0.25 : 0.4;
+        rig.pos.set(smoothDamp(rig.pos.x, want.pos.x, spring, 'px', posT, dt), smoothDamp(rig.pos.y, want.pos.y, spring, 'py', posT, dt), smoothDamp(rig.pos.z, want.pos.z, spring, 'pz', posT, dt));
+        rig.look.set(smoothDamp(rig.look.x, want.look.x, spring, 'lx', lookT, dt), smoothDamp(rig.look.y, want.look.y, spring, 'ly', lookT, dt), smoothDamp(rig.look.z, want.look.z, spring, 'lz', lookT, dt));
+        camFx.fov = smoothDamp(camFx.fov, want.fov, spring, 'fov', mode === 'tv' ? 1.1 : 0.6, dt);
+      }
       rig.ready = true;
-      rig.pos.lerp(want.pos, k);
-      rig.look.lerp(want.look, k);
-      camera.position.copy(rig.pos);
+      // A jolt when the ball hits the net (close angles only) and a touch of handheld drift on the low cameras.
+      camFx.clock += real;
+      camFx.shake = Math.max(0, camFx.shake - real * 1.6);
+      const hand = mode === 'player' || mode === 'pitchside' || mode === 'net' ? 0.04 : 0;
+      const sh = mode === 'tv' || mode === 'tactical' ? 0 : camFx.shake;
+      camera.position.set(
+        rig.pos.x + Math.sin(camFx.clock * 1.3) * hand + (Math.random() - 0.5) * sh * 0.25,
+        rig.pos.y + Math.sin(camFx.clock * 1.7 + 1) * hand * 0.7 + (Math.random() - 0.5) * sh * 0.2,
+        rig.pos.z + (Math.random() - 0.5) * sh * 0.15,
+      );
       camera.lookAt(rig.look);
+      if (Math.abs(camera.fov - camFx.fov) > 0.01) { camera.fov = camFx.fov; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld();
+      // Replay dressing: letterbox bars, and a wipe in the home colour at the start and end of each replay.
+      if (replay.active !== camFx.wasReplay) {
+        camFx.wasReplay = replay.active;
+        if (letterRef.current) letterRef.current.forEach((el) => { el.style.height = replay.active ? '7%' : '0'; });
+        const w = wipeRef.current;
+        if (w && rig.wipeReady) {
+          w.style.transition = 'none'; w.style.transform = 'translateX(-105%) skewX(-12deg)'; w.style.background = m.kits.home.primary;
+          void w.offsetWidth; // restart the animation
+          w.style.transition = 'transform 0.55s cubic-bezier(.6,.05,.3,1)'; w.style.transform = 'translateX(105%) skewX(-12deg)';
+        }
+        rig.wipeReady = true;
+      }
 
       const cheer = !replay.active && visual.hl && visual.hl.phase === 'celebrate' ? visual.hl.side : null;
       stadium.update(paused ? 0 : real, cheer, camera, { x: cx, z: cz }, !replay.active && !!visual.hl && visual.hl.phase !== 'celebrate');
       matchday.update(paused ? 0 : real, { ballX: cx, scoringSide: cheer });
-      if (!paused) netClock += real * (replay.active ? REPLAY_RATE : 1);
+      if (!paused) netClock += real * (replay.active ? (rec.goalT - replay.t > 1.7 ? 0.7 : REPLAY_RATE) : 1);
       updateNets();
       if (comp) comp.render(); else renderer.render(scene, camera);
       if (fpsEl) { fpsN += 1; const now = performance.now(); if (now - fpsT >= 500) { fpsEl.textContent = `${Math.round((fpsN * 1000) / (now - fpsT))} fps · ${preset === PRESETS.High ? 'High' : preset === PRESETS.Low ? 'Low' : 'Medium'}`; fpsN = 0; fpsT = now; } }
@@ -983,6 +1081,9 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     <div ref={hostRef} style={{ position: 'relative', width: '100%', aspectRatio: `${PITCH.W} / ${PITCH.H}`, overflow: 'hidden', borderRadius: 8, background: '#020617', boxShadow: '0 0 0 1px #1e293b' }}>
       <style>{'.fm3d-dot{display:inline-block;width:8px;height:8px;border-radius:9999px;background:#fecaca;margin-right:8px;animation:fm3dPulse .8s ease-in-out infinite alternate}@keyframes fm3dPulse{from{opacity:.55}to{opacity:1}}'}</style>
       <div ref={tagsRef} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }} />
+      <div ref={(el) => { letterTopRef.current = el; letterRef.current = [letterTopRef.current, letterBotRef.current].filter(Boolean); }} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 0, background: '#000', transition: 'height .35s ease', pointerEvents: 'none', zIndex: 1 }} />
+      <div ref={(el) => { letterBotRef.current = el; letterRef.current = [letterTopRef.current, letterBotRef.current].filter(Boolean); }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 0, background: '#000', transition: 'height .35s ease', pointerEvents: 'none', zIndex: 1 }} />
+      <div ref={wipeRef} style={{ position: 'absolute', top: '-10%', bottom: '-10%', left: '-15%', width: '130%', transform: 'translateX(-105%) skewX(-12deg)', pointerEvents: 'none', zIndex: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', font: '900 34px ui-sans-serif, system-ui, sans-serif', letterSpacing: 6, textShadow: '0 2px 8px rgba(0,0,0,.5)' }}><span style={{ transform: 'skewX(12deg)' }}>REPLAY</span></div>
       <div ref={nameRef} style={{ display: 'none', position: 'absolute', left: 0, top: 0, background: 'rgba(2,6,23,0.78)', color: '#f8fafc', font: '600 11px ui-sans-serif, system-ui, sans-serif', padding: '1px 6px', whiteSpace: 'nowrap', pointerEvents: 'none', willChange: 'transform' }} />
       <div ref={replayBarRef} style={{ display: 'none', position: 'absolute', left: 8, top: 40, alignItems: 'center', gap: 8, zIndex: 2 }}>
         <span style={{ background: '#b91c1c', color: '#fff', font: '800 11px ui-sans-serif, system-ui, sans-serif', letterSpacing: 1, padding: '3px 8px', borderRadius: 4 }}>REPLAY</span>

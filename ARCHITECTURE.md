@@ -896,6 +896,13 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Pose indices 13/14 = `cel`/`ct` (see the comment above `applyPose`); older recordings read as -1/0 (old aeroplane celebration).
 - TV camera cuts to the close framing during a celebration. Director: celebrate phase 2.2 → 3.6 s, and the 12 s highlight cap now applies only to build-up play, so a celebration is never cut short. Visual only (fingerprint unchanged).
 
+
+### 2.63 — 3D graphics step 5: cameras
+- Camera rig uses a critically damped spring (`smoothDamp`) for position, look-at and FOV; a change of camera mode is a cut (snap), not a fly-through.
+- TV: fixed gantry on halfway (slight track) that pans and zooms (FOV from distance, ~52 m of pitch across, 42 m in the final third during attacks) with lead room ahead of play.
+- New live cameras: Player (behind the ball carrier, looking the way they attack) and Skycam (cable cam above and behind play). Tactical/TV cut to Close for celebrations.
+- Replay director: Skycam for the build-up (0.7× speed), then behind-the-net or far-touchline at 0.4× for the finish, then the scorer close up. Letterbox bars and a home-colour REPLAY wipe at start/end; small camera jolt when the ball hits the net (close angles), handheld drift on low cameras.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
