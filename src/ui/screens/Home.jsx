@@ -7,7 +7,7 @@ import { DIVISION_NAMES, NATIONS, SQUAD_ROLES, divShort } from '../../game/confi
 import { boardExpectation } from '../../game/factories.js';
 import { instantSaleFee, sellOnPctFor } from '../../game/reducer.js';
 import { allFixtures, clubDivision, computeTable, fixtureLabel, getNextUserFixture, getRecentResults, getSquad, getTodayUserFixture, getUserClub, getWageBill, isKnown, isSeasonOver, resultLetter, cupName } from '../../game/selectors.js';
-import { buildSquadReport } from '../../game/squadReport.js';
+import { squadReportFor } from '../../game/squadReport.js';
 import { boardMood } from '../../game/systems/competitions.js';
 import { isDerby } from '../../game/systems/fun.js';
 import { clubRoles, contractDemand, fairWage, preferredYears, round50 } from '../../game/systems/scouting.js';
@@ -758,7 +758,7 @@ const ADVICE_ICON = { 'Weak spot': Crosshair, Depth: Layers, Contracts: FileSign
 
 /** The Portal's slim advice list: the top three recommendations, each one row with small actions. */
 function AdvicePanel({ state, dispatch, ui }) {
-  const recs = useMemo(() => buildSquadReport(state).recommendations, [state]);
+  const recs = useMemo(() => squadReportFor(state).recommendations, [state]);
   const top = recs.slice(0, 3);
   const openReport = () => { ui.setSquadView('Assistant Report'); ui.goTo('squad'); };
   return (

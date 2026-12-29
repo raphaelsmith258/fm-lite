@@ -927,6 +927,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `CONFIG.MAX_SQUAD` 28 → 36, so database squads keep their academy players (the importer slices at this number).
 - `aiSurplus` no longer cuts or lists prospects (21 or under, potential 8+ above OVR); AI clubs trim veterans and fringe players down to `AI_MAX_SQUAD` instead.
 
+
+### 3.0.3 — speed in big worlds
+- The top strip's assistant advice called `buildSquadReport` on every render; `findTargets` priced every candidate with `askingPriceFor(s, p)`, which worked out the selling club's XI afresh per player (hundreds of `autoSelectLineup` runs per page change in a Big world). `askingPriceFor` now takes an optional XI cache, `findTargets` and the scouting loops pass one, and the UI uses `squadReportFor(state)` (one report per state, shared by the strip, Home and Squad).
+- Autosave waits 1.2 s after the last change and then for an idle moment (a Big world save is ~12 MB of JSON); an unsaved state is written on `beforeunload`.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

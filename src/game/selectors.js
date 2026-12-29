@@ -92,11 +92,12 @@ export function teamLevel(s) {
 }
 
 /** What the selling club wants: listing price if listed, otherwise a premium that is higher for key players. */
-export function askingPriceFor(s, p) {
+/** cache: pass one object when pricing many players in one go, so each seller's XI is worked out once (3.0.3). */
+export function askingPriceFor(s, p, cache = {}) {
   const listing = s.market.listings.find((l) => l.playerId === p.id);
   if (listing) return listing.askingPrice;
   if (!p.clubId) return Math.max(M(5000), round1k(p.value * 0.3));
-  const quote = sellerQuote(s, s.clubs[p.clubId], p, {});
+  const quote = sellerQuote(s, s.clubs[p.clubId], p, cache);
   return quote ?? round1k(p.value * 1.6); // untouchable unless the offer is huge
 }
 

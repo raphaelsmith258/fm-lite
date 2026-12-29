@@ -33,13 +33,14 @@ export function visibleOvr(s, p) {
 export function findTargets(s, { role, minOvr, maxFee, limit = 3, youthOnly = false }) {
   const listed = new Set(s.market.listings.map((l) => l.playerId));
   const out = [];
+  const xiCache = {};
   Object.values(s.players).forEach((p) => {
     if (p.position !== role || p.clubId === s.userClubId || p.injuryDays > 14) return;
     if (!p.clubId && !listed.has(p.id)) return;
     if (youthOnly && p.age > 21) return;
     const vis = visibleOvr(s, p);
     if (vis < minOvr) return;
-    const fee = askingPriceFor(s, p);
+    const fee = askingPriceFor(s, p, xiCache);
     if (fee > maxFee) return;
     const known = isKnown(s, p);
     const score = (vis - minOvr) * 2 - fee / M(1e6) + (known ? 3 : 0) + (listed.has(p.id) ? 1 : 0) + (p.age <= 24 ? 1 : 0);
@@ -265,4 +266,11 @@ export function buildSquadReport(s) {
       bestXi: starters.map((x) => ({ label: x.slot.label, role: x.slot.role, player: x.p, eff: eff(x) })),
     },
   };
+}
+
+/** UI helper (3.0.3): the top strip, Home and Squad all want the same report for the same state; build it once. */
+let lastReport = { s: null, r: null };
+export function squadReportFor(s) {
+  if (lastReport.s !== s) lastReport = { s, r: buildSquadReport(s) };
+  return lastReport.r;
 }

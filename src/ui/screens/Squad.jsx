@@ -6,7 +6,7 @@ import { CONFIG, FORMATIONS, POS_ORDER, SQUAD_ROLES, sharpOf } from '../../game/
 import { DPOS, DUTY_NAMES, ROLES, ROLE_META, dposFamiliarity, famLabel, roleTag, slotDpos, slotDuty, slotRatingFor, slotRole } from '../../game/engine/tactics.js';
 import { canSell, instantSaleFee } from '../../game/reducer.js';
 import { getSquad, getUserClub, getWageBill, userLoanees } from '../../game/selectors.js';
-import { buildSquadReport } from '../../game/squadReport.js';
+import { squadReportFor } from '../../game/squadReport.js';
 import { loanSummary } from '../../game/systems/career.js';
 import { clubRoles } from '../../game/systems/scouting.js';
 import { formatMoney, ordinal, sortByPosition } from '../../game/utils.js';
@@ -108,7 +108,7 @@ export function RecommendationCard({ rec, state, dispatch, ui, compact = false }
 }
 
 export function SquadReport({ state, dispatch, ui }) {
-  const report = useMemo(() => buildSquadReport(state), [state]);
+  const report = useMemo(() => squadReportFor(state), [state]);
   const { summary, recommendations } = report;
   const [filter, setFilter] = useState('All');
   const shown = recommendations.filter((r) => filter === 'All' || r.severity === { Priority: 'high', Important: 'medium', Suggestions: 'low' }[filter]);

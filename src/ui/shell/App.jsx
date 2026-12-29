@@ -43,7 +43,7 @@ import { listAutosaves, loadAutosave } from '../../game/autosaves.js';
 import { prematchChecks } from '../match/prematchChecks.js';
 import { gameReducer } from '../../game/reducer.js';
 import { allFixtures, computeTable, cupActive, cupTies, estimateRange, fixtureLabel, getNextUserFixture, getRecentResults, getSquad, getTodayUserFixture, getUserClub, getWageBill, involves, isKnown, isSeasonOver, resultLetter, cupName } from '../../game/selectors.js';
-import { buildSquadReport } from '../../game/squadReport.js';
+import { squadReportFor } from '../../game/squadReport.js';
 import { boardMood } from '../../game/systems/competitions.js';
 import { ACH, DEADLINE_CLOSE } from '../../game/systems/fun.js';
 import { clamp, formatMoney, gameDate, ordinal, produce, shortName } from '../../game/utils.js';
@@ -488,7 +488,7 @@ export function TrainingCalendar({ state, ui }) {
 /* ---------- FM27-style Recruitment overview ---------- */
 export function RecruitmentOverview({ state, dispatch, ui }) {
   const club = getUserClub(state);
-  const report = useMemo(() => buildSquadReport(state), [state]);
+  const report = useMemo(() => squadReportFor(state), [state]);
   const [posFilter, setPosFilter] = useState('ALL');
   const squad = getSquad(state, club.id);
   // where the squad is thinnest: lowest average of the best two per position group
@@ -1082,7 +1082,7 @@ export function ControlStrip({ section, state, ui }) {
   const moraleWord = avgMorale >= 75 ? 'Very good' : avgMorale >= 60 ? 'Good' : avgMorale >= 45 ? 'Average' : 'Poor';
   const unread = state.inbox.filter((m) => !m.read).length;
   const pending = state.inbox.filter((m) => m.action && m.action.status === 'pending').length;
-  const advice = buildSquadReport(state).recommendations;
+  const advice = squadReportFor(state).recommendations;
   const expiring = squad.filter((p) => p.contractYears <= 1).length;
   const sc = state.scouting;
   const windowOpen = isTransferWindow(state.calendar.day);
@@ -1570,17 +1570,31 @@ export default function FootballManagerGame() {
   }, [lastNegId, state]);
   // Browsers only allow about 5 MB of storage; a Big world can outgrow that (the desktop app has no limit).
   const warnedFull = useRef(false);
+  const unsaved = useRef(null); // a state still waiting for its autosave, written straight away if the app closes
+  useEffect(() => {
+    const flush = () => { if (unsaved.current) { Persistence.save(CONFIG.SAVE_KEY_AUTO, unsaved.current); unsaved.current = null; } };
+    window.addEventListener('beforeunload', flush);
+    return () => window.removeEventListener('beforeunload', flush);
+  }, []);
   useEffect(() => {
     if (!state) return undefined;
+    // 3.0.3: a big world is ~12 MB of save text, so wait until clicking stops and the browser is idle before writing it.
+    let idle = null;
+    unsaved.current = state;
     const t = setTimeout(() => {
+      const run = () => {
+      unsaved.current = null;
       const ok = Persistence.save(CONFIG.SAVE_KEY_AUTO, state);
       runAutosaves(state); // 2.13: weekly rolling slots + a save before each match (IndexedDB / desktop database)
       if (!ok && !warnedFull.current) {
         warnedFull.current = true;
         setToast({ text: 'Autosave failed: this world is too big for browser storage. Use Game menu → Export to keep your career, or play in the desktop app (no size limit).', tone: 'error', id: Date.now() });
       }
-    }, 400);
-    return () => clearTimeout(t);
+      };
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(run, { timeout: 3000 });
+      else run();
+    }, 1200);
+    return () => { clearTimeout(t); if (idle !== null && window.cancelIdleCallback) window.cancelIdleCallback(idle); };
   }, [state]);
 
   const jump = useCallback((key) => {

@@ -330,6 +330,7 @@ export function briefPool(s, b) {
   const listed = new Set(s.market.listings.map((l) => l.playerId));
   const lv = teamLevel(s);
   const reported = new Set((s.scouting.reports || []).filter((r) => r.season === s.calendar.season && s.calendar.day - r.day < 60).map((r) => r.playerId)); // 2.25: re-scout after 60 days
+  const xi = {}; // 3.0.3: each seller's XI once, not once per player
   return Object.values(s.players).filter((p) => {
     if (p.clubId === s.userClubId || (!p.clubId && !listed.has(p.id)) || p.loan || reported.has(p.id)) return false;
     if (b.freeOnly && p.clubId) return false;
@@ -338,7 +339,7 @@ export function briefPool(s, b) {
     if (p.age < b.ageMin || p.age > b.ageMax) return false;
     if (b.nation && b.nation !== 'ANY' && p.nation !== b.nation) return false;
     if (!SCOUT_LEVELS[b.level].test(p, lv)) return false;
-    if (b.maxFee && !b.freeOnly && askingPriceFor(s, p) > b.maxFee) return false;
+    if (b.maxFee && !b.freeOnly && askingPriceFor(s, p, xi) > b.maxFee) return false;
     if (b.maxWage && calcWage(p) * 1.1 > b.maxWage) return false;
     return true;
   });
@@ -409,8 +410,9 @@ export function completeBrief(d, a) {
   const lv = teamLevel(d);
   const meta = scoutMeta(d, scout);
   const priceW = meta.spec === 'Bargains' ? 2.5 : b.maxFee ? 0 : 0.5; // bargain hunters weigh the price
+  const xi = {};
   const score = (p) => briefRating(p, b) + (b.level === 'prospect' ? (p.potential - lv) * (meta.spec === 'Youth' ? 1 : 0.8) : (p.potential - p.ovr) * 0.15)
-    - Math.log10(Math.max(1, askingPriceFor(d, p))) * priceW;
+    - Math.log10(Math.max(1, askingPriceFor(d, p, xi))) * priceW;
   const found = pool.map((p) => ({ p, sc: score(p) * rand(1 - noise, 1 + noise) })).sort((x, y) => y.sc - x.sc).slice(0, count).map((x) => x.p);
   if (!found.length) {
     pushInbox(d, { category: 'scouting', title: `Scout report: nobody found`, body: `${scout.name} couldn't find anyone matching your brief:\n${text}\n\nTry widening the age range, fee or level.` });
@@ -669,9 +671,10 @@ function finishWatch(d, a) {
   const lv = teamLevel(d);
   const meta = scoutMeta(d, scout);
   const err = (6 - meta.judging) * 1.6;
+  const xi = {};
   // The players who caught his eye: strong now, or (for a youth specialist especially) strong later.
   const pool = Object.values(d.players).filter((p) => p.clubId && p.clubId !== d.userClubId && playerRegion(d, p) === a.region && !p.loan);
-  const view = (p) => p.ovr + rand(-err, err) + (p.age <= 21 ? (p.potential - p.ovr) * (meta.spec === 'Youth' ? 0.5 : 0.3) : 0) - (meta.spec === 'Bargains' ? Math.log10(Math.max(1, askingPriceFor(d, p))) * 2 : 0);
+  const view = (p) => p.ovr + rand(-err, err) + (p.age <= 21 ? (p.potential - p.ovr) * (meta.spec === 'Youth' ? 0.5 : 0.3) : 0) - (meta.spec === 'Bargains' ? Math.log10(Math.max(1, askingPriceFor(d, p, xi))) * 2 : 0);
   const top = pool.map((p) => ({ p, v: view(p) })).sort((x, y) => y.v - x.v).slice(0, 5).map((x) => x.p);
   top.forEach((p) => { if (p.ovr + err >= lv - 2 && !sc.shortlist.includes(p.id)) sc.shortlist.push(p.id); });
   const name = (NATIONS[a.region] && NATIONS[a.region].name) || a.region;
