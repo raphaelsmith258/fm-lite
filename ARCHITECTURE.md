@@ -873,6 +873,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - After each of your matches the identity learns; inbox notes when a style takes hold (strength 65) or the squad gets confused (≤25); a style snapshot each season. Boards that want attacking football judge your intent every four weeks.
 - Tactics → Identity (`screens/Identity.jsx`): style name, strength, effect now vs playing your style, identity vs current tactic on each axis, board view, season history, and the squad ranked by style fit (`styleFit`: style attributes against the player's own all-round level, plus a little for quality). Player profiles show "Fits your style" (scouted players only).
 
+
+### 2.59 — 3D graphics step 1: lighting and grass
+- `src/ui/match/graphics3d.js`: quality presets (Low / Medium / High, stored in `fmlite.gfx` with the FPS toggle), ACES tone mapping, real sun/floodlight shadows (Medium+), new procedural pitch (mowing stripes, grain, worn goalmouths, wet look in rain/snow), grass bump detail (Medium+), bloom on High.
+- `Pitch3D.jsx` takes a `quality` prop; the pitch canvas is cached per quality/wet/ground. The FPS counter is drawn on the canvas host. `window.FM3D_VENUE` forces time of day or weather (tests only).
+- Match screen: Graphics select + FPS button (3D only); Pitch3D remounts when they change. Graphics only, so match results are unchanged.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

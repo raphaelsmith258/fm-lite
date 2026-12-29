@@ -1,6 +1,7 @@
 // FM-Lite · ui/match/Pitch3D.jsx — 3D match view (2.7, step 1). See ARCHITECTURE.md "3D match view".
 // Draws the same match-director state as PitchCanvas (2D), so results, highlights and timing are identical.
 // Loaded on demand (React.lazy) so three.js only downloads when the 3D view is picked.
+import { PRESETS, grassDetail, loadGfx, makeComposer, pitchTexture, setupRenderer, setupSunShadow } from './graphics3d.js';
 import { shirtCanvas } from '../kits/KitArt.jsx';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -19,51 +20,20 @@ const SKIN = ['#f1c7a5', '#e0ac85', '#c68a5f', '#9b6a43', '#6f4a2e', '#4b2f1d'];
 const wx = (x) => (x - 0.5) * LEN;
 const wz = (y) => (y - 0.5) * WID;
 
-function pitchTexture(renderer) {
-  const S = 20; // pixels per metre
-  const pad = 4; // metres of grass outside the lines inside the texture
-  const W = Math.round((LEN + pad * 2) * S);
-  const H = Math.round((WID + pad * 2) * S);
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  g.fillStyle = '#14532d';
-  g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 14; i += 1) {
-    g.fillStyle = i % 2 ? '#1a7a3c' : '#166a34';
-    g.fillRect((pad + (i * LEN) / 14) * S, 0, (LEN / 14) * S + 1, H);
+// 2.59: the pitch canvas is costly to paint, so it's kept for the session (per quality, wet or dry, and ground).
+const PITCH_CACHE = new Map();
+function cachedPitch(renderer, preset, opts) {
+  const key = `${preset.texScale}|${opts.wet}|${opts.seed}`;
+  if (!PITCH_CACHE.has(key)) {
+    if (PITCH_CACHE.size > 3) PITCH_CACHE.clear();
+    const made = pitchTexture(renderer, LEN, WID, preset, opts).tex;
+    PITCH_CACHE.set(key, made.image);
+    made.dispose();
   }
-  const X = (m) => (pad + m) * S; // metres from the left goal line
-  const Y = (m) => (pad + m) * S; // metres from the far touchline
-  g.strokeStyle = 'rgba(255,255,255,0.92)';
-  g.fillStyle = 'rgba(255,255,255,0.92)';
-  g.lineWidth = 0.12 * S;
-  g.strokeRect(X(0), Y(0), LEN * S, WID * S);
-  g.beginPath(); g.moveTo(X(LEN / 2), Y(0)); g.lineTo(X(LEN / 2), Y(WID)); g.stroke();
-  g.beginPath(); g.arc(X(LEN / 2), Y(WID / 2), 9.15 * S, 0, Math.PI * 2); g.stroke();
-  g.beginPath(); g.arc(X(LEN / 2), Y(WID / 2), 0.25 * S, 0, Math.PI * 2); g.fill();
-  const arcA = Math.acos((16.5 - 11) / 9.15);
-  [0, 1].forEach((end) => {
-    const gx = end === 0 ? 0 : LEN;
-    const dir = end === 0 ? 1 : -1;
-    const boxX = end === 0 ? gx : gx - 16.5;
-    const sixX = end === 0 ? gx : gx - 5.5;
-    g.strokeRect(X(boxX), Y((WID - 40.32) / 2), 16.5 * S, 40.32 * S);
-    g.strokeRect(X(sixX), Y((WID - 18.32) / 2), 5.5 * S, 18.32 * S);
-    const spot = gx + dir * 11;
-    g.beginPath(); g.arc(X(spot), Y(WID / 2), 0.22 * S, 0, Math.PI * 2); g.fill();
-    g.beginPath();
-    if (end === 0) g.arc(X(spot), Y(WID / 2), 9.15 * S, -arcA, arcA);
-    else g.arc(X(spot), Y(WID / 2), 9.15 * S, Math.PI - arcA, Math.PI + arcA);
-    g.stroke();
-  });
-  [[0, 0, 0, Math.PI / 2], [LEN, 0, Math.PI / 2, Math.PI], [0, WID, -Math.PI / 2, 0], [LEN, WID, Math.PI, Math.PI * 1.5]].forEach(([cx, cy, a0, a1]) => {
-    g.beginPath(); g.arc(X(cx), Y(cy), 1 * S, a0, a1); g.stroke();
-  });
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(PITCH_CACHE.get(key));
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  return { tex, w: LEN + pad * 2, h: WID + pad * 2 };
+  tex.anisotropy = Math.min(preset.aniso, renderer.capabilities.getMaxAnisotropy());
+  return { tex, w: LEN + 8, h: WID + 8 };
 }
 
 function makeGoal(side) {
@@ -119,7 +89,7 @@ function makeFigure(shared) {
   const mat = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
   const shirt = mat('#ffffff'); const shorts = mat('#ffffff', 0.8); const socks = mat('#ffffff', 0.8);
   const skin = mat('#e0ac85', 0.7); const hair = mat('#111111', 0.9); const boots = mat('#111827', 0.45); const gloves = mat('#e0ac85', 0.6);
-  const mesh = (geo, m, parent, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
+  const mesh = (geo, m, parent, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = !!shared.castShadow; parent.add(o); return o; };
 
   const hips = new THREE.Group(); hips.position.y = 0.93; body.add(hips);
   mesh(shared.pelvis, shorts, hips, 0, 0.02, 0);
@@ -274,7 +244,7 @@ const REPLAY_AFTER = 1.4; // and after
  * 3D pitch. Same props and director loop as PitchCanvas. `visualRef` shares the director state with the 2D view so
  * switching views mid-match keeps pending highlights. `onFail` is called if WebGL isn't available.
  */
-export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, onReveal, visualRef, onFail, venue }) {
+export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, onReveal, visualRef, onFail, venue, quality }) {
   const hostRef = useRef(null);
   const pillRef = useRef(null);
   const flashRef = useRef(null);
@@ -302,8 +272,14 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       if (onFail) onFail(err);
       return undefined;
     }
-    renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
+    // 2.59: quality level (Low / Medium / High): resolution, tone mapping, shadows, bloom.
+    if (typeof window !== 'undefined' && window.FM3D_VENUE) venue = { ...(venue || {}), ...window.FM3D_VENUE }; // test hook: force time of day / weather
+    const gfx = loadGfx();
+    const preset = PRESETS[quality || gfx.quality] || PRESETS.Medium;
+    const evening = !!(venue && venue.evening);
+    const weather = (venue && venue.weather) || 'clear';
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    setupRenderer(renderer, preset, evening);
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -325,14 +301,26 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
 
     const surround = new THREE.Mesh(keep(new THREE.PlaneGeometry(260, 200)), keep(new THREE.MeshStandardMaterial({ color: '#0f3d22', roughness: 1 })));
     surround.rotation.x = -Math.PI / 2; surround.position.y = -0.02; scene.add(surround);
-    const pt = pitchTexture(renderer); keep(pt.tex);
-    const pitch = new THREE.Mesh(keep(new THREE.PlaneGeometry(pt.w, pt.h)), keep(new THREE.MeshStandardMaterial({ map: pt.tex, roughness: 0.95 })));
-    pitch.rotation.x = -Math.PI / 2; scene.add(pitch);
+    surround.receiveShadow = preset.shadows;
+    // 2.59: the new pitch (stripes, grain, wear; wet in rain or snow) and blades of grass catching the light.
+    const wet = weather === 'rain' || weather === 'snow';
+    const groundSeed = [...String((venue && venue.ground) || 'ground')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    const pt = cachedPitch(renderer, preset, { wet, seed: groundSeed }); keep(pt.tex);
+    const pitchMat = new THREE.MeshStandardMaterial({ map: pt.tex, roughness: wet ? 0.58 : 0.93, metalness: 0 });
+    if (preset.detail) {
+      const detail = keep(grassDetail(renderer));
+      detail.repeat.set(pt.w / 1.6, pt.h / 1.6);
+      pitchMat.bumpMap = detail; pitchMat.bumpScale = wet ? 0.6 : 1.1;
+    }
+    const pitch = new THREE.Mesh(keep(new THREE.PlaneGeometry(pt.w, pt.h)), keep(pitchMat));
+    pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = preset.shadows; scene.add(pitch);
     const goals = [makeGoal('left'), makeGoal('right')];
+    goals.forEach((gl) => gl.traverse((o) => { if (o.isMesh) o.castShadow = preset.shadows; }));
     scene.add(goals[0], goals[1]);
 
     // The ground (2.11): stands from capacity, crowd from attendance, sky, floodlights and weather.
     const stadium = buildStadium(scene, venue || { capacity: 15000, attendance: 11000, home: matchRef.current.kits.home, away: matchRef.current.kits.away }, keep, { hemi, sun });
+    setupSunShadow(sun, preset); scene.add(sun.target);
     if (window.FM3D_CAPTURE) window.__fm3dStadium = stadium.info;
 
     // Advertising boards round the pitch, in the home club's colours (a cue for depth; stadiums come later).
@@ -371,7 +359,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
         { geo: keep(new THREE.SphereGeometry(0.118, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62)), y: -0.005, z: -0.03, sx: 1, sy: 1.25, sz: 1.05 },
       ],
       shadow: keep(new THREE.CircleGeometry(0.55, 16)),
-      shadowMat: keep(new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false })),
+      shadowMat: keep(new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: preset.shadows ? 0.16 : 0.28, depthWrite: false })), // with real shadows this is just the contact shadow
+      castShadow: preset.shadows,
       ring: keep(new THREE.RingGeometry(0.75, 0.95, 28)),
       ringMat: keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false })),
     };
@@ -412,6 +401,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     const removeFigure = (f) => { scene.remove(f.root); f.mats.forEach((mat) => mat.dispose()); f.tag.remove(); };
 
     const ball = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(BALL_R, 2)), keep(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, flatShading: true })));
+    ball.castShadow = preset.shadows;
     scene.add(ball);
     const ballShadow = new THREE.Mesh(keep(new THREE.CircleGeometry(BALL_R * 1.2, 14)), shared.shadowMat);
     ballShadow.rotation.x = -Math.PI / 2; ballShadow.position.y = 0.025; scene.add(ballShadow);
@@ -454,9 +444,19 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      if (comp) comp.setSize(w, h);
     };
+    let comp = null; // set just below (needs the camera); resize runs again then
+    comp = makeComposer(renderer, scene, camera, preset, evening);
     resize();
     const ro = new ResizeObserver(resize);
+    // FPS counter (2.59, Graphics → Show FPS).
+    let fpsEl = null; let fpsN = 0; let fpsT = performance.now();
+    if (gfx.fps) {
+      fpsEl = document.createElement('div');
+      fpsEl.style.cssText = 'position:absolute;right:8px;top:40px;z-index:6;padding:2px 6px;border-radius:6px;background:rgba(2,6,23,0.7);color:#a7f3d0;font:600 11px ui-monospace,monospace;pointer-events:none';
+      host.appendChild(fpsEl);
+    }
     ro.observe(host);
 
     const visual = (visualRef && visualRef.current) || createPitchVisual(matchRef.current);
@@ -745,7 +745,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       stadium.update(paused ? 0 : real, cheer, camera, { x: cx, z: cz });
       if (!paused) netClock += real * (replay.active ? REPLAY_RATE : 1);
       updateNets();
-      renderer.render(scene, camera);
+      if (comp) comp.render(); else renderer.render(scene, camera);
+      if (fpsEl) { fpsN += 1; const now = performance.now(); if (now - fpsT >= 500) { fpsEl.textContent = `${Math.round((fpsN * 1000) / (now - fpsT))} fps · ${preset === PRESETS.High ? 'High' : preset === PRESETS.Low ? 'Low' : 'Medium'}`; fpsN = 0; fpsT = now; } }
 
       // Number tags above heads, and the name of the player on the ball.
       figures.forEach((f) => {
@@ -801,6 +802,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      if (comp) comp.dispose();
+      if (fpsEl && fpsEl.parentNode) fpsEl.parentNode.removeChild(fpsEl);
       directorRef.current = { highlight: false };
       figures.forEach((f) => removeFigure(f));
       numberMats.forEach((m2) => { m2.map.dispose(); m2.dispose(); });

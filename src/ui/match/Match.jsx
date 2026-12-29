@@ -1,4 +1,5 @@
 // FM-Lite · ui/match/Match.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
+import { QUALITIES, loadGfx, saveGfx } from './graphics3d.js';
 import { KitArt } from '../kits/KitArt.jsx';
 import { Crest } from '../graphics.jsx';
 import { showAttr } from '../attrDisplay.js';
@@ -613,6 +614,8 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
   // 2.49: sound and commentary.
   const [sound, setSound] = useState(loadSoundSettings);
   const [soundOpen, setSoundOpen] = useState(false);
+  const [gfx, setGfx] = useState(loadGfx); // 2.59: 3D graphics quality and FPS counter
+  const changeGfx = (patch) => setGfx((g) => { const n = { ...g, ...patch }; saveGfx(n); return n; });
   const audioRef = useRef(null);
   if (!audioRef.current) audioRef.current = new MatchAudio(sound);
   const [subtitle, setSubtitle] = useState(null);
@@ -759,7 +762,7 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
             <div className="relative">
             {pitchView === '3D' ? (
               <Suspense fallback={<div style={{ aspectRatio: '840 / 560' }} className="flex w-full items-center justify-center rounded-lg bg-slate-950 text-sm text-slate-400 ring-1 ring-slate-800">Loading 3D view…</div>}>
-                <Pitch3D matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} onFail={on3DFail} venue={venue} />
+                <Pitch3D key={`${gfx.quality}|${gfx.fps}`} quality={gfx.quality} matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} onFail={on3DFail} venue={venue} />
               </Suspense>
             ) : (
               <PitchCanvas matchRef={matchRef} speedRef={speedRef} pausedRef={pausedRef} directorRef={directorRef} onReveal={setRevealed} visualRef={visualRef} />
@@ -796,6 +799,15 @@ export function MatchScreen({ initialMatch, onFinish, venue = null, broadcast = 
               <Segmented size="sm" options={['2D', '3D']} value={pitchView} onChange={choosePitchView} />
               {tv && <button type="button" onClick={toggleIntro} title="Show the TV-style intro (title card, line-ups, form) before kick-off" className={`rounded-md px-2 py-1 text-xs ring-1 ring-inset ring-slate-700 ${introOn ? 'text-amber-200' : 'text-slate-500'}`}>TV intro {introOn ? 'on' : 'off'}</button>}
               {tv && match.phase === 'pre' && !introOpen && <button type="button" onClick={() => setIntroOpen(true)} className="rounded-md px-2 py-1 text-xs text-slate-300 ring-1 ring-inset ring-slate-700 hover:bg-slate-800">Watch intro</button>}
+              {pitchView === '3D' && (
+                <label className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-slate-300 ring-1 ring-inset ring-slate-700" title="3D graphics quality. Lower it if the match view stutters.">
+                  <span className="text-slate-500">Graphics</span>
+                  <select value={gfx.quality} onChange={(e) => changeGfx({ quality: e.target.value })} className="bg-transparent text-xs text-slate-100 outline-none" data-testid="gfx-quality">
+                    {QUALITIES.map((q) => <option key={q} value={q} className="bg-slate-900">{q}</option>)}
+                  </select>
+                  <button type="button" onClick={() => changeGfx({ fps: !gfx.fps })} className={`ml-1 rounded px-1 text-[10.5px] font-semibold ${gfx.fps ? 'bg-emerald-500/20 text-emerald-200' : 'text-slate-500 hover:text-slate-300'}`} title="Show frames per second">FPS</button>
+                </label>
+              )}
               <div className="relative">
                 <button type="button" onClick={() => { audioRef.current.start(); setSoundOpen((o) => !o); }} title="Sound and commentary" className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs ring-1 ring-inset ring-slate-700 ${sound.muted ? 'text-slate-500' : 'text-slate-200'} hover:bg-slate-800`} data-testid="sound-button">
                   {sound.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />} Sound
