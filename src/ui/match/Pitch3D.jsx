@@ -1,8 +1,8 @@
 // FM-Lite · ui/match/Pitch3D.jsx — 3D match view (2.7, step 1). See ARCHITECTURE.md "3D match view".
 // Draws the same match-director state as PitchCanvas (2D), so results, highlights and timing are identical.
 // Loaded on demand (React.lazy) so three.js only downloads when the 3D view is picked.
+import { faceTexture, playerGeometries, torsoCanvas } from './players3d.js';
 import { PRESETS, grassDetail, loadGfx, makeComposer, pitchTexture, setupRenderer, setupSunShadow } from './graphics3d.js';
-import { shirtCanvas } from '../kits/KitArt.jsx';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GK_KITS, PITCH, VIS, createPitchVisual, revealedView, updatePitchVisual } from '../../game/matchDirector.js';
@@ -78,7 +78,8 @@ const pidHash = (pid, salt) => {
 };
 
 /** Pose numbers, recorded for replays: */
-// [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch]
+// [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch, bank]
+// bank (2.60): lean into a turn; missing in older recordings (counts as 0).
 // kick: 0 none, else 0–1 progress of a kick (negative = a harder shot); mood: 0 play, 1 scorer, 2 teammate, 3 dejected.
 
 /** Builds a footballer: hips → legs (knee, foot) and spine → chest, head, arms (elbow, hand). */
@@ -89,6 +90,8 @@ function makeFigure(shared) {
   const mat = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
   const shirt = mat('#ffffff'); const shorts = mat('#ffffff', 0.8); const socks = mat('#ffffff', 0.8);
   const skin = mat('#e0ac85', 0.7); const hair = mat('#111111', 0.9); const boots = mat('#111827', 0.45); const gloves = mat('#e0ac85', 0.6);
+  const face = new THREE.MeshStandardMaterial({ color: '#e0ac85', roughness: 0.68, map: shared.faceTex }); // 2.60: eyes, brows, nose, mouth
+  const trim = mat('#ffffff', 0.7); // collar and sock tops, in the kit's second colour
   const mesh = (geo, m, parent, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = !!shared.castShadow; parent.add(o); return o; };
 
   const hips = new THREE.Group(); hips.position.y = 0.93; body.add(hips);
@@ -96,28 +99,30 @@ function makeFigure(shared) {
   const legs = [-0.095, 0.095].map((x) => {
     const hip = new THREE.Group(); hip.position.set(x, -0.04, 0); hips.add(hip);
     mesh(shared.shortsLeg, shorts, hip, 0, -0.1, 0);
-    mesh(shared.thigh, skin, hip, 0, -0.27, 0);
+    mesh(shared.thigh, skin, hip, 0, -0.035, 0);
     const knee = new THREE.Group(); knee.position.y = -0.44; hip.add(knee);
-    mesh(shared.shin, socks, knee, 0, -0.21, 0);
+    mesh(shared.shin, socks, knee, 0, 0, 0);
+    if (shared.detail) mesh(shared.sockBand, trim, knee, 0, -0.06, 0);
     const foot = new THREE.Group(); foot.position.y = -0.43; knee.add(foot);
     mesh(shared.boot, boots, foot, 0, -0.02, 0.05);
     return { hip, knee, foot };
   });
   const spine = new THREE.Group(); spine.position.y = 0.06; hips.add(spine);
-  mesh(shared.chest, shirt, spine, 0, 0.26, 0);
-  const back = mesh(shared.numberPlane, null, spine, 0, 0.31, -0.165); // shirt number (material set per player)
+  mesh(shared.chest, shirt, spine, 0, 0, 0);
+  if (shared.detail) mesh(shared.collar, trim, spine, 0, 0.575, 0);
+  const back = mesh(shared.numberPlane, null, spine, 0, 0.31, -0.134); // shirt number (material set per player)
   back.rotation.y = Math.PI;
   mesh(shared.neck, skin, spine, 0, 0.55, 0);
   const head = new THREE.Group(); head.position.y = 0.68; spine.add(head);
-  mesh(shared.head, skin, head, 0, 0, 0.005);
+  mesh(shared.head, face, head, 0, 0, 0.005);
   const hairMeshes = shared.hairs.map((g) => { const h = mesh(g.geo, hair, head, 0, g.y || 0, g.z || 0); if (g.sx) h.scale.set(g.sx, g.sy, g.sz); h.visible = false; return h; });
   const arms = [-1, 1].map((side) => {
     const shoulder = new THREE.Group(); shoulder.position.set(side * 0.215, 0.47, 0); spine.add(shoulder);
     mesh(shared.upperArm, shirt, shoulder, 0, -0.13, 0);
     const elbow = new THREE.Group(); elbow.position.y = -0.27; shoulder.add(elbow);
     mesh(shared.forearm, skin, elbow, 0, -0.12, 0);
-    mesh(shared.hand, gloves, elbow, 0, -0.26, 0);
-    return { shoulder, elbow, side };
+    const hand = mesh(shared.hand, gloves, elbow, 0, -0.26, 0);
+    return { shoulder, elbow, side, hand };
   });
   body.scale.setScalar(FIG);
   const shadow = new THREE.Mesh(shared.shadow, shared.shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root.add(shadow);
@@ -127,8 +132,8 @@ function makeFigure(shared) {
   const tag = document.createElement('div');
   tag.style.cssText = 'position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:9999px;border:2px solid;font:700 9px/14px ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;will-change:transform';
   shared.tags.appendChild(tag);
-  const mats = [shirt, shorts, socks, skin, hair, boots, gloves];
-  return { root, body, hips, spine, head, legs, arms, back, hairMeshes, mats, shirt, shorts, socks, skin, hair, boots, gloves, ring, tag, kitKey: '', heading: 0, phase: Math.random() * 6, px: null, pz: null, speed: 0, opacity: 1, kickT: 0, kickHard: false, jumpT: 0 };
+  const mats = [shirt, shorts, socks, skin, hair, boots, gloves, face, trim];
+  return { root, body, hips, spine, head, legs, arms, back, hairMeshes, mats, shirt, shorts, socks, skin, hair, boots, gloves, face, trim, ring, tag, kitKey: '', heading: 0, phase: Math.random() * 6, px: null, pz: null, speed: 0, opacity: 1, kickT: 0, kickHard: false, jumpT: 0 };
 }
 
 /** Gives a figure its looks from the player id: height, build, skin, hair, boots. */
@@ -143,27 +148,40 @@ function styleFigure(f, pid, isGK) {
   const style = Math.floor(r(5) * f.hairMeshes.length + (r(6) < 0.08 ? f.hairMeshes.length : 0)); // a few are bald
   f.hairMeshes.forEach((h, i) => { h.visible = i === style; });
   f.boots.color.set(BOOT_COLOURS[Math.floor(r(7) * BOOT_COLOURS.length)]);
+  f.face.color.copy(f.skin.color);
   if (!isGK) f.gloves.color.copy(f.skin.color);
+  f.arms.forEach((a) => a.hand.scale.setScalar(isGK ? 1.45 : 1)); // keeper's gloves
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
 /** Sets every joint from a pose (see the pose numbers above). Shared by live play and replays. */
 function applyPose(f, P) {
-  const [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch] = P;
+  const [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch, bank = 0] = P;
   f.root.position.set(x, 0, z);
   f.root.rotation.y = rot;
   const [L, R] = f.legs; const [AL, AR] = f.arms;
   const busy = Math.min(1, Math.abs(roll) + arms + lift * 2);
   const g = run * (1 - busy); // how much of the running gait shows
   const s = Math.sin(phase); const c = Math.cos(phase);
-  // Running gait (forward swing is negative x rotation here).
-  L.hip.rotation.x = -0.75 * s * g; R.hip.rotation.x = 0.75 * s * g;
-  L.knee.rotation.x = (0.25 + 0.95 * Math.max(0, -c)) * g + 0.05; R.knee.rotation.x = (0.25 + 0.95 * Math.max(0, c)) * g + 0.05;
-  L.foot.rotation.x = -0.2 * g; R.foot.rotation.x = -0.2 * g;
-  AL.shoulder.rotation.set(0.7 * s * g, 0, -0.12); AR.shoulder.rotation.set(-0.7 * s * g, 0, 0.12);
-  AL.elbow.rotation.x = -0.25 - 1.15 * g; AR.elbow.rotation.x = -0.25 - 1.15 * g;
-  let lean = 0.06 + 0.2 * g;
-  let hipsY = 0.93 + Math.abs(c) * 0.05 * g;
+  // Running gait (forward swing is negative x rotation here). 2.60: a walk at low speed (straighter legs and arms),
+  // a longer, higher-kneed stride when sprinting; the trailing foot points its toe; arms counter-swing.
+  const sprint = g * g;
+  const swing = 0.42 * g + 0.4 * sprint;
+  L.hip.rotation.x = -swing * s; R.hip.rotation.x = swing * s;
+  L.knee.rotation.x = (0.18 * g + (0.45 * g + 0.75 * sprint) * Math.max(0, -c)) + 0.05;
+  R.knee.rotation.x = (0.18 * g + (0.45 * g + 0.75 * sprint) * Math.max(0, c)) + 0.05;
+  L.foot.rotation.x = (-0.12 + 0.75 * Math.max(0, -c) * Math.max(0, s)) * g;
+  R.foot.rotation.x = (-0.12 + 0.75 * Math.max(0, c) * Math.max(0, -s)) * g;
+  const armSwing = 0.35 * g + 0.45 * sprint;
+  AL.shoulder.rotation.set(armSwing * s, 0, -0.1 - 0.06 * g); AR.shoulder.rotation.set(-armSwing * s, 0, 0.1 + 0.06 * g);
+  AL.elbow.rotation.x = -0.2 - 0.6 * g - 0.55 * sprint - 0.15 * Math.max(0, -s) * g;
+  AR.elbow.rotation.x = -0.2 - 0.6 * g - 0.55 * sprint - 0.15 * Math.max(0, s) * g;
+  f.hips.rotation.y = -0.1 * s * g; f.spine.rotation.y = 0.18 * s * g; // shoulders turn against the hips
+  f.hips.rotation.z = 0.035 * c * g; // weight shifts onto the standing leg
+  let lean = 0.05 + 0.1 * g + 0.14 * sprint;
+  let hipsY = 0.93 + Math.abs(c) * (0.025 * g + 0.035 * sprint) - 0.02 * sprint;
+  // Standing still: slow breathing and a little weight shift.
+  if (g < 0.2) { const idle = 1 - g / 0.2; f.spine.rotation.z = 0.015 * Math.sin(phase * 0.5) * idle; hipsY += 0.006 * Math.sin(phase) * idle; } else f.spine.rotation.z = 0;
   f.head.rotation.x = 0;
   // Idle breathing / keeper's ready stance.
   if (crouch > 0) {
@@ -214,10 +232,11 @@ function applyPose(f, P) {
     lean = 0.25; f.head.rotation.x = 0.35;
   }
   f.spine.rotation.x = lean;
+  if (!mood && !crouch && !(lift > 0.05)) f.head.rotation.x = -lean * 0.55; // eyes stay up when leaning into a run
   f.hips.position.y = hipsY;
   // Dives: the whole body tips sideways; jumps lift it.
   f.body.position.y = lift + Math.abs(roll) * 0.32;
-  f.body.rotation.z = roll;
+  f.body.rotation.z = roll + bank * (1 - busy);
   if (Math.abs(roll) > 0.05) { L.hip.rotation.x = 0.1; R.hip.rotation.x = -0.1; L.knee.rotation.x = 0.2; R.knee.rotation.x = 0.35; }
   if (f.opacity !== opacity) {
     f.opacity = opacity;
@@ -337,16 +356,21 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     }
 
     const cap = (r, len, seg = 6) => keep(new THREE.CapsuleGeometry(r, len, 3, seg));
+    const body3d = playerGeometries(keep, preset.detail); // 2.60: shaped torso, thighs, calves, boots, trims
     const shared = {
+      detail: preset.detail,
+      faceTex: faceTexture(),
+      collar: body3d.collar,
+      sockBand: body3d.sockBand,
       pelvis: keep(new THREE.CylinderGeometry(0.16, 0.15, 0.2, 10)),
       shortsLeg: keep(new THREE.CylinderGeometry(0.085, 0.08, 0.18, 8)),
-      thigh: cap(0.065, 0.3),
-      shin: cap(0.05, 0.34),
-      boot: keep(new THREE.BoxGeometry(0.095, 0.075, 0.25)),
-      chest: cap(0.165, 0.3, 10),
+      thigh: body3d.thigh,
+      shin: body3d.calf,
+      boot: body3d.boot,
+      chest: body3d.torso,
       numberPlane: keep(new THREE.PlaneGeometry(0.2, 0.2)),
       neck: keep(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8)),
-      head: keep(new THREE.SphereGeometry(0.105, 14, 12)),
+      head: body3d.head,
       upperArm: cap(0.052, 0.18),
       forearm: cap(0.042, 0.18),
       hand: keep(new THREE.SphereGeometry(0.045, 8, 6)),
@@ -369,9 +393,10 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     const numberMats = new Map();
     const shirtTextures = new Map();
     const shirtTexture = (kit) => {
-      const key = `${kit.pattern}|${kit.primary}|${kit.alt}`;
+      const key = `${kit.pattern}|${kit.primary}|${kit.alt}|${kit.secondary}`;
       if (!shirtTextures.has(key)) {
-        const t = new THREE.CanvasTexture(shirtCanvas(kit));
+        const t = new THREE.CanvasTexture(torsoCanvas(kit, preset.detail));
+        t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         t.colorSpace = THREE.SRGBColorSpace;
         t.wrapS = THREE.RepeatWrapping;
         shirtTextures.set(key, keep(t));
@@ -581,9 +606,10 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           const kitKey = `${kit.primary}|${kit.secondary}|${kit.pattern || ''}|${kit.alt || ''}|${kit.shorts || ''}|${kit.socks || ''}|${p.pid}`;
           if (f.kitKey !== kitKey) {
             f.kitKey = kitKey;
-            const tex = kit.pattern && kit.pattern !== 'plain' && kit.alt ? shirtTexture(kit) : null; // 2.54: designed kits
+            const tex = shirtTexture(kit); // 2.54 designed kits; 2.60 every shirt gets panels, badge and fabric shading
             if (f.shirt.map !== tex) { f.shirt.map = tex; f.shirt.needsUpdate = true; }
-            f.shirt.color.set(tex ? '#ffffff' : kit.primary);
+            f.shirt.color.set('#ffffff');
+            f.trim.color.set(kit.secondary || '#ffffff');
             f.shorts.color.set(kit.shorts || kit.secondary);
             f.socks.color.set(kit.socks || kit.primary);
             styleFigure(f, p.pid, p.role === 'GK');
@@ -605,8 +631,12 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           let diff = f.heading - f.root.rotation.y;
           diff = Math.atan2(Math.sin(diff), Math.cos(diff));
           f.px = x; f.pz = z;
-          f.phase += real * (4 + f.speed * 1.6);
+          // 2.60: the legs cycle with distance covered (longer strides when faster), so feet don't skate.
+          const cycleLen = (1.5 + 0.3 * Math.min(f.speed, 8)) * FIG;
+          f.phase += (Math.PI * 2 * Math.min(moved, 3)) / cycleLen + real * (f.speed < 0.5 ? 1.6 : 0);
           const rot = f.root.rotation.y + diff * Math.min(1, real * 10);
+          const bankT = Math.max(-0.2, Math.min(0.2, -diff * Math.min(f.speed, 8) * 0.045));
+          f.bank = (f.bank || 0) + (bankT - (f.bank || 0)) * Math.min(1, real * 6);
           // Keepers dive across the goal at a shot (and stay down a moment), or raise their hands if it's at them.
           let rollT = 0; let armsT = 0;
           if (p.role === 'GK') {
@@ -638,7 +668,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           const ownGoalX = p.side === 'home' ? -LEN / 2 : LEN / 2;
           const crouchT = p.role === 'GK' && f.speed < 2 && !rollT && !mood ? (Math.abs(bx0 - ownGoalX) < 35 ? 1 : 0.35) : 0;
           f.crouch = (f.crouch || 0) + (crouchT - (f.crouch || 0)) * Math.min(1, real * 4);
-          f.pose = [x, z, rot, f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1, f.roll, f.lift, f.armsUp, kick, mood, f.crouch];
+          f.pose = [x, z, rot, f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1, f.roll, f.lift, f.armsUp, kick, mood, f.crouch, f.bank];
           applyPose(f, f.pose);
           const isCarrier = p.key === visual.carrier;
           f.ring.visible = isCarrier;

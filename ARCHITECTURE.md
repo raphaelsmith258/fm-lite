@@ -879,6 +879,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `Pitch3D.jsx` takes a `quality` prop; the pitch canvas is cached per quality/wet/ground. The FPS counter is drawn on the canvas host. `window.FM3D_VENUE` forces time of day or weather (tests only).
 - Match screen: Graphics select + FPS button (3D only); Pitch3D remounts when they change. Graphics only, so match results are unchanged.
 
+
+### 2.60 — 3D graphics step 2: players
+- `src/ui/match/players3d.js`: lathed body parts (tapered torso, thighs, calves; rounded boots; taller head), collar and sock-top trims in the kit's second colour (Medium+), one shared face texture tinted by skin colour, and `torsoCanvas` (pattern + side panels, hem, a plain generic badge, fabric shading) used for every shirt.
+- Gait: legs cycle with distance covered (stride grows with speed, so feet don't skate), walk vs sprint shapes, arm counter-swing, hip/shoulder twist, toe-point on the back swing, head kept level, idle breathing. Pose index 12 = `bank` (lean into turns); older replay frames without it read as 0. Keepers' gloves are bigger.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

@@ -1,7 +1,7 @@
 {
   "name": "fm-lite",
   "productName": "FM-Lite",
-  "version": "2.59.0",
+  "version": "2.60.0",
   "description": "FM-Lite football management game",
   "author": "Rafi",
   "main": "electron/main.cjs",
