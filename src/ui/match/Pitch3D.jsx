@@ -1,6 +1,7 @@
 // FM-Lite · ui/match/Pitch3D.jsx — 3D match view (2.7, step 1). See ARCHITECTURE.md "3D match view".
 // Draws the same match-director state as PitchCanvas (2D), so results, highlights and timing are identical.
 // Loaded on demand (React.lazy) so three.js only downloads when the 3D view is picked.
+import { buildMatchday } from './matchday3d.js';
 import { faceTexture, playerGeometries, torsoCanvas } from './players3d.js';
 import { PRESETS, grassDetail, loadGfx, makeComposer, pitchTexture, setupRenderer, setupSunShadow } from './graphics3d.js';
 import { useEffect, useRef, useState } from 'react';
@@ -338,22 +339,13 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     scene.add(goals[0], goals[1]);
 
     // The ground (2.11): stands from capacity, crowd from attendance, sky, floodlights and weather.
-    const stadium = buildStadium(scene, venue || { capacity: 15000, attendance: 11000, home: matchRef.current.kits.home, away: matchRef.current.kits.away }, keep, { hemi, sun });
+    const stadium = buildStadium(scene, { ...(venue || { capacity: 15000, attendance: 11000, home: matchRef.current.kits.home, away: matchRef.current.kits.away }), homeShort: matchRef.current.shorts && matchRef.current.shorts.home }, keep, { hemi, sun, detail: preset.detail });
     setupSunShadow(sun, preset); scene.add(sun.target);
     if (window.FM3D_CAPTURE) window.__fm3dStadium = stadium.info;
 
-    // Advertising boards round the pitch, in the home club's colours (a cue for depth; stadiums come later).
+    // 2.61: LED boards, dugouts, managers, fourth official, ball boys, photographers, corner flags.
     const m0 = matchRef.current;
-    const boardMat = keep(new THREE.MeshStandardMaterial({ color: m0.kits.home.primary, roughness: 0.6 }));
-    const boardMat2 = keep(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.6 }));
-    const board = keep(new THREE.BoxGeometry(6, 0.9, 0.15));
-    const addBoard = (x, z, rot, i) => { const b = new THREE.Mesh(board, i % 2 ? boardMat : boardMat2); b.position.set(x, 0.45, z); b.rotation.y = rot; scene.add(b); };
-    let bi = 0;
-    for (let x = -LEN / 2 + 3; x <= LEN / 2 - 3; x += 6.2) { addBoard(x, -WID / 2 - 5, 0, bi += 1); addBoard(x, WID / 2 + 6, 0, bi += 1); }
-    for (let z = -WID / 2 + 3; z <= WID / 2 - 3; z += 6.2) {
-      if (Math.abs(z) < 6) continue;
-      addBoard(-LEN / 2 - 5, z, Math.PI / 2, bi += 1); addBoard(LEN / 2 + 5, z, Math.PI / 2, bi += 1);
-    }
+    const matchday = buildMatchday(scene, keep, { L: LEN, W: WID, home: m0.kits.home, away: m0.kits.away, homeShort: m0.shorts && m0.shorts.home, awayShort: m0.shorts && m0.shorts.away, evening, shadows: preset.shadows });
 
     const cap = (r, len, seg = 6) => keep(new THREE.CapsuleGeometry(r, len, 3, seg));
     const body3d = playerGeometries(keep, preset.detail); // 2.60: shaped torso, thighs, calves, boots, trims
@@ -422,6 +414,69 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     const toScreen = (x, y, z) => {
       proj.set(x, y, z).project(camera);
       return { sx: ((proj.x + 1) / 2) * host.clientWidth, sy: ((1 - proj.y) / 2) * host.clientHeight, ok: proj.z < 1 };
+    };
+    // 2.61: match officials — a referee who keeps a diagonal view of play, and two assistants who hold the
+    // offside line on opposite touchlines (with flags). The kit colour is the one that clashes least with both teams.
+    const officials = (() => {
+      const kitsSeen = [m0.kits.home.primary, m0.kits.away.primary, GK_KITS.home.primary, GK_KITS.away.primary].map((h) => new THREE.Color(h));
+      const options = ['#111827', '#facc15', '#22d3ee', '#ec4899', '#a3e635', '#f97316'];
+      let best = options[0]; let bestD = -1;
+      options.forEach((o) => { const c = new THREE.Color(o); const d = Math.min(...kitsSeen.map((k) => Math.hypot(k.r - c.r, k.g - c.g, k.b - c.b))); if (d > bestD) { bestD = d; best = o; } });
+      const kit = { primary: best, secondary: best === '#111827' ? '#e5e7eb' : '#111827', pattern: 'plain' };
+      const flagMat = keep(new THREE.MeshStandardMaterial({ color: '#facc15', side: THREE.DoubleSide, roughness: 0.7 }));
+      const flagGeo = keep(new THREE.PlaneGeometry(0.32, 0.26)); flagGeo.translate(0.16, -0.1, 0);
+      const stick = keep(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 5));
+      return ['ref', 'arFar', 'arNear'].map((key, i) => {
+        const f = makeFigure(shared);
+        f.tag.remove(); f.back.visible = false;
+        styleFigure(f, `official-${i}`, false);
+        f.shirt.map = shirtTexture(kit); f.shirt.color.set('#ffffff'); f.trim.color.set(kit.secondary);
+        f.shorts.color.set('#111827'); f.socks.color.set(best === '#111827' ? '#111827' : best);
+        if (key !== 'ref') {
+          const hand = f.arms[0].elbow; // right hand
+          const s = new THREE.Mesh(stick, shared.poleMat || (shared.poleMat = keep(new THREE.MeshStandardMaterial({ color: '#e5e7eb' })))); s.position.set(0, -0.36, 0.05); hand.add(s);
+          const fl = new THREE.Mesh(flagGeo, flagMat); fl.position.set(0, -0.12, 0.05); fl.rotation.y = Math.PI / 2; s.add(fl);
+        }
+        const x0 = key === 'ref' ? -4 : 0; const z0 = key === 'ref' ? 6 : key === 'arFar' ? -WID / 2 - 1 : WID / 2 + 1;
+        f.px = x0; f.pz = z0; f.root.position.set(x0, 0, z0);
+        scene.add(f.root);
+        return { key, f };
+      });
+    })();
+    const moveOfficials = (real, bx0, bz0, players) => {
+      // Who defends which end (their keeper's half), and each side's second-last defender.
+      const right = { home: [], away: [] };
+      let rightSide = 'away';
+      players.forEach((p) => { right[p.side].push(wx(p.x)); if (p.role === 'GK' && p.x > 0.5) rightSide = p.side; });
+      const leftSide = rightSide === 'home' ? 'away' : 'home';
+      const xsR = right[rightSide].sort((a, b) => b - a); const xsL = right[leftSide].sort((a, b) => a - b);
+      const lineR = xsR.length > 1 ? xsR[1] : 0; const lineL = xsL.length > 1 ? xsL[1] : 0;
+      officials.forEach(({ key, f }) => {
+        let tx; let tz; let face = null;
+        if (key === 'ref') {
+          tx = Math.max(-LEN / 2 + 12, Math.min(LEN / 2 - 12, bx0 - Math.sign(bx0 || 1) * 7));
+          tz = Math.max(-WID / 2 + 4, Math.min(WID / 2 - 4, bz0 * 0.4 + (bz0 > 0 ? -9 : 9)));
+        } else if (key === 'arFar') { tx = Math.max(0, Math.min(LEN / 2, Math.max(lineR, bx0))); tz = -WID / 2 - 1; face = 0; }
+        else { tx = Math.min(0, Math.max(-LEN / 2, Math.min(lineL, bx0))); tz = WID / 2 + 1; face = Math.PI; }
+        const dx = tx - f.px; const dz = tz - f.pz; const dist = Math.hypot(dx, dz);
+        const maxStep = (key === 'ref' ? 6.5 : 7.5) * real;
+        const step = dist > 0.25 ? Math.min(dist * Math.min(1, real * 1.8), maxStep) : 0;
+        const nx = f.px + (dist ? (dx / dist) * step : 0); const nz = f.pz + (dist ? (dz / dist) * step : 0);
+        const moved = Math.hypot(nx - f.px, nz - f.pz);
+        const inst = real > 0 ? moved / real : 0;
+        f.speed += (inst - f.speed) * Math.min(1, real * 6);
+        // Assistants side-step facing the pitch when jogging; turn and run when sprinting. The referee faces play.
+        let heading = Math.atan2(bx0 - nx, bz0 - nz);
+        if (face !== null) heading = f.speed > 5 ? Math.atan2(nx - f.px, nz - f.pz) : face;
+        else if (f.speed > 2.5 && moved > 0.001) heading = Math.atan2(nx - f.px, nz - f.pz);
+        let diff = heading - f.root.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        const rot = f.root.rotation.y + diff * Math.min(1, real * 6);
+        f.px = nx; f.pz = nz;
+        const cycleLen = (1.5 + 0.3 * Math.min(f.speed, 8)) * FIG;
+        f.phase += (Math.PI * 2 * moved) / cycleLen + real * (f.speed < 0.5 ? 1.6 : 0);
+        f.pose = [nx, nz, rot, f.phase, Math.min(1, f.speed / 6), 1, 0, 0, 0, 0, 0, 0, 0];
+        applyPose(f, f.pose);
+      });
     };
     const removeFigure = (f) => { scene.remove(f.root); f.mats.forEach((mat) => mat.dispose()); f.tag.remove(); };
 
@@ -587,6 +642,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           f.ring.visible = key === fr.carrier;
           if (key === fr.named) named = { f, name: fr.name };
         });
+        if (fr.offs) officials.forEach((o, i) => { if (fr.offs[i]) applyPose(o.f, fr.offs[i]); });
         [bx, by, bz] = fr.ball;
         ball.position.set(bx, by, bz);
         if (rec.impact && !replay.netDone && replay.t >= rec.impact.t) { replay.netDone = true; hitNet(rec.impact.x, rec.impact.y, rec.impact.z); }
@@ -676,6 +732,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           if (isCarrier || (visual.hl && p.key === visual.hl.celebrateKey)) named = { f, name: surname(info.name || ''), key: p.key };
         });
         figures.forEach((f, key) => { if (!live.has(key)) { removeFigure(f); figures.delete(key); } });
+        moveOfficials(real, bx0, bz0, Object.values(visual.players));
 
         // Ball: height, curl and bounce on top of the director's path.
         const fl = visual.flight;
@@ -725,7 +782,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           rec.t += real;
           const figs = {};
           figures.forEach((f, key) => { if (f.pose) figs[key] = f.pose; });
-          rec.frames.push({ t: rec.t, figs, ball: [bx, by, bz, ball.rotation.x, ball.rotation.z], carrier: visual.carrier, named: named && named.key, name: named && named.name });
+          const offs = officials.map((o) => o.f.pose);
+          rec.frames.push({ t: rec.t, figs, offs, ball: [bx, by, bz, ball.rotation.x, ball.rotation.z], carrier: visual.carrier, named: named && named.key, name: named && named.name });
           if (rec.frames.length > 2400) rec.frames.splice(0, 600); // very long highlight: keep the last ~30 s
           if (hl.phase === 'celebrate' && rec.goalT === null) {
             // The ball went in just before the celebration starts.
@@ -772,7 +830,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       camera.updateMatrixWorld();
 
       const cheer = !replay.active && visual.hl && visual.hl.phase === 'celebrate' ? visual.hl.side : null;
-      stadium.update(paused ? 0 : real, cheer, camera, { x: cx, z: cz });
+      stadium.update(paused ? 0 : real, cheer, camera, { x: cx, z: cz }, !replay.active && !!visual.hl && visual.hl.phase !== 'celebrate');
+      matchday.update(paused ? 0 : real, { ballX: cx, scoringSide: cheer });
       if (!paused) netClock += real * (replay.active ? REPLAY_RATE : 1);
       updateNets();
       if (comp) comp.render(); else renderer.render(scene, camera);
@@ -802,6 +861,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       setText(flashRef.current, 'flash', fla);
       if (flashRef.current && fla) flashRef.current.style.opacity = String(Math.max(0, Math.min(1, visual.flash.timer / 0.4)));
       const score = revealed.score || m.score;
+      stadium.setScreen([`${m.shorts.home} ${score.home} - ${score.away} ${m.shorts.away}`, m.phase === 'ht' ? 'HALF-TIME' : m.phase === 'ft' ? 'FULL-TIME' : m.phase === 'pre' ? 'KICK-OFF SOON' : replay.active ? 'REPLAY' : `${Math.max(1, Math.floor(m.minute || 0))}'`]);
       let ban = null;
       if (replay.active) ban = null;
       else if (visual.banner) ban = [visual.banner.title, visual.banner.subtitle, visual.banner.color];
@@ -833,6 +893,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       cancelAnimationFrame(raf);
       ro.disconnect();
       if (comp) comp.dispose();
+      officials.forEach((o) => o.f.mats.forEach((mat) => mat.dispose()));
       if (fpsEl && fpsEl.parentNode) fpsEl.parentNode.removeChild(fpsEl);
       directorRef.current = { highlight: false };
       figures.forEach((f) => removeFigure(f));

@@ -53,6 +53,63 @@ function tierGeometry(tier, length) {
   return new THREE.ExtrudeGeometry(s, { depth: length, bevelEnabled: false, steps: 1 });
 }
 
+// 2.61 textures -----------------------------------------------------------------------------------------------
+const canvasTex = (w, h, draw, repeat) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; }
+  return t;
+};
+/** Seat rows: u runs across one row (seat pan, then the step behind it), v along 12 m of stand with a stairway. */
+const AISLE_EVERY = 12;
+function seatTexture(colour) {
+  return canvasTex(32, 256, (g, w, h) => {
+    const base = new THREE.Color(colour);
+    g.fillStyle = `#${base.clone().multiplyScalar(0.45).getHexString()}`; g.fillRect(0, 0, w, h); // the step
+    const seatPx = (SEAT_W / AISLE_EVERY) * h;
+    const aisle = (1.2 / AISLE_EVERY) * h;
+    for (let y = aisle; y + seatPx <= h; y += seatPx) {
+      g.fillStyle = `#${base.getHexString()}`; g.fillRect(w * 0.08, y + 1, w * 0.5, seatPx - 2); // seat pan
+      g.fillStyle = `#${base.clone().multiplyScalar(1.18).getHexString()}`; g.fillRect(w * 0.5, y + 1, w * 0.12, seatPx - 2); // seat back
+    }
+    g.fillStyle = '#6b7280'; g.fillRect(0, 0, w, aisle); // stairway
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 0, w * 0.06, aisle); // step edge
+  }, true);
+}
+/** LED ribbon along a tier front, in the club's colours. */
+function ribbonTexture(home, short) {
+  return canvasTex(512, 32, (g, w, h) => {
+    const words = [short || 'HOME', 'MATCHDAY', short || 'HOME', 'FM-LITE'];
+    words.forEach((t, i) => {
+      g.fillStyle = i % 2 ? '#0f172a' : home.primary; g.fillRect((i * w) / 4, 0, w / 4, h);
+      g.fillStyle = i % 2 ? home.primary === '#0f172a' ? '#e2e8f0' : home.primary : home.secondary;
+      g.font = '800 20px ui-sans-serif, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(t, (i * w) / 4 + w / 8, h / 2 + 1, w / 4 - 10);
+    });
+  }, true);
+}
+/** Floodlight head: rows of lamps on a dark panel. */
+function lampTexture() {
+  return canvasTex(64, 48, (g, w, h) => {
+    g.fillStyle = '#1f2937'; g.fillRect(0, 0, w, h);
+    for (let y = 6; y < h; y += 12) for (let x = 6; x < w; x += 12) {
+      const gr = g.createRadialGradient(x, y, 0, x, y, 5); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#94a3b8');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, 4.5, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+/** Crowd cut-outs: a body with shoulders and arms; a round head. White, so the instance colour shows. */
+const fanBodyTexture = () => canvasTex(32, 32, (g) => {
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.moveTo(5, 32); g.lineTo(4, 12); g.quadraticCurveTo(5, 4, 16, 3); g.quadraticCurveTo(27, 4, 28, 12); g.lineTo(27, 32); g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(4, 14, 3, 18); g.fillRect(25, 14, 3, 18); // arms in shadow
+});
+const fanHeadTexture = () => canvasTex(16, 16, (g) => {
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(8, 8, 7, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(30,20,10,0.55)'; g.beginPath(); g.arc(8, 6, 7, Math.PI, 0); g.fill(); // hair
+});
+
 /** A radial glow texture for floodlight heads. */
 function glowTexture() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
@@ -130,8 +187,15 @@ export function buildStadium(scene, venue, keep, lights) {
     });
   }
 
-  const seatMat = keep(new THREE.MeshStandardMaterial({ color: shade(home.primary, 0.55), roughness: 0.9 }));
-  const seatMatAlt = keep(new THREE.MeshStandardMaterial({ color: shade(home.secondary, 0.45), roughness: 0.9 }));
+  const seatTex = (hex) => { const t = keep(seatTexture(`#${shade(hex, 0.62).getHexString()}`)); t.repeat.set(1 / ROW_D, 1 / AISLE_EVERY); return t; };
+  const seatMat = keep(new THREE.MeshStandardMaterial({ map: seatTex(home.primary), roughness: 0.85 }));
+  const seatMatAlt = keep(new THREE.MeshStandardMaterial({ map: seatTex(home.secondary === '#ffffff' || home.secondary === '#f8fafc' ? '#94a3b8' : home.secondary), roughness: 0.85 }));
+  const ribbonTex = keep(ribbonTexture(home, v.homeShort));
+  const ribbonMat = keep(new THREE.MeshStandardMaterial({ map: ribbonTex, emissiveMap: ribbonTex, emissive: '#ffffff', emissiveIntensity: evening ? 0.85 : 0.35, roughness: 0.5 }));
+  const glassMat = keep(new THREE.MeshStandardMaterial({ color: evening ? '#fde68a' : '#334155', emissive: evening ? '#f59e0b' : '#000000', emissiveIntensity: evening ? 0.35 : 0, roughness: 0.15, metalness: 0.5 }));
+  const fasciaMat = keep(new THREE.MeshStandardMaterial({ color: shade(home.primary, 0.8), roughness: 0.6, metalness: 0.2 }));
+  const stripMat = keep(new THREE.MeshBasicMaterial({ color: evening ? '#fffbeb' : '#94a3b8' }));
+  let screenSpot = null;
   const concrete = keep(new THREE.MeshStandardMaterial({ color: evening ? '#1f2937' : '#6b7280', roughness: 1 }));
   const roofMat = keep(new THREE.MeshStandardMaterial({ color: evening ? '#1e293b' : '#4b5563', roughness: 0.7, metalness: 0.1, side: THREE.DoubleSide })); // you mostly see the underside
   const fanSpots = []; // [x, y, z, stand]
@@ -155,7 +219,22 @@ export function buildStadium(scene, venue, keep, lights) {
     tiers.forEach((tier, ti) => {
       // ExtrudeGeometry: group 0 is the stepped end caps (concrete), group 1 the rows (seats).
       const mesh = new THREE.Mesh(keep(tierGeometry(tier, st.len)), [concrete, ti % 2 ? seatMatAlt : seatMat]);
+      mesh.receiveShadow = !!lights.detail;
       g.add(mesh);
+      // Between tiers: hospitality-box windows and an LED ribbon along the upper tier's front (2.61).
+      if (ti > 0) {
+        const prevTop = tiers[ti - 1].h0 + tiers[ti - 1].rows * tiers[ti - 1].rise;
+        const ribbon = new THREE.Mesh(keep(new THREE.PlaneGeometry(st.len, 0.9)), ribbonMat);
+        ribbon.position.set(tier.d0 - 0.04, tier.h0 - 0.55, st.len / 2); ribbon.rotation.y = -Math.PI / 2;
+        ribbonTex.repeat.set(st.len / 40, 1);
+        g.add(ribbon);
+        const gh = tier.h0 - prevTop - 1.6;
+        if (gh > 0.8) {
+          const glass = new THREE.Mesh(keep(new THREE.PlaneGeometry(st.len, gh)), glassMat);
+          glass.position.set(tier.d0 - 0.03, prevTop + 0.4 + gh / 2, st.len / 2); glass.rotation.y = -Math.PI / 2;
+          g.add(glass);
+        }
+      }
       // Fans: one spot per seat (or per few seats in big grounds), on each row's step.
       const v3 = new THREE.Vector3();
       for (let r = 0; r < tier.rows; r += Math.max(1, Math.round(spacing / SEAT_W * 0.8))) {
@@ -180,6 +259,17 @@ export function buildStadium(scene, venue, keep, lights) {
       roof.position.set(backD - roofDepth / 2 + 1, topH + 6, st.len / 2);
       roof.rotation.z = -0.05;
       g.add(roof);
+      // 2.61: a fascia in club colours along the roof's front edge, a light strip under it, and trusses below.
+      const frontD = backD - roofDepth + 1;
+      const fascia = new THREE.Mesh(keep(new THREE.BoxGeometry(0.4, 1.3, st.len)), fasciaMat);
+      fascia.position.set(frontD, topH + 6 - 0.3 - roofDepth * 0.05 * 0.5, st.len / 2); g.add(fascia);
+      const strip = new THREE.Mesh(keep(new THREE.BoxGeometry(0.3, 0.12, st.len * 0.96)), stripMat);
+      strip.position.set(frontD + 0.4, topH + 6 - 1.0 - roofDepth * 0.025, st.len / 2); g.add(strip);
+      for (let s = 4.5; s < st.len; s += 9) {
+        const truss = new THREE.Mesh(keep(new THREE.BoxGeometry(roofDepth, 0.5, 0.18)), concrete);
+        truss.position.set(backD - roofDepth / 2 + 1, topH + 5.55, s); truss.rotation.z = -0.05; g.add(truss);
+      }
+      if (st.key === 'right' && capacity >= 20000) screenSpot = { g, d: backD - 1.5, h: topH + 1.5, len: st.len };
       for (let s = 4; s < st.len; s += 18) {
         const col = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.25, 0.25, topH + 6, 6)), concrete);
         col.position.set(backD + 0.6, (topH + 6) / 2, s);
@@ -200,10 +290,12 @@ export function buildStadium(scene, venue, keep, lights) {
   const fanW = Math.min(0.62, spacing * 0.78);
   const bodyGeo = keep(new THREE.PlaneGeometry(fanW, 0.62));
   const headGeo = keep(new THREE.PlaneGeometry(fanW * 0.5, 0.26));
-  const fanMat = keep(new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
+  // 2.61: shaped cut-outs (shoulders, arms, a round head with hair) instead of plain rectangles.
+  const fanMat = keep(new THREE.MeshLambertMaterial({ color: '#ffffff', map: keep(fanBodyTexture()), alphaTest: 0.5, side: THREE.DoubleSide }));
+  const headMat = keep(new THREE.MeshLambertMaterial({ color: '#ffffff', map: keep(fanHeadTexture()), alphaTest: 0.5, side: THREE.DoubleSide }));
   const n = Math.max(1, spots.length);
   const bodies = new THREE.InstancedMesh(bodyGeo, fanMat, n);
-  const heads = new THREE.InstancedMesh(headGeo, fanMat, n);
+  const heads = new THREE.InstancedMesh(headGeo, headMat, n);
   bodies.count = spots.length; heads.count = spots.length;
   const neutral = ['#1f2937', '#111827', '#374151', '#4b5563', '#1e293b', '#0f172a', '#e5e7eb', '#9ca3af', '#78350f', '#1e3a8a'];
   const skins = ['#f1c7a5', '#e0ac85', '#c68a5f', '#9b6a43', '#6f4a2e'];
@@ -238,18 +330,66 @@ export function buildStadium(scene, venue, keep, lights) {
     place(i, 0);
   });
   [bodies, heads].forEach((im) => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; root.add(im); });
+  // Fans who never sit still (Medium and High): they bob, clap and stand up when an attack builds.
+  const restless = [];
+  if (lights.detail) for (let i = 0; i < spots.length; i += 1) if (rand01(i, 21) < 0.12) restless.push(i);
+
+  // Flags waved in the crowd: big two-colour flags in the home end and a couple in the away block.
+  const flagTex = (kit) => keep(canvasTex(64, 40, (g2, w, h) => { g2.fillStyle = kit.primary; g2.fillRect(0, 0, w, h); g2.fillStyle = kit.secondary; for (let x = 0; x < w; x += 16) g2.fillRect(x, 0, 8, h); }));
+  const flagMats = { 0: keep(new THREE.MeshLambertMaterial({ map: flagTex(home), side: THREE.DoubleSide })), 1: keep(new THREE.MeshLambertMaterial({ map: flagTex(away), side: THREE.DoubleSide })) };
+  const flagGeo = keep(new THREE.PlaneGeometry(3, 1.9, 6, 1)); flagGeo.translate(1.5, 0, 0);
+  const crowdFlags = [];
+  const flagCount = Math.min(14, Math.round(spots.length / 900));
+  for (let k = 0, tries = 0; k < flagCount && tries < 400 && spots.length; tries += 1) {
+    const i = Math.floor(rand01(tries, 31) * spots.length);
+    const sd = side[i];
+    if (sd === 1 && crowdFlags.filter((f) => f.side === 1).length >= 2) continue;
+    const [x, y, z, , yaw] = spots[i];
+    const pole = new THREE.Group(); pole.position.set(x, y + 2.2, z); pole.rotation.y = yaw + Math.PI / 2;
+    const fl = new THREE.Mesh(flagGeo, flagMats[sd]); pole.add(fl); root.add(pole);
+    crowdFlags.push({ pole, fl, side: sd, ph: rand01(k, 33) * 6 });
+    k += 1;
+  }
+
+  // Big screen at one end (bigger grounds): the score and the time.
+  let screen = null;
+  if (screenSpot) {
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 192;
+    const stex = keep(new THREE.CanvasTexture(sc)); stex.colorSpace = THREE.SRGBColorSpace;
+    const sm = new THREE.Mesh(keep(new THREE.PlaneGeometry(14, 5.25)), keep(new THREE.MeshBasicMaterial({ map: stex })));
+    sm.position.set(screenSpot.d, screenSpot.h + 2.9, screenSpot.len / 2); sm.rotation.y = -Math.PI / 2;
+    const fr = new THREE.Mesh(keep(new THREE.BoxGeometry(0.5, 6, 15)), concrete);
+    fr.position.set(screenSpot.d + 0.3, screenSpot.h + 2.9, screenSpot.len / 2);
+    screenSpot.g.add(fr); screenSpot.g.add(sm);
+    screen = { c: sc, tex: stex, text: '' };
+  }
+  const setScreen = (lines) => {
+    if (!screen) return;
+    const key = lines.join('|');
+    if (key === screen.text) return;
+    screen.text = key;
+    const g2 = screen.c.getContext('2d');
+    g2.fillStyle = '#020617'; g2.fillRect(0, 0, 512, 192);
+    g2.fillStyle = home.primary; g2.fillRect(0, 0, 512, 10); g2.fillStyle = away.primary; g2.fillRect(0, 182, 512, 10);
+    g2.fillStyle = '#f8fafc'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    g2.font = '800 70px ui-sans-serif, system-ui, sans-serif'; g2.fillText(lines[0] || '', 256, 82, 490);
+    g2.fillStyle = '#34d399'; g2.font = '700 36px ui-sans-serif, system-ui, sans-serif'; g2.fillText(lines[1] || '', 256, 150, 490);
+    screen.tex.needsUpdate = true;
+  };
 
   // Floodlights: four pylons behind the corners (lit in the evening).
   const pylonH = Math.max(28, Math.min(55, 22 + Math.sqrt(capacity) * 0.12));
   const glowMat = keep(new THREE.MeshBasicMaterial({ map: keep(glowTexture()), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: evening ? 1 : 0 }));
   const glowGeo = keep(new THREE.PlaneGeometry(16, 16));
   const glows = [];
+  const lampTex = keep(lampTexture());
+  const lampMat = keep(new THREE.MeshStandardMaterial({ color: '#ffffff', map: lampTex, emissiveMap: lampTex, emissive: evening ? '#fffbe6' : '#000000', emissiveIntensity: evening ? 1.4 : 0, roughness: 0.4 }));
   [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => {
     const px = sx * (HALF_L + GAP + 14); const pz = sz * (HALF_W + GAP + 14);
     const mast = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.5, 0.9, pylonH, 8)), concrete);
     mast.position.set(px, pylonH / 2, pz);
     root.add(mast);
-    const head = new THREE.Mesh(keep(new THREE.BoxGeometry(6, 4, 1)), keep(new THREE.MeshStandardMaterial({ color: '#e5e7eb', emissive: evening ? '#fffbe6' : '#000000', emissiveIntensity: evening ? 1.2 : 0 })));
+    const head = new THREE.Mesh(keep(new THREE.BoxGeometry(6, 4, 1)), lampMat);
     head.position.set(px, pylonH + 1.5, pz);
     head.lookAt(0, 0, 0);
     root.add(head);
@@ -285,9 +425,23 @@ export function buildStadium(scene, venue, keep, lights) {
 
   let clock = 0;
   let cheering = false;
-  const update = (real, cheerSide, camera, centre) => {
+  const update = (real, cheerSide, camera, centre, excite = false) => {
     clock += real;
     glows.forEach((gl) => gl.lookAt(camera.position));
+    crowdFlags.forEach((f) => {
+      const wave = cheerSide !== null && cheerSide !== undefined && (cheerSide === 'home' ? 0 : 1) === f.side ? 2.2 : 1;
+      f.pole.rotation.z = Math.sin(clock * 1.6 * wave + f.ph) * 0.5;
+      f.fl.rotation.y = Math.sin(clock * 3 + f.ph) * 0.35;
+    });
+    if (restless.length && real > 0 && (cheerSide === null || cheerSide === undefined)) {
+      const amp = excite ? 0.22 : 0.05;
+      const rate = excite ? 7 : 3;
+      for (let k = 0; k < restless.length; k += 1) {
+        const i = restless[k];
+        place(i, Math.max(0, Math.sin(clock * rate + rand01(i, 9) * 6.28)) * amp * (0.5 + rand01(i, 22)));
+      }
+      bodies.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
+    }
     // Fans of the scoring side jump while the goal is celebrated.
     if (cheerSide !== null && cheerSide !== undefined) {
       cheering = true;
@@ -317,5 +471,5 @@ export function buildStadium(scene, venue, keep, lights) {
       weatherObj.position.set(centre.x, 0, centre.z * 0.5);
     }
   };
-  return { update, root, info: { capacity, fill, fans: spots.length, rows: baseRows, evening, weather } };
+  return { update, setScreen, root, info: { capacity, fill, fans: spots.length, rows: baseRows, evening, weather } };
 }

@@ -884,6 +884,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `src/ui/match/players3d.js`: lathed body parts (tapered torso, thighs, calves; rounded boots; taller head), collar and sock-top trims in the kit's second colour (Medium+), one shared face texture tinted by skin colour, and `torsoCanvas` (pattern + side panels, hem, a plain generic badge, fabric shading) used for every shirt.
 - Gait: legs cycle with distance covered (stride grows with speed, so feet don't skate), walk vs sprint shapes, arm counter-swing, hip/shoulder twist, toe-point on the back swing, head kept level, idle breathing. Pose index 12 = `bank` (lean into turns); older replay frames without it read as 0. Keepers' gloves are bigger.
 
+
+### 2.61 — 3D graphics step 3: stadiums and matchday
+- `src/ui/match/matchday3d.js` (`buildMatchday`): scrolling LED boards (generic messages and club short names, no real sponsors), dugouts on the far touchline with seated subs/coaches, managers pacing the technical areas (they jump for goals), fourth official, ball boys, photographers with long lenses, waving corner flags. Static people are merged geometry drawn as instanced meshes.
+- `stadium3d.js`: seat texture with stairways every 12 m, LED ribbons and hospitality windows between tiers, roof fascia in club colours plus a light strip and trusses, lamp-grid floodlight heads, shaped crowd cut-outs, restless fans (Medium+, more during attacks), crowd flags, a big screen (capacity 20k+) set via `setScreen` with the score and minute.
+- Officials in `Pitch3D.jsx`: referee keeps a diagonal view of play; assistants hold the second-last defender's line on opposite touchlines (with flags); kit colour picked to clash least with both teams and keepers. Recorded in replay frames as `offs`.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
