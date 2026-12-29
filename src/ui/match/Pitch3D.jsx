@@ -79,7 +79,10 @@ const pidHash = (pid, salt) => {
 };
 
 /** Pose numbers, recorded for replays: */
-// [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch, bank]
+// [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch, bank, cel, ct]
+// cel/ct (2.62): for the scorer (mood 1) the celebration style and seconds since the goal; for teammates (mood 2)
+// how wrapped up in the pile-on they are (0–1); for the beaten side (mood 3) 0 hands on head, 1 hands on knees,
+// 2 the keeper sat on the grass.
 // bank (2.60): lean into a turn; missing in older recordings (counts as 0).
 // kick: 0 none, else 0–1 progress of a kick (negative = a harder shot); mood: 0 play, 1 scorer, 2 teammate, 3 dejected.
 
@@ -157,7 +160,7 @@ function styleFigure(f, pid, isGK) {
 const smooth = (t) => t * t * (3 - 2 * t);
 /** Sets every joint from a pose (see the pose numbers above). Shared by live play and replays. */
 function applyPose(f, P) {
-  const [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch, bank = 0] = P;
+  const [x, z, rot, phase, run, opacity, roll, lift, arms, kick, mood, crouch, bank = 0, cel = -1, ct = 0] = P;
   f.root.position.set(x, 0, z);
   f.root.rotation.y = rot;
   const [L, R] = f.legs; const [AL, AR] = f.arms;
@@ -216,21 +219,72 @@ function applyPose(f, P) {
     });
     if (lift > 0.05) { f.head.rotation.x = 0.35; lean += 0.15; L.knee.rotation.x = 0.9; R.knee.rotation.x = 0.4; } // heading: neck snaps forward
   }
-  // Celebrations.
-  if (mood === 1) { // scorer: aeroplane arms while running, fist pumps when stopped
+  // Celebrations (2.62). Scorer styles: 0 knee slide, 1 aeroplane, 2 kiss the badge then point to the fans,
+  // 3 leaping fist punches, 4 both arms to the sky, 5 hand cupped to the ear. Older recordings (cel -1) use the
+  // aeroplane / fist-pump celebration.
+  const setArm = (a, x, zOut, elbow) => { a.shoulder.rotation.set(x, 0, a.side * zOut); a.elbow.rotation.x = elbow; };
+  if (mood === 1) {
+    const style = cel < 0 ? 1 : cel;
+    const running = run > 0.35;
     const air = Math.min(1, run * 1.5);
-    AL.shoulder.rotation.set(-0.2 * (1 - air) - 2.6 * (1 - air), 0, -1.45 * air - 0.2); AR.shoulder.rotation.set(-2.6 * (1 - air), 0, 1.45 * air + 0.2);
-    AL.elbow.rotation.x = -0.1 - 1.2 * (1 - air) * (0.5 + 0.5 * Math.sin(phase * 2)); AR.elbow.rotation.x = -0.1;
-    lean = 0.1 - 0.25 * (1 - air);
-    hipsY += (1 - air) * Math.max(0, Math.sin(phase * 1.4)) * 0.25;
-  } else if (mood === 2) { // teammates: both arms up
+    if (style === 0 && ct > 1.1) {
+      // Knee slide: kneeling, leaning back, arms flung wide and up, chin to the sky.
+      const k = smooth(Math.min(1, (ct - 1.1) / 0.25));
+      [L, R].forEach((leg) => { leg.hip.rotation.x = leg.hip.rotation.x * (1 - k) + 0.15 * k; leg.knee.rotation.x = leg.knee.rotation.x * (1 - k) + 1.65 * k; leg.foot.rotation.x = 0.7 * k; });
+      setArm(AL, -2.2, 0.75, -0.2); setArm(AR, -2.2, 0.75, -0.2);
+      lean = -0.45 * k + lean * (1 - k); hipsY = 0.93 - 0.42 * k; f.head.rotation.x = -0.45 * k;
+    } else if (style === 2 && !running) {
+      // Kiss the badge, then point at the fans.
+      if (ct < 2.3) { setArm(AR, -1.15, -0.55, -2.0); setArm(AL, -0.3, 0.3, -0.5); f.head.rotation.x = 0.35; lean = 0.15; }
+      else { setArm(AR, -2.4, 0.15, -0.05); setArm(AL, -0.2, 0.35, -0.4); lean = -0.05; f.head.rotation.x = -0.2; }
+    } else if (style === 3 && !running) {
+      // Leaps with a fist punched at the sky.
+      const hop = Math.max(0, Math.sin(phase * 1.6));
+      setArm(AR, -3.0, 0.1, -0.05); setArm(AL, -0.6, 0.45, -1.6);
+      hipsY += hop * 0.32; lean = -0.1; f.head.rotation.x = -0.3;
+      L.knee.rotation.x = 0.3 + 0.6 * (1 - hop); R.knee.rotation.x = 0.3 + 0.6 * (1 - hop);
+    } else if (style === 4 && !running) {
+      // Both arms to the sky.
+      setArm(AL, -2.95, 0.22, -0.05); setArm(AR, -2.95, 0.22, -0.05); lean = -0.15; f.head.rotation.x = -0.45;
+    } else if (style === 5 && !running) {
+      // Hand cupped to the ear, other arm out wide.
+      setArm(AR, -1.3, 0.95, -2.25); setArm(AL, -0.15, 1.35, -0.1); lean = -0.05; f.head.rotation.x = -0.1;
+    } else if (style === 2 || style === 5) {
+      // Running away with one arm raised, finger pointing.
+      setArm(AR, -2.7, 0.15, -0.1);
+    } else {
+      // Aeroplane while running; fist pumps when stopped.
+      AL.shoulder.rotation.set(-0.2 * (1 - air) - 2.6 * (1 - air), 0, -1.45 * air - 0.2); AR.shoulder.rotation.set(-2.6 * (1 - air), 0, 1.45 * air + 0.2);
+      AL.elbow.rotation.x = -0.1 - 1.2 * (1 - air) * (0.5 + 0.5 * Math.sin(phase * 2)); AR.elbow.rotation.x = -0.1;
+      lean = 0.1 - 0.25 * (1 - air);
+      hipsY += (1 - air) * Math.max(0, Math.sin(phase * 1.4)) * 0.25;
+    }
+  } else if (mood === 2) {
+    // Teammates: arms up as they run in, then wrap the scorer up (arms forward and round, leaning in, bouncing).
+    const hug = Math.max(0, cel);
     const w = 0.3 * Math.sin(phase * 1.5);
-    AL.shoulder.rotation.set(-2.7 + w, 0, -0.35); AR.shoulder.rotation.set(-2.7 - w, 0, 0.35);
-    AL.elbow.rotation.x = -0.3; AR.elbow.rotation.x = -0.3;
-  } else if (mood === 3) { // the other team: hands on heads
-    AL.shoulder.rotation.set(-2.5, 0, -0.75); AR.shoulder.rotation.set(-2.5, 0, 0.75);
-    AL.elbow.rotation.x = -2.2; AR.elbow.rotation.x = -2.2;
-    lean = 0.25; f.head.rotation.x = 0.35;
+    AL.shoulder.rotation.set((-2.7 + w) * (1 - hug) - 1.45 * hug, 0, -0.35 * (1 - hug) + 0.4 * hug);
+    AR.shoulder.rotation.set((-2.7 - w) * (1 - hug) - 1.45 * hug, 0, 0.35 * (1 - hug) - 0.4 * hug);
+    AL.elbow.rotation.x = -0.3 - 0.7 * hug; AR.elbow.rotation.x = -0.3 - 0.7 * hug;
+    lean = lean * (1 - hug) + 0.3 * hug;
+    hipsY += hug * Math.max(0, Math.sin(phase * 2.2)) * 0.12;
+  } else if (mood === 3) {
+    if (cel === 2) {
+      // The beaten keeper sits on the grass, forearms on his knees.
+      [L, R].forEach((leg, i) => { leg.hip.rotation.x = -1.45; leg.hip.rotation.z = (i ? 1 : -1) * 0.18; leg.knee.rotation.x = 0.55; leg.foot.rotation.x = 0.1; });
+      setArm(AL, -0.9, 0.25, -0.5); setArm(AR, -0.9, 0.25, -0.5);
+      lean = 0.35; hipsY = 0.24; f.head.rotation.x = 0.45;
+    } else if (cel === 1) {
+      // Hands on knees.
+      L.hip.rotation.x = -0.45; R.hip.rotation.x = -0.45; L.knee.rotation.x = 0.55; R.knee.rotation.x = 0.55;
+      setArm(AL, -0.85, 0.12, -0.15); setArm(AR, -0.85, 0.12, -0.15);
+      lean = 0.85; hipsY -= 0.12; f.head.rotation.x = 0.1;
+    } else {
+      // Hands on heads.
+      AL.shoulder.rotation.set(-2.5, 0, -0.75); AR.shoulder.rotation.set(-2.5, 0, 0.75);
+      AL.elbow.rotation.x = -2.2; AR.elbow.rotation.x = -2.2;
+      lean = 0.25; f.head.rotation.x = 0.35;
+    }
   }
   f.spine.rotation.x = lean;
   if (!mood && !crouch && !(lift > 0.05)) f.head.rotation.x = -lean * 0.55; // eyes stay up when leaning into a run
@@ -409,6 +463,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     };
     shared.tags = tagsRef.current;
     const figures = new Map();
+    const celeb = { hl: null, t: 0, style: 1 }; // 2.62: the goal celebration in progress
     const nameTag = nameRef.current;
     const proj = new THREE.Vector3();
     const toScreen = (x, y, z) => {
@@ -611,7 +666,7 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
     };
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    if (window.FM3D_CAPTURE) Object.assign(window.__fm3d, { rec, replay, rig, fly, ballSim, figures }); // test-page hooks
+    if (window.FM3D_CAPTURE) Object.assign(window.__fm3d, { rec, replay, rig, fly, ballSim, figures, applyPose }); // test-page hooks
     const frame = (now) => {
       const real = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -651,6 +706,15 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
         updatePitchVisual(visual, m, animate ? real : 0, speedRef.current);
 
         const bx0 = wx(visual.ball.x); const bz0 = wz(visual.ball.y);
+        // 2.62: one celebration style per goal (fixed by the scorer and the minute, so a replay or a reload matches).
+        const hlc = visual.hl && visual.hl.phase === 'celebrate' ? visual.hl : null;
+        if (hlc && celeb.hl !== hlc) {
+          const sp = visual.players[hlc.celebrateKey];
+          celeb.hl = hlc; celeb.t = 0;
+          celeb.style = Math.floor(pidHash(`${sp ? sp.pid : ''}|${m.minute || 0}`, 41) * 6);
+        } else if (!hlc) celeb.hl = null;
+        if (hlc) celeb.t += real;
+        const scorerFig = hlc ? figures.get(hlc.celebrateKey) : null;
         // Players
         const live = new Set();
         Object.values(visual.players).forEach((p) => {
@@ -720,11 +784,20 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
           const kick = f.kickT > 0 ? (0.3 + 0.7 * (1 - f.kickT / 0.45)) * (f.kickHard ? -1 : 1) : 0; // starts late in the wind-up: the ball has just left
           const hl = visual.hl;
           let mood = 0;
-          if (hl && hl.phase === 'celebrate') mood = p.key === hl.celebrateKey ? 1 : p.side === hl.side ? 2 : 3;
+          let cel = -1;
+          if (hl && hl.phase === 'celebrate') {
+            mood = p.key === hl.celebrateKey ? 1 : p.side === hl.side ? 2 : 3;
+            if (mood === 1) cel = celeb.style;
+            else if (mood === 2) {
+              const near = scorerFig && p.role !== 'GK' && Math.hypot(scorerFig.root.position.x - x, scorerFig.root.position.z - z) < 2.6 ? 1 : 0;
+              f.hug = (f.hug || 0) + (near - (f.hug || 0)) * Math.min(1, real * 5);
+              cel = f.hug;
+            } else cel = p.role === 'GK' ? 2 : pidHash(p.pid, 9) < 0.35 ? 1 : 0;
+          } else f.hug = 0;
           const ownGoalX = p.side === 'home' ? -LEN / 2 : LEN / 2;
           const crouchT = p.role === 'GK' && f.speed < 2 && !rollT && !mood ? (Math.abs(bx0 - ownGoalX) < 35 ? 1 : 0.35) : 0;
           f.crouch = (f.crouch || 0) + (crouchT - (f.crouch || 0)) * Math.min(1, real * 4);
-          f.pose = [x, z, rot, f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1, f.roll, f.lift, f.armsUp, kick, mood, f.crouch, f.bank];
+          f.pose = [x, z, rot, f.phase, Math.min(1, f.speed / 6), p.leaving ? 0.5 : 1, f.roll, f.lift, f.armsUp, kick, mood, f.crouch, f.bank, cel, celeb.t];
           applyPose(f, f.pose);
           const isCarrier = p.key === visual.carrier;
           f.ring.visible = isCarrier;
@@ -808,7 +881,8 @@ export default function Pitch3D({ matchRef, speedRef, pausedRef, directorRef, on
       ballShadow.scale.setScalar(1 + by * 0.08);
 
       // Cameras: each mode aims at the ball; the rig glides there, so switching is smooth.
-      const mode = replay.active ? replay.cam : camModeRef.current;
+      const celebratingNow = !replay.active && visual.hl && visual.hl.phase === 'celebrate';
+      const mode = replay.active ? replay.cam : celebratingNow && camModeRef.current === 'tv' ? 'close' : camModeRef.current; // 2.62: TV cuts in tight on the celebration
       const follow = Math.min(1, real * 1.6 + (m.phase === 'pre' ? 1 : 0));
       // During a celebration the cameras follow the scorer rather than the ball in the net.
       let cx = bx; let cy = by; let cz = bz;

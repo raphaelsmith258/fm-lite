@@ -487,7 +487,7 @@ export function applyStep(v, m, s) {
       break;
     case 'celebrate': {
       hl.phase = 'celebrate';
-      hl.timer = 2.2;
+      hl.timer = 3.6; // 2.62: long enough for a knee slide, a pile-on or a point to the crowd
       hl.celebrateKey = s.key;
       const scorer = v.players[s.key];
       hl.corner = scorer && (scorer.side === 'home' ? scorer.y : 1 - scorer.y) > 0.5 ? 0.94 : 0.06;
@@ -504,7 +504,7 @@ export function runScript(v, m, dt) {
   const hl = v.hl;
   hl.elapsed += dt;
   if (hl.carryTimer > 0) hl.carryTimer -= dt;
-  if (hl.elapsed > VIS.MAX_HIGHLIGHT_SECONDS) {
+  if (hl.elapsed > VIS.MAX_HIGHLIGHT_SECONDS && hl.phase === 'play') { // a celebration always plays out
     if (hl.phase !== 'play') setKickoff(v, m, other(hl.side));
     v.banner = null;
     endHighlight(v);

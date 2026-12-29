@@ -890,6 +890,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `stadium3d.js`: seat texture with stairways every 12 m, LED ribbons and hospitality windows between tiers, roof fascia in club colours plus a light strip and trusses, lamp-grid floodlight heads, shaped crowd cut-outs, restless fans (Medium+, more during attacks), crowd flags, a big screen (capacity 20k+) set via `setScreen` with the score and minute.
 - Officials in `Pitch3D.jsx`: referee keeps a diagonal view of play; assistants hold the second-last defender's line on opposite touchlines (with flags); kit colour picked to clash least with both teams and keepers. Recorded in replay frames as `offs`.
 
+
+### 2.62 — 3D graphics step 4: celebrations
+- One celebration style per goal, fixed by scorer id + minute: knee slide, aeroplane, kiss the badge then point to the fans, leaping fist punches, arms to the sky, hand cupped to the ear. Teammates wrap the scorer up when within 2.6 m (pile-on bounce). Beaten side: hands on heads or on knees; their keeper sits on the grass.
+- Pose indices 13/14 = `cel`/`ct` (see the comment above `applyPose`); older recordings read as -1/0 (old aeroplane celebration).
+- TV camera cuts to the close framing during a celebration. Director: celebrate phase 2.2 → 3.6 s, and the 12 s highlight cap now applies only to build-up play, so a celebration is never cut short. Visual only (fingerprint unchanged).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
