@@ -922,6 +922,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Default shorts: gold/yellow accent colours give white shorts (`defaultShorts` in kits.js), so Man Utd and Liverpool no longer play in yellow shorts.
 - Small: talks "earlier today" instead of "0 days ago", portal league card says "not started" before the first game, unnamed managers get a "?" avatar and an Edit hint. `window.__fmNav` test hook when `window.FM_TEST` is set.
 
+
+### 3.0.2 — bigger real squads
+- `CONFIG.MAX_SQUAD` 28 → 36, so database squads keep their academy players (the importer slices at this number).
+- `aiSurplus` no longer cuts or lists prospects (21 or under, potential 8+ above OVR); AI clubs trim veterans and fringe players down to `AI_MAX_SQUAD` instead.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

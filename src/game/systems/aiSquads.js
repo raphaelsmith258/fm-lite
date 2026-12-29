@@ -77,7 +77,9 @@ export function aiSurplus(d, c, cache) {
     const role = slots[i].role;
     starterMin[role] = Math.min(starterMin[role] ?? 99, pl.ovr);
   });
-  return squad.filter((p) => !set.has(p.id) && counts[p.position] > 2 && !recentlyTransferred(d, p) && (
+  // 3.0.2: academy prospects (21 or under, 8+ potential to grow) aren't cut or listed just for being behind the starters.
+  const prospect = (p) => p.age <= 21 && (p.potential || 0) - p.ovr >= 8;
+  return squad.filter((p) => !set.has(p.id) && !prospect(p) && counts[p.position] > 2 && !recentlyTransferred(d, p) && (
     (p.age >= vetStartAge(p) && (p.developmentProgress < 0 || p.age >= vetStartAge(p) + 2))
     || (starterMin[p.position] !== undefined && p.ovr <= starterMin[p.position] - 6 && counts[p.position] > CONFIG.SQUAD_TEMPLATE[p.position])
   )).sort((a, b) => a.ovr - b.ovr);

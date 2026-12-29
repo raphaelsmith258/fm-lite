@@ -25,7 +25,7 @@ export const CONFIG = {
   BENCH_SIZE: 7,
   MAX_SUBS: 5,
   MIN_SQUAD: 16,
-  MAX_SQUAD: 28,
+  MAX_SQUAD: 36,
   AI_MIN_SQUAD: 18,
   /** A regular moves to a smaller club only if it's at most this much less famous (reputation points). */
   STEP_DOWN_TOLERANCE: 12,
