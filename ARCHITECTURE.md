@@ -963,6 +963,10 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `CONFIG.DEV`: decline starts at 31 (keepers 34) instead of 30/33, and per season is (5 + 4 × years past the start) × 0.17 OVR instead of (9 + 5 ×) — about 1, 1.5, 2, 3, 3.5, 4.5 from 31 to 36. Form, Physical Conditioning, Fitness & Recovery and facilities still soften it.
 - Real-player world over 4 seasons: 80+ players 442 → 418 (was → 364); 33+ average 66 (was 61); top 100 steady.
 
+
+### 3.0.9 — later retirement
+- `retireAges`: outfield 35–40 (was 34–38), keepers 37–42 (was 36–40). Yearly chance past the minimum 15/30/45/65/85% (was 20/35/55/85), ×0.8 for players still 75+. Persuasion penalty starts at 35.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

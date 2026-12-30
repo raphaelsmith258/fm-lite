@@ -29,7 +29,8 @@ export const curveVetStart = (p) => (p.position === 'GK' ? CONFIG.DEV.GK_VET_STA
 /** Last age at which a player keeps edging toward his potential. */
 export const curveLateAge = (p) => CONFIG.DEV.LATE_GROWTH_AGE + curveFx(p).lateAge;
 
-export const retireAges = (p) => (p.position === 'GK' ? { min: 36, forced: 40 } : { min: 34, forced: 38 });
+// 3.0.9: a year later, with a longer tail (was outfield 34–38, keepers 36–40)
+export const retireAges = (p) => (p.position === 'GK' ? { min: 37, forced: 42 } : { min: 35, forced: 40 });
 
 /** Rough OVR path for the next `n` seasons (for the profile). */
 export function projectCareer(p, n = 4) {
@@ -89,7 +90,7 @@ export function reassessPotential(d) {
 
 // ---------- retirement ----------
 
-const BASE = [0.2, 0.35, 0.55, 0.85]; // by years past the minimum age
+const BASE = [0.15, 0.3, 0.45, 0.65, 0.85]; // by years past the minimum age (3.0.9: was 0.2, 0.35, 0.55, 0.85)
 
 /** Chance (0–1) that a player of this (post-birthday) age retires this summer. */
 export function retireChance(p, age = p.age) {
@@ -101,6 +102,7 @@ export function retireChance(p, age = p.age) {
   if (p.stats.apps < 8) c *= 1.5;
   else if (p.stats.apps >= 25) c *= 0.7;
   if (p.injuryDays > 60) c *= 1.3;
+  if (p.ovr >= 75) c *= 0.8; // 3.0.9: still good enough for the top level: more likely to carry on
   return clamp(c, 0, 0.97);
 }
 
@@ -149,7 +151,7 @@ export function answerRetirement(d, messageId, choice, { trustOf, fanMoodBump } 
   if (choice === 'persuade' && !a.forced) {
     const trust = trustOf ? trustOf(p) : 50;
     const share = clamp(p.stats.apps / 19, 0, 1);
-    const chance = clamp(0.3 + share * 0.3 + (trust - 50) / 150 + (p.morale - 60) / 200 - Math.max(0, p.age - 34) * 0.08, 0.05, 0.9);
+    const chance = clamp(0.3 + share * 0.3 + (trust - 50) / 150 + (p.morale - 60) / 200 - Math.max(0, p.age - 35) * 0.08, 0.05, 0.9);
     if (hashUnit(`persuade:${p.id}:${season}`) < chance) {
       p.retiring = { season, status: 'stays' };
       if (p.contractYears <= 1) { p.contractYears = 2; p.wage = Math.round(p.wage * 0.9 / M(50)) * M(50); }
