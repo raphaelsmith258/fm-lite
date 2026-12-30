@@ -947,6 +947,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Contract demands in one weekly review, and achievements on one day, share a message.
 - Club Overview shows "Not started" before the first league game.
 
+
+### 3.0.6 — sensible weak-spot advice
+- `buildSquadReport` judges the user's own XI (when complete and fit; otherwise the auto pick) and rates each slot with `slotRatingFor` (real and second positions, roles), not OVR × DEF/MID/FWD factor.
+- If a fit player outside the XI would rate 4+ higher in the weak slot, the advice is a "Selection" tip (play him there) instead of a signing.
+- `findTargets` takes `dpos` (natural or second position must match the slot) and `maxAge` (default 33), and marks down players over 29.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

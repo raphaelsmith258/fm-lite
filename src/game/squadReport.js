@@ -3,7 +3,7 @@ import { M } from './moneyScale.js';
 import { knowledgeOf } from './systems/knowledge.js';
 import { CONFIG, FACILITIES, FORMATIONS, POSITIONS, POSITION_NAMES, moraleTier, planSchedule, sharpOf } from './config.js';
 import { autoSelectLineup } from './engine/match.js';
-import { positionFactor } from './engine/tactics.js';
+import { dposFamiliarity, positionFactor, slotDpos, slotRatingFor, slotRole } from './engine/tactics.js';
 import { clubsInDivision, prospectRange } from './factories.js';
 import { instantSaleFee } from './reducer.js';
 import { askingPriceFor, estimateRange, getSquad, getUserClub, getWageBill, isAvailable, isKnown, userDivision, userLoanees } from './selectors.js';
@@ -30,20 +30,23 @@ export function visibleOvr(s, p) {
   return Math.round((lo + hi) / 2);
 }
 
-export function findTargets(s, { role, minOvr, maxFee, limit = 3, youthOnly = false }) {
+export function findTargets(s, { role, dpos = null, minOvr, maxFee, limit = 3, youthOnly = false, maxAge = 33 }) {
   const listed = new Set(s.market.listings.map((l) => l.playerId));
   const out = [];
   const xiCache = {};
   Object.values(s.players).forEach((p) => {
-    if (p.position !== role || p.clubId === s.userClubId || p.injuryDays > 14) return;
+    // 3.0.6: a slot like RW wants players who play RW (natural or second position), not every forward
+    if (dpos ? !(p.dpos === dpos || (p.dalt || []).includes(dpos)) : p.position !== role) return;
+    if (p.clubId === s.userClubId || p.injuryDays > 14) return;
     if (!p.clubId && !listed.has(p.id)) return;
     if (youthOnly && p.age > 21) return;
+    if (p.age > maxAge) return; // 3.0.6: no 37-year-olds as the answer to a weak spot
     const vis = visibleOvr(s, p);
     if (vis < minOvr) return;
     const fee = askingPriceFor(s, p, xiCache);
     if (fee > maxFee) return;
     const known = isKnown(s, p);
-    const score = (vis - minOvr) * 2 - fee / M(1e6) + (known ? 3 : 0) + (listed.has(p.id) ? 1 : 0) + (p.age <= 24 ? 1 : 0);
+    const score = (vis - minOvr) * 2 - fee / M(1e6) + (known ? 3 : 0) + (listed.has(p.id) ? 1 : 0) + (p.age <= 24 ? 1 : 0) - Math.max(0, p.age - 29) * 1.5;
     out.push({ player: p, fee, known, vis, listed: listed.has(p.id), score });
   });
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
@@ -55,9 +58,16 @@ export function buildSquadReport(s) {
   const formation = club.tactics.formation;
   const slots = FORMATIONS[formation];
   const roles = clubRoles(s, club.id);
-  const { lineup, bench } = autoSelectLineup(squad, formation);
-  const starters = lineup.map((pid, i) => ({ p: pid ? s.players[pid] : null, slot: slots[i] }));
-  const eff = (x) => (x.p ? Math.round(x.p.ovr * positionFactor(x.p.position, x.slot.role)) : 0);
+  const t = club.tactics;
+  const auto = autoSelectLineup(squad, formation, t.roles || []);
+  const bench = auto.bench;
+  // 3.0.6: judge the XI you actually pick (where it's complete and fit), rated the way the Tactics screen rates it:
+  // the player's real positions and second positions, not just DEF/MID/FWD.
+  const own = Array.isArray(t.lineup) && t.lineup.length === slots.length && t.lineup.every((id) => id && s.players[id] && s.players[id].clubId === club.id && isAvailable(s.players[id]));
+  const lineup = own ? t.lineup : auto.lineup;
+  const rateAt = (p, i) => (p ? slotRatingFor(p, slots[i], slotRole(t, i)) : 0);
+  const starters = lineup.map((pid, i) => ({ p: pid ? s.players[pid] : null, slot: slots[i], i }));
+  const eff = (x) => Math.round(rateAt(x.p, x.i));
   const teamAvg = starters.length ? starters.reduce((t, x) => t + eff(x), 0) / starters.length : 0;
   const xiSet = new Set(lineup.filter(Boolean));
   const benchSet = new Set(bench);
@@ -96,10 +106,24 @@ export function buildSquadReport(s) {
   });
   Object.values(weakByRole).sort((a, b) => b.gap - a.gap).slice(0, 3).forEach((w) => {
     const role = w.slot.role;
-    const targets = findTargets(s, { role, minOvr: w.eff + 3, maxFee: budget * 0.7 });
-    const who = w.p ? `${w.p.name} (${w.p.ovr} OVR${w.p.position !== role ? `, a ${w.p.position} playing out of position` : ''})` : 'nobody';
+    const dp = slotDpos(w.slot);
+    // Someone in the squad who'd do the job better and isn't starting: that's a team-selection tip, not a signing.
+    const better = squad.filter((p) => isAvailable(p) && !xiSet.has(p.id)).map((p) => ({ p, r: Math.round(rateAt(p, w.i)) })).sort((a, b) => b.r - a.r)[0];
+    if (better && better.r >= w.eff + 4) {
+      add({
+        severity: 'medium',
+        category: 'Selection',
+        title: `Play ${better.p.name} at ${w.slot.label}`,
+        detail: `${better.p.name} would be rated ${better.r} at ${w.slot.label}, against ${w.eff} for ${w.p ? w.p.name : 'the current pick'}. Change it in Tactics.`,
+        actions: [{ label: 'Open Tactics', kind: 'goto', payload: 'tactics' }],
+      });
+      return;
+    }
+    const targets = findTargets(s, { role, dpos: dp, minOvr: w.eff + 3, maxFee: budget * 0.7 });
+    const outOfPos = w.p && dposFamiliarity(w.p, dp) < 0.9;
+    const who = w.p ? `${w.p.name} (${w.p.ovr} OVR${outOfPos ? `, a ${w.p.dpos || w.p.position} playing out of position` : ''})` : 'nobody';
     const actions = [];
-    if (idleScout && targets.every((t) => !t.known)) actions.push({ label: `Send ${idleScout.name.split(' ')[0]} to scout ${POSITION_NAMES[role].toLowerCase()}s`, kind: 'scout', payload: { scoutId: idleScout.id, focus: role } });
+    if (idleScout && targets.every((x) => !x.known)) actions.push({ label: `Send ${idleScout.name.split(' ')[0]} to scout for a ${w.slot.label}`, kind: 'scout', payload: { scoutId: idleScout.id, focus: role } });
     actions.push({ label: 'Open Transfer Market', kind: 'goto', payload: 'transfers' });
     add({
       severity: w.gap >= 8 ? 'high' : 'medium',
