@@ -28,7 +28,7 @@ import { acceptCounter, canBid, completeUserSigning, evaluateDeal, medicalDecisi
 import { addToClub, removeFromClub, roleRating, ratingStars, staffCompensation, staffDemand, staffEffectFor, staffEffectText, staffInRole, staffPayoff, staffWouldJoin, starText, syncScouts } from './systems/staff.js';
 import { CORNER_ROUTINES, DEFAULT_INSTR, DPOS, INSTRUCTIONS, PERS, PI_DEFS, ROLES, ROLE_META, SP_FORWARD, SP_MARKING, SP_TAKER_KEY, expectedPoints, initFamMap, matchShots, recomputeFam, slotDpos, slotRole, spOf } from './engine/tactics.js';
 import { boardExpectation, calcMarketValue, calcWage, clubBaseRating, createNewGame, createSeasonFixtures, defaultContract, emptyStats, ensureSecondDivision, generatePlayer, newPlayerFields, squadStrength, youthWage } from './factories.js';
-import { allFixtures, askingPriceFor, computeTable, getSquad, getTodayUserFixture, getTopScorers, getUserClub, involves, isSeasonOver, userDivision, cupName } from './selectors.js';
+import { allFixtures, askingPriceFor, computeTable, getSquad, getRecentResults, getTodayUserFixture, getTopScorers, getUserClub, involves, isSeasonOver, resultLetter, userDivision, cupName } from './selectors.js';
 import { logNews, userFacility } from './systems/aiSquads.js';
 import { loanDestinations, loanEligibility, returnFromLoan, switchClub } from './systems/career.js';
 import { applyPressEffects, buildPressQuestions, changeBoard } from './systems/competitions.js';
@@ -91,6 +91,7 @@ export function pushMatchReport(d, match, ctx) {
     category: 'match', title: `${prefix}${resultWord} ${gf}-${ga} vs ${match.names[them]}`, body: lines.join('\n'),
     ref: { fixtureId: match.fixtureId, homeId: match.homeId, awayId: match.awayId, clubId: us === 'home' ? match.awayId : match.homeId, score: { ...match.score }, pens: match.shootout ? { ...match.shootout } : null, competition: match.competition || 'league', motm: match.motm || null },
   });
+  d.inbox[0].read = true; // 3.0.5: you've just seen the result, so the report doesn't add to the unread count
   match.injuries.forEach((inj) => {
     const p = d.players[inj.pid];
     if (p && p.clubId === d.userClubId) {
@@ -189,9 +190,29 @@ export function applyMatchResult(d, match) {
   return fx.result;
 }
 
+/**
+ * 3.0.5: the press turn up after the games people talk about (cup ties, derbies, big scores, upsets, a bad run)
+ * and after every fourth league game, not after every match.
+ */
+export function pressWorthy(d, fx) {
+  if (fx.competition && fx.competition !== 'league') return true;
+  const us = fx.homeId === d.userClubId ? 'home' : 'away';
+  const oppId = us === 'home' ? fx.awayId : fx.homeId;
+  if (d.clubs[d.userClubId] && d.clubs[d.userClubId].rival === oppId) return true;
+  const gf = fx.result[us];
+  const ga = fx.result[us === 'home' ? 'away' : 'home'];
+  if (Math.abs(gf - ga) >= 3) return true;
+  const repGap = ((d.clubs[oppId] || {}).reputation || 0) - ((d.clubs[d.userClubId] || {}).reputation || 0);
+  if ((gf > ga && repGap >= 12) || (gf < ga && repGap <= -12)) return true;
+  const recent = getRecentResults(d, d.userClubId, 3).map((f) => resultLetter(f, d.userClubId));
+  if (recent.length === 3 && recent.every((r) => r === 'L')) return true;
+  return (fx.round || 0) % 4 === 0;
+}
+
 export function queuePostMatchPress(d, fixtureId) {
   const fx = allFixtures(d).find((f) => f.id === fixtureId);
   if (!fx || !fx.result || !involves(fx, d.userClubId)) return;
+  if (!pressWorthy(d, fx)) return;
   d.press.pending = { phase: 'post', fixtureId, questions: buildPressQuestions(d, 'post', fx) };
 }
 

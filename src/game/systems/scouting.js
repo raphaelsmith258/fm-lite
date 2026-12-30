@@ -204,8 +204,9 @@ export function topUpAISquads(d) {
 /** Weakest acceptable OVR for the market: a little below the weakest club's first XI. */
 export const marketWorthy = (p, floor) => p.ovr >= floor && !(p.age >= 33 && p.ovr < floor + 6);
 
-export function marketFloor(d) {
-  const strengths = Object.values(d.clubs).map((c) => squadStrength(d, c)).filter((x) => x > 0);
+export function marketFloor(d, strCache = null) {
+  // 3.0.5: strCache (one AI pass) keeps each club's strength until its squad changes
+  const strengths = Object.values(d.clubs).map((c) => (strCache ? (strCache[c.id] ?? (strCache[c.id] = squadStrength(d, c))) : squadStrength(d, c))).filter((x) => x > 0);
   return strengths.length ? Math.round(Math.min(...strengths) - 7) : 45;
 }
 
@@ -502,7 +503,8 @@ export function clubRoles(s, clubId) {
   });
   return roles;
 }
-export const isKeyPlayer = (p, role) => p.ovr >= 75 || role === 'Key Player';
+// 3.0.5: a 75+ player only counts as key if he's also in the first XI by rank; in a real-player world a whole squad is 75+.
+export const isKeyPlayer = (p, role) => role === 'Key Player' || (role === 'First Team' && p.ovr >= 75);
 export const preferredYears = (p) => (p.age <= 23 ? 5 : p.age <= 28 ? 4 : p.age <= 31 ? 3 : 2);
 export const recentlyOffered = (s, p) => p.contract.lastOfferSeason === s.calendar.season && s.calendar.day - p.contract.lastOfferDay <= 28;
 
@@ -526,6 +528,7 @@ export function contractDemand(p, years, role) {
 
 export function weeklyContractReview(d) {
   const roles = clubRoles(d, d.userClubId);
+  const asks = []; // 3.0.5: several demands in one week arrive as one message
   getSquad(d, d.userClubId).forEach((p) => {
     if (p.loanIn) return; // 2.19: borrowed players' contracts are their club's business
     const c = p.contract;
@@ -539,12 +542,7 @@ export function weeklyContractReview(d) {
       const why = finalYear
         ? `${p.name} is entering the final year of his contract and wants his future sorted.`
         : `${p.name} (${p.ovr} OVR) feels his ${formatMoney(p.wage)}/week wage no longer reflects his status.`;
-      pushInbox(d, {
-        category: 'contract',
-        title: `${p.name} wants a new contract`,
-        body: `${why}\n\nHis agent is looking for roughly ${formatMoney(c.demandWage)}/week over ${preferredYears(p)} years. Leave him waiting too long and he may hand in a transfer request.`,
-        action: { kind: 'contractDemand', playerId: p.id },
-      });
+      asks.push({ p, why, finalYear });
     } else if (c.status === 'demanding') {
       c.unhappyWeeks += 1;
       p.morale = clamp(p.morale - 2, 1, 100);
@@ -555,6 +553,21 @@ export function weeklyContractReview(d) {
     }
     if (c.status === 'transferRequest') p.morale = Math.min(p.morale, 35);
   });
+  if (asks.length === 1) {
+    const { p, why } = asks[0];
+    pushInbox(d, {
+      category: 'contract',
+      title: `${p.name} wants a new contract`,
+      body: `${why}\n\nHis agent is looking for roughly ${formatMoney(p.contract.demandWage)}/week over ${preferredYears(p)} years. Leave him waiting too long and he may hand in a transfer request.`,
+      action: { kind: 'contractDemand', playerId: p.id },
+    });
+  } else if (asks.length > 1) {
+    pushInbox(d, {
+      category: 'contract',
+      title: `${asks.length} players want new contracts`,
+      body: `${asks.map(({ p, finalYear }) => `• ${p.name} (${p.ovr} OVR): ${finalYear ? 'final year of his deal' : 'feels underpaid'}, asking about ${formatMoney(p.contract.demandWage)}/week`).join('\n')}\n\nOpen a player's profile to start talks. Leave them waiting too long and they may hand in transfer requests.`,
+    });
+  }
 }
 
 /* ---------- player willingness (2.4) ---------- */
@@ -563,25 +576,34 @@ export function weeklyContractReview(d) {
 export const clubLeagueGames = (d, clubId) => d.fixtures.filter((f) => f.result && f.competition !== 'cup' && (f.homeId === clubId || f.awayId === clubId)).length;
 
 /** A first-team regular: starts at least half the league games (early on: one of the club's 11 best by OVR). */
-export function isRegular(d, p) {
+// 3.0.5: `cache` (one AI transfer pass) remembers each club's league games and best XI, which the AI asked for
+// thousands of times a week. Squad changes in the pass clear that club's entry (executeAiSigning).
+export function isRegular(d, p, cache = null) {
   if (!p.clubId) return false;
-  const games = clubLeagueGames(d, p.clubId);
+  let games;
+  if (cache) { cache.games = cache.games || {}; games = cache.games[p.clubId] ?? (cache.games[p.clubId] = clubLeagueGames(d, p.clubId)); } else games = clubLeagueGames(d, p.clubId);
   if (games >= 5) return (p.stats.starts || 0) >= games * 0.5;
-  const club = d.clubs[p.clubId];
-  const best = club.playerIds.map((id) => d.players[id]).filter(Boolean).sort((a, b) => b.ovr - a.ovr).slice(0, 11);
-  return best.some((x) => x.id === p.id);
+  const top = () => { const club = d.clubs[p.clubId]; return new Set(club.playerIds.map((id) => d.players[id]).filter(Boolean).sort((a, b) => b.ovr - a.ovr).slice(0, 11).map((x) => x.id)); };
+  if (!cache) return top().has(p.id);
+  cache.top11 = cache.top11 || {};
+  return (cache.top11[p.clubId] || (cache.top11[p.clubId] = top())).has(p.id);
 }
 
 /**
  * Would a player move to this club? Free agents and players at smaller (or similar) clubs: yes. A step down: only
  * if his club has listed him, he has asked to leave, he isn't playing, or he's 31+ and wants one more contract.
  */
-export function playerWouldJoin(d, p, buyer) {
+export function playerWouldJoin(d, p, buyer, cache = null) {
   if (!p.clubId || !buyer) return { ok: true };
   const from = d.clubs[p.clubId];
   if (!from || buyer.reputation >= from.reputation - CONFIG.STEP_DOWN_TOLERANCE) return { ok: true };
-  const listed = d.market.listings.some((l) => l.playerId === p.id);
-  if (listed || (p.contract && p.contract.status === 'transferRequest') || p.age >= 31 || !isRegular(d, p)) return { ok: true };
+  let listed;
+  if (cache) {
+    const ls = d.market.listings;
+    if (cache.lsArr !== ls || cache.lsLen !== ls.length) { cache.lsArr = ls; cache.lsLen = ls.length; cache.lsSet = new Set(ls.map((l) => l.playerId)); }
+    listed = cache.lsSet.has(p.id);
+  } else listed = d.market.listings.some((l) => l.playerId === p.id);
+  if (listed || (p.contract && p.contract.status === 'transferRequest') || p.age >= 31 || !isRegular(d, p, cache)) return { ok: true };
   return { ok: false, reason: `${p.name} is a regular at ${from.name} and doesn't want to drop to a smaller club.` };
 }
 

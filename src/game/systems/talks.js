@@ -157,7 +157,9 @@ function breakPromise(d, p, what) {
 export function wantsAWord(d) {
   const club = getUserClub(d);
   const cand = getSquad(d, club.id).filter((p) => p.morale < 40 && !p.loanIn && (p.contract || {}).status !== 'transferRequest'
-    && (p.lastWord == null || p.lastWordSeason !== d.calendar.season || d.calendar.day - p.lastWord >= TALK.WORD_GAP))
+    && (p.lastWord == null || p.lastWordSeason !== d.calendar.season || d.calendar.day - p.lastWord >= TALK.WORD_GAP)
+    // 3.0.5: he has just complained about playing time; no second note saying the same thing
+    && !(p.ptNotice && p.ptNotice.season === d.calendar.season && d.calendar.day - p.ptNotice.day < 21))
     .sort((a, b) => a.morale - b.morale)[0];
   if (!cand) return;
   cand.lastWord = d.calendar.day; cand.lastWordSeason = d.calendar.season;

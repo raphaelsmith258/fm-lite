@@ -117,6 +117,8 @@ export function executeAiSigning(d, c, p, fee, need, cache) {
   c.ai.signingsThisSeason += 1;
   delete cache[c.id];
   if (from) delete cache[from.id];
+  if (cache.top11) { delete cache.top11[c.id]; if (from) delete cache.top11[from.id]; }
+  if (cache.str) { delete cache.str[c.id]; if (from) delete cache.str[from.id]; }
   delete cache.marketFloor;
   const feeText = from ? `for ${formatMoney(fee)}` : fee > 0 ? `on a free (${formatMoney(fee)} signing fee)` : 'on a free';
   const text = `${c.name} sign ${p.ovr} OVR ${posName(p)} ${p.name}${from ? ` from ${from.name}` : ''} ${needReason(p, need)}`;
@@ -132,13 +134,17 @@ export function tryAiSigning(d, c, cache, { freeAgentsOnly = false } = {}) {
   const needs = freeAgentsOnly ? c.ai.needs.filter((n) => n.type === 'depth') : c.ai.needs.slice(0, 2);
   for (const need of needs) {
     const cands = [];
-    Object.values(d.players).forEach((p) => {
+    if (!cache.byPos) { // 3.0.5: players by position, once per pass (positions don't change within it)
+      cache.byPos = {};
+      Object.values(d.players).forEach((q) => { (cache.byPos[q.position] = cache.byPos[q.position] || []).push(q); });
+    }
+    (cache.byPos[need.role] || []).forEach((p) => {
       if (p.position !== need.role || p.clubId === c.id || p.clubId === d.userClubId || p.injuryDays > 10 || p.loanIn) return;
       if (freeAgentsOnly && p.clubId) return;
       const listed = listedPrice.get(p.id);
       if (!p.clubId && listed === undefined) return;
       if (!needQualifies(p, need)) return;
-      if (p.clubId && !playerWouldJoin(d, p, c).ok) return;
+      if (p.clubId && !playerWouldJoin(d, p, c, cache).ok) return;
       let fee = listed;
       if (fee === undefined) {
         fee = sellerQuote(d, d.clubs[p.clubId], p, cache);
@@ -159,7 +165,7 @@ export function tryAiSigning(d, c, cache, { freeAgentsOnly = false } = {}) {
 }
 
 /** marketFloor looks at every club's XI; within one weekly AI pass it only changes when a squad changes. */
-const floorOf = (d, cache) => (cache.marketFloor === undefined ? (cache.marketFloor = marketFloor(d)) : cache.marketFloor);
+const floorOf = (d, cache) => (cache.marketFloor === undefined ? (cache.marketFloor = marketFloor(d, cache.str || (cache.str = {}))) : cache.marketFloor);
 
 export function listAiSurplus(d, c, cache) {
   const listed = new Set(d.market.listings.map((l) => l.playerId));
@@ -171,6 +177,7 @@ export function listAiSurplus(d, c, cache) {
     d.market.listings = d.market.listings.filter((l) => l.playerId !== cut.id);
     // Released players only reach the market if they're good enough to interest anyone; the rest retire quietly.
     delete cache.marketFloor; // this squad just changed, so the weakest XI may have too
+    if (cache.str) delete cache.str[c.id];
     if (marketWorthy(cut, floorOf(d, cache))) d.market.listings.push({ playerId: cut.id, askingPrice: Math.max(M(5000), round1k(cut.value * 0.3)), listedDay: d.calendar.day });
     logNews(d, { type: 'release', clubId: c.id, text: `${c.name} release ${cut.name} (${cut.age}, ${cut.ovr} OVR) to trim the squad.` });
     delete cache[c.id];

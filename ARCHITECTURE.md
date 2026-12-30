@@ -937,6 +937,16 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - AI signings no longer send one inbox message each. `sendTransferRoundup` (end of `runAiTransferWeek`) sends one "Transfer round-up" a week: deals in the user's league (68+ OVR) first, then 78+ OVR or big-fee deals elsewhere, six lines at most. Everything is still in League → Transfer News.
 - Portal → Latest messages shows the last 60 messages in a scrolling list instead of 7.
 
+
+### 3.0.5 — annoyance pass
+- `produce` is copy-on-write: a top-level part is deep-copied when the recipe first reads it, and inside `players`/`clubs` each entry is copied on first read. Untouched parts are shared with the old state (MARK_READ in a Big world: ~100 ms → 0.1 ms). In-place mode (worker, tests) is unchanged; `test:batch` checks all three paths match.
+- AI transfer pass: `isRegular`/`playerWouldJoin` take the pass cache (league games, best XI, listed set), players are grouped by position once, and `marketFloor` reuses per-club strengths until a squad changes. Transfer days in a Big world ~5–10 s → ~1.6 s, same results.
+- `squadReportFor` is keyed on the state parts the report reads, not the whole state.
+- `isKeyPlayer` needs Key Player rank, or First Team rank and 75+ (a whole real squad is 75+). Playing-time complaints: one message per match listing everyone, once a player a month; `wantsAWord` skips players who just complained.
+- Post-match press only when `pressWorthy` (cups, derbies, 3+ goal margins, upsets, three defeats, every 4th league round). Rival managers react only after a dig, or sometimes in derbies. No Matchday note for league games. Match reports arrive read.
+- Contract demands in one weekly review, and achievements on one day, share a message.
+- Club Overview shows "Not started" before the first league game.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

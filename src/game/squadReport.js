@@ -269,8 +269,11 @@ export function buildSquadReport(s) {
 }
 
 /** UI helper (3.0.3): the top strip, Home and Squad all want the same report for the same state; build it once. */
-let lastReport = { s: null, r: null };
+// 3.0.5: keyed on the parts of the state it reads, so reading a message or opening a page doesn't rebuild it.
+const REPORT_PARTS = ['players', 'clubs', 'market', 'scouting', 'academy', 'assistant', 'facilities', 'training', 'userClubId', 'calendar', 'staff', 'finances', 'negotiations', 'meta'];
+let lastReport = { parts: null, r: null };
 export function squadReportFor(s) {
-  if (lastReport.s !== s) lastReport = { s, r: buildSquadReport(s) };
+  const parts = REPORT_PARTS.map((k) => s[k]);
+  if (!lastReport.parts || parts.some((v, i) => v !== lastReport.parts[i])) lastReport = { parts, r: buildSquadReport(s) };
   return lastReport.r;
 }

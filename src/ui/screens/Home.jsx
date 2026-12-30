@@ -640,7 +640,7 @@ export function HomeTab({ state, dispatch, ui }) {
         <AdvicePanel state={state} dispatch={dispatch} ui={ui} />
         <Panel title="Club Overview" icon={Activity}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-            <dt className="text-slate-400">League position</dt><dd className="text-right font-semibold">{ordinal(position)} <span className="text-xs font-normal text-slate-400">· {DIVISION_NAMES[club.division || 1]}</span></dd>
+            <dt className="text-slate-400">League position</dt><dd className="text-right font-semibold">{table.some((r) => r.p > 0) ? ordinal(position) : 'Not started'} <span className="text-xs font-normal text-slate-400">· {DIVISION_NAMES[club.division || 1]}</span></dd>
             <dt className="text-slate-400">Board confidence</dt>
             <dd className="text-right">
               {(() => { const [m, tone] = boardMood(state.board.confidence); return <span className={`font-semibold ${tone}`}>{m} ({state.board.confidence})</span>; })()}

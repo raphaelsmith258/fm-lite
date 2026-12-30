@@ -65,9 +65,102 @@ export const setProduceInPlace = (on) => { produceInPlace = !!on; };
 
 /** Immutable update helper: clone state, let `recipe` mutate the draft, return the draft. */
 export function produce(state, recipe) {
-  const draft = produceInPlace ? state : deepClone(state);
-  recipe(draft);
-  return draft;
+  if (produceInPlace || !state || typeof state !== 'object' || Array.isArray(state)) {
+    const draft = produceInPlace ? state : deepClone(state);
+    recipe(draft);
+    return draft;
+  }
+  // 3.0.5: copy on first touch instead of copying the whole world (12 MB in a Big world) for every click.
+  // A top-level part is copied when the recipe first reads it; inside the two big maps (players, clubs) each
+  // entry is copied when first read. Untouched parts are shared with the old state, which nothing mutates.
+  const draft = cowDraft(state);
+  recipe(draft.proxy);
+  return draft.finish();
+}
+
+const COW_MAPS = new Set(['players', 'clubs']);
+function cowMap(base) {
+  const got = new Map(); // key -> copied (or newly set) value
+  const gone = new Set();
+  const added = []; // new keys, in the order they were added
+  const live = (k) => !gone.has(k) && (got.has(k) || Object.prototype.hasOwnProperty.call(base, k));
+  const proxy = new Proxy({}, {
+    get(_t, k) {
+      if (typeof k === 'symbol' || gone.has(k)) return undefined;
+      if (got.has(k)) return got.get(k);
+      if (!Object.prototype.hasOwnProperty.call(base, k)) return undefined;
+      const v = deepClone(base[k]);
+      got.set(k, v);
+      return v;
+    },
+    set(_t, k, v) {
+      if (!live(k) && !Object.prototype.hasOwnProperty.call(base, k)) added.push(k);
+      else if (gone.has(k) && !Object.prototype.hasOwnProperty.call(base, k)) added.push(k);
+      gone.delete(k); got.set(k, v); return true;
+    },
+    deleteProperty(_t, k) { gone.add(k); got.delete(k); return true; },
+    has(_t, k) { return live(k); },
+    ownKeys() { return keys(); },
+    getOwnPropertyDescriptor(_t, k) { return live(k) ? { value: proxy[k], writable: true, enumerable: true, configurable: true } : undefined; },
+  });
+  function keys() {
+    const out = [];
+    for (const k in base) if (!gone.has(k)) out.push(k);
+    added.forEach((k) => { if (!gone.has(k) && !Object.prototype.hasOwnProperty.call(base, k) && !out.includes(k)) out.push(k); });
+    return out;
+  }
+  return {
+    proxy,
+    finish() {
+      if (!got.size && !gone.size) return base;
+      const r = {};
+      keys().forEach((k) => { r[k] = got.has(k) ? got.get(k) : base[k]; });
+      return r;
+    },
+  };
+}
+
+function cowDraft(state) {
+  const parts = new Map(); // key -> { value } or { map }
+  const gone = new Set();
+  const added = [];
+  const has = (k) => !gone.has(k) && (parts.has(k) || Object.prototype.hasOwnProperty.call(state, k));
+  const read = (k) => {
+    if (gone.has(k)) return undefined;
+    if (parts.has(k)) { const e = parts.get(k); return e.map ? e.map.proxy : e.value; }
+    if (!Object.prototype.hasOwnProperty.call(state, k)) return undefined;
+    const v = state[k];
+    if (COW_MAPS.has(k) && v && typeof v === 'object' && !Array.isArray(v)) { const map = cowMap(v); parts.set(k, { map }); return map.proxy; }
+    const c = deepClone(v);
+    parts.set(k, { value: c });
+    return c;
+  };
+  const keys = () => {
+    const out = [];
+    for (const k in state) if (!gone.has(k)) out.push(k);
+    added.forEach((k) => { if (!gone.has(k) && !Object.prototype.hasOwnProperty.call(state, k) && !out.includes(k)) out.push(k); });
+    return out;
+  };
+  const proxy = new Proxy({}, {
+    get(_t, k) { return typeof k === 'symbol' ? undefined : read(k); },
+    set(_t, k, v) { if (!Object.prototype.hasOwnProperty.call(state, k)) added.push(k); gone.delete(k); parts.set(k, { value: v }); return true; },
+    deleteProperty(_t, k) { gone.add(k); parts.delete(k); return true; },
+    has(_t, k) { return has(k); },
+    ownKeys() { return keys(); },
+    getOwnPropertyDescriptor(_t, k) { return has(k) ? { value: read(k), writable: true, enumerable: true, configurable: true } : undefined; },
+  });
+  return {
+    proxy,
+    finish() {
+      const r = {};
+      keys().forEach((k) => {
+        if (!parts.has(k)) { r[k] = state[k]; return; }
+        const e = parts.get(k);
+        r[k] = e.map ? e.map.finish() : e.value;
+      });
+      return r;
+    },
+  };
 }
 
 export function formatMoney(v) {

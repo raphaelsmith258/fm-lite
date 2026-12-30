@@ -507,7 +507,18 @@ export function unlockAchievement(d, id) {
   if (!a || !d.achievements || d.achievements.unlocked[id]) return;
   d.achievements.unlocked[id] = { season: d.calendar.season, day: d.calendar.day, club: getUserClub(d).name };
   const n = Object.keys(d.achievements.unlocked).length;
-  pushInbox(d, { category: 'achievement', title: `🏆 Achievement unlocked: ${a.title}`, body: `${a.desc}\n\n${n} of ${ACHIEVEMENTS.length} achievements unlocked. See them all in Portal › Trophy Cabinet.` });
+  // 3.0.5: several unlocked on the same day share one message
+  const today = Object.entries(d.achievements.unlocked).filter(([, u]) => u.season === d.calendar.season && u.day === d.calendar.day).map(([k]) => ACH[k]).filter(Boolean);
+  const msgId = `msg_ach_${d.calendar.season}_${d.calendar.day}`;
+  const foot = `${n} of ${ACHIEVEMENTS.length} achievements unlocked. See them all in Portal › Trophy Cabinet.`;
+  const existing = d.inbox.find((m) => m.id === msgId);
+  if (existing && today.length > 1) {
+    existing.title = `🏆 ${today.length} achievements unlocked`;
+    existing.body = `${today.map((x) => `• ${x.title}: ${x.desc}`).join('\n')}\n\n${foot}`;
+    existing.read = false;
+    return;
+  }
+  pushInbox(d, { id: msgId, category: 'achievement', title: `🏆 Achievement unlocked: ${a.title}`, body: `${a.desc}\n\n${foot}` });
 }
 
 /** Achievement checks after one of your matches. */
@@ -990,6 +1001,7 @@ export const MODULES = [
         const played = new Set(match.appeared[side]);
         const roles = clubRoles(d, club.id);
         const isUser = club.id === d.userClubId;
+        const benchedNow = [];
         club.playerIds.forEach((id) => {
           const p = d.players[id];
           if (!p) return;
@@ -1004,8 +1016,10 @@ export const MODULES = [
             p.benchStreak += 1;
             if (isKeyPlayer(p, roles[id]) && p.benchStreak >= 3) {
               dm -= 6;
-              if (isUser && p.benchStreak === 3) {
-                pushInbox(d, { category: 'contract', title: `${p.name} unhappy with playing time`, body: `${p.name} (${p.ovr} OVR, ${roles[id]}) has been left out for 3 matches in a row and is frustrated. Start him soon or his morale will keep falling.` });
+              // 3.0.5: once per player a month, and every player left out today in one message
+              if (isUser && p.benchStreak === 3 && !(p.ptNotice && p.ptNotice.season === d.calendar.season && d.calendar.day - p.ptNotice.day < 30)) {
+                p.ptNotice = { season: d.calendar.season, day: d.calendar.day };
+                benchedNow.push(p);
               }
             } else if (roles[id] === 'First Team' && p.benchStreak >= 5) {
               dm -= 3;
@@ -1016,6 +1030,12 @@ export const MODULES = [
           if (dm < 0) dm *= clamp(p.morale / 55, 0.4, 1); // 2.23.1: players already low sink more slowly (no death spirals)
           p.morale = clamp(Math.round(p.morale + dm), 1, 100);
         });
+        if (benchedNow.length === 1) {
+          const p = benchedNow[0];
+          pushInbox(d, { category: 'contract', title: `${p.name} unhappy with playing time`, body: `${p.name} (${p.ovr} OVR, ${roles[p.id]}) has been left out for 3 matches in a row and is frustrated. Start him soon or his morale will keep falling.`, ref: { playerId: p.id } });
+        } else if (benchedNow.length > 1) {
+          pushInbox(d, { category: 'contract', title: `${benchedNow.length} players unhappy with playing time`, body: `Left out for 3 matches in a row and getting frustrated:\n\n${benchedNow.map((p) => `• ${p.name} (${p.ovr} OVR, ${roles[p.id]})`).join('\n')}\n\nStart them soon or their morale will keep falling.` });
+        }
       });
     },
   },
@@ -1150,6 +1170,8 @@ export const MODULES = [
     onDay(d) {
       const f = getTodayUserFixture(d);
       if (!f) return;
+      // 3.0.5: ordinary league games are on the Next Match card and the pre-match screen already; cup ties and finals still get a note
+      if (!f.competition || f.competition === 'league') return;
       const home = f.homeId === d.userClubId;
       const opp = d.clubs[home ? f.awayId : f.homeId];
       const oppDiv = clubDivision(d, opp.id);
@@ -1547,7 +1569,7 @@ export const MODULES = [
       if (opp && opp.manager) {
         if (won) changeGrudge(d, oppId, derby ? 10 : 5); else if (lost) changeGrudge(d, oppId, -3);
         const taunted = d.rivals.taunt && d.rivals.taunt.fixtureId === match.fixtureId && d.rivals.taunt.quote;
-        if (taunted || Math.random() < 0.3) {
+        if (taunted || (derby && Math.random() < 0.5)) { // 3.0.5: only after he had a dig, or now and then in a derby
           const kind = lost ? 'gloat' : won ? 'excuse' : 'respect';
           pushInbox(d, { category: 'press', title: `${opp.manager.name} reacts`, body: `${opp.name} manager ${opp.manager.name} after the ${gf}-${ga}:\n\n“${managerQuote(d, oppId, kind)}”`, ref: { clubId: oppId } });
         }
