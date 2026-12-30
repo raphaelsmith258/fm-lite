@@ -92,7 +92,7 @@ export const CONFIG = {
     YOUNG_BASE: 3, YOUNG_GAP_F: 0.8, YOUNG_CAP: 24, // age <= 23: growth driven mostly by the gap to potential
     PEAK_BASE: 0, PEAK_EXCEL: 6, // age 24 until decline starts (EXCEL applies at a 7.5+ average)
     LATE_GROWTH_AGE: 26, LATE_BASE: 1.2, // players up to this age keep growing a little towards potential (23 = off)
-    VET_START_AGE: 30, GK_VET_START_AGE: 33, VET_BASE: 9, VET_PER_YEAR: 5, // gradual decline from 30 (keepers from 33); 2.5: was 31 / 8
+    VET_START_AGE: 31, GK_VET_START_AGE: 34, VET_BASE: 5, VET_PER_YEAR: 4, // gradual decline from 31 (keepers from 34); 3.0.8: was 30/33, 9 / 5 (too early, too steep)
     VET_FORM_75: 0.5, VET_FORM_70: 0.75, // decline kept for veterans averaging 7.5+ / 7.0+ (2.5: was 0.25 / 0.5)
   },
   /** Player generation (2.5): OVR offset from a club's level by age, and where young players' potential centres. */

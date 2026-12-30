@@ -12,7 +12,7 @@ import { clamp, hashUnit } from '../utils.js';
 
 export const CURVES = {
   early: { label: 'Early peaker', desc: 'Grows quickly as a teenager, stops growing around 24 and declines a year early.', youngMult: 1.15, lateAge: -2, vet: -1, lateBase: 1, retire: 1.25 },
-  standard: { label: 'Standard', desc: 'Develops at the normal pace: growth until about 26, decline from 30 (keepers 33).', youngMult: 1, lateAge: 0, vet: 0, lateBase: 1, retire: 1 },
+  standard: { label: 'Standard', desc: 'Develops at the normal pace: growth until about 26, decline from 31 (keepers 34).', youngMult: 1, lateAge: 0, vet: 0, lateBase: 1, retire: 1 },
   late: { label: 'Late bloomer', desc: 'Slower as a teenager but keeps improving until about 29 and lasts a year longer.', youngMult: 0.85, lateAge: 3, vet: 1, lateBase: 1.5, retire: 0.75 },
 };
 

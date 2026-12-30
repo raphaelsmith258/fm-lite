@@ -958,6 +958,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `buildSquadReport` takes the user's lineup slot by slot (only empty or unavailable slots use the auto pick). Before, one injured starter made it use the auto XI for everything, so real starters looked spare.
 - Development/loan advice skips anyone in the user's lineup or starting half the games; surplus/sell advice skips anyone picked in the XI or on the bench.
 
+
+### 3.0.8 — later, gentler ageing
+- `CONFIG.DEV`: decline starts at 31 (keepers 34) instead of 30/33, and per season is (5 + 4 × years past the start) × 0.17 OVR instead of (9 + 5 ×) — about 1, 1.5, 2, 3, 3.5, 4.5 from 31 to 36. Form, Physical Conditioning, Fitness & Recovery and facilities still soften it.
+- Real-player world over 4 seasons: 80+ players 442 → 418 (was → 364); 33+ average 66 (was 61); top 100 steady.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.
