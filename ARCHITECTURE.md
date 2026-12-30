@@ -953,6 +953,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - If a fit player outside the XI would rate 4+ higher in the weak slot, the advice is a "Selection" tip (play him there) instead of a signing.
 - `findTargets` takes `dpos` (natural or second position must match the slot) and `maxAge` (default 33), and marks down players over 29.
 
+
+### 3.0.7 — assistant respects your XI
+- `buildSquadReport` takes the user's lineup slot by slot (only empty or unavailable slots use the auto pick). Before, one injured starter made it use the auto XI for everything, so real starters looked spare.
+- Development/loan advice skips anyone in the user's lineup or starting half the games; surplus/sell advice skips anyone picked in the XI or on the bench.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

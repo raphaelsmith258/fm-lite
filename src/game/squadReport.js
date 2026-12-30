@@ -63,13 +63,23 @@ export function buildSquadReport(s) {
   const bench = auto.bench;
   // 3.0.6: judge the XI you actually pick (where it's complete and fit), rated the way the Tactics screen rates it:
   // the player's real positions and second positions, not just DEF/MID/FWD.
-  const own = Array.isArray(t.lineup) && t.lineup.length === slots.length && t.lineup.every((id) => id && s.players[id] && s.players[id].clubId === club.id && isAvailable(s.players[id]));
-  const lineup = own ? t.lineup : auto.lineup;
+  // 3.0.7: your lineup slot by slot; only an empty or injured slot falls back to the assistant's own pick.
+  const ownLineup = Array.isArray(t.lineup) && t.lineup.length === slots.length ? t.lineup : [];
+  const okHere = (id) => id && s.players[id] && s.players[id].clubId === club.id && isAvailable(s.players[id]);
+  const usedIds = new Set(ownLineup.filter(okHere));
+  const lineup = slots.map((_, i) => {
+    if (okHere(ownLineup[i])) return ownLineup[i];
+    const alt = auto.lineup[i];
+    if (alt && !usedIds.has(alt)) { usedIds.add(alt); return alt; }
+    return null;
+  });
   const rateAt = (p, i) => (p ? slotRatingFor(p, slots[i], slotRole(t, i)) : 0);
   const starters = lineup.map((pid, i) => ({ p: pid ? s.players[pid] : null, slot: slots[i], i }));
   const eff = (x) => Math.round(rateAt(x.p, x.i));
   const teamAvg = starters.length ? starters.reduce((t, x) => t + eff(x), 0) / starters.length : 0;
   const xiSet = new Set(lineup.filter(Boolean));
+  // Players you've picked to start (even if injured today) are never treated as spare.
+  const picked = new Set([...ownLineup.filter(Boolean), ...(t.bench || [])]);
   const benchSet = new Set(bench);
   const idleScout = s.scouting.scouts.find((sc) => !s.scouting.activeAssignments.some((a) => a.scoutId === sc.id));
   const budget = Math.max(0, club.budget);
@@ -216,7 +226,9 @@ export function buildSquadReport(s) {
   const benchSetR = new Set(club.tactics.bench);
   const loanSlots = userLoanees(s).length < CONFIG.LOAN.MAX_OUT;
   const loanable = (p) => !benchSetR.has(p.id) && loanSlots && p.age <= CONFIG.LOAN.MAX_AGE;
-  squad.filter((p) => p.age <= 21 && p.potential >= teamAvg + 3 && !xiSet.has(p.id) && (p.trainingFocus !== 'Youth Development' || loanable(p)))
+  const leagueGames = Math.max(0, ...squad.map((p) => (p.stats && p.stats.apps) || 0));
+  const startsRegularly = (p) => leagueGames >= 3 && ((p.stats && p.stats.starts) || 0) >= leagueGames * 0.5; // 3.0.7
+  squad.filter((p) => p.age <= 21 && p.potential >= teamAvg + 3 && !xiSet.has(p.id) && !ownLineup.includes(p.id) && !startsRegularly(p) && (p.trainingFocus !== 'Youth Development' || loanable(p)))
     .sort((a, b) => b.potential - a.potential).slice(0, 2).forEach((p) => {
       add({
         severity: 'low',
@@ -244,7 +256,7 @@ export function buildSquadReport(s) {
   if (overloaded || expensive || club.budget < 0) {
     const counts = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
     squad.forEach((p) => { counts[p.position] += 1; });
-    const candidates = squad.filter((p) => !xiSet.has(p.id) && !benchSet.has(p.id) && !keep.has(p.id)
+    const candidates = squad.filter((p) => !xiSet.has(p.id) && !benchSet.has(p.id) && !picked.has(p.id) && !keep.has(p.id)
       && p.contract.status !== 'transferRequest'
       && p.age > CONFIG.ASSISTANT.PROTECT_YOUTH_AGE && roles[p.id] !== 'Youth'
       && p.potential < teamAvg + 2 // no realistic route into the first XI
