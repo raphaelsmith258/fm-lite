@@ -932,6 +932,11 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - The top strip's assistant advice called `buildSquadReport` on every render; `findTargets` priced every candidate with `askingPriceFor(s, p)`, which worked out the selling club's XI afresh per player (hundreds of `autoSelectLineup` runs per page change in a Big world). `askingPriceFor` now takes an optional XI cache, `findTargets` and the scouting loops pass one, and the UI uses `squadReportFor(state)` (one report per state, shared by the strip, Home and Squad).
 - Autosave waits 1.2 s after the last change and then for an idle moment (a Big world save is ~12 MB of JSON); an unsaved state is written on `beforeunload`.
 
+
+### 3.0.4 — quieter inbox
+- AI signings no longer send one inbox message each. `sendTransferRoundup` (end of `runAiTransferWeek`) sends one "Transfer round-up" a week: deals in the user's league (68+ OVR) first, then 78+ OVR or big-fee deals elsewhere, six lines at most. Everything is still in League → Transfer News.
+- Portal → Latest messages shows the last 60 messages in a scrolling list instead of 7.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

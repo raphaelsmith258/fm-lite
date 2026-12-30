@@ -678,8 +678,9 @@ export function HomeTab({ state, dispatch, ui }) {
       <div className="space-y-4 lg:col-span-2">
         <Panel title={`Latest messages · ${unread} unread`} icon={Mail} bodyClass="p-0"
           right={<Btn size="sm" variant="ghost" onClick={() => ui.navigate('portal.messages')}>All messages <ChevronRight className="h-3.5 w-3.5" /></Btn>}>
-          <ul className="divide-y divide-white/5">
-            {state.inbox.slice(0, 7).map((m) => {
+          {/* 3.0.4: the last 60 messages, scrolling inside the panel (about 7 rows tall) */}
+          <ul className="max-h-[22rem] divide-y divide-white/5 overflow-y-auto overscroll-contain">
+            {state.inbox.slice(0, 60).map((m) => {
               const cat = inboxCat(m);
               return (
                 <li key={m.id}>

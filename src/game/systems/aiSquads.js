@@ -6,12 +6,12 @@ import { M } from '../moneyScale.js';
 import { curveFx, curveLateAge, curveVetStart } from './lifecycle.js';
 import { traitFx } from './staffplus.js';
 import { coachUnitEffect } from './staff.js';
-import { CONFIG, DIV_IDS, activeDivs, seasonWeekScale, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, NEED_REASONS, POSITIONS, POSITION_NAMES, TRAINING_SCHEDULES, isTransferWindow, posName, planSchedule } from '../config.js';
+import { CONFIG, DIVISION_NAMES, DIV_IDS, activeDivs, seasonWeekScale, FACILITIES, FORMATIONS, INDIVIDUAL_FOCI, NEED_REASONS, POSITIONS, POSITION_NAMES, TRAINING_SCHEDULES, isTransferWindow, posName, planSchedule } from '../config.js';
 import { staffEffectFor } from './staff.js';
 import { autoSelectLineup } from '../engine/match.js';
 import { PERS, positionFactor } from '../engine/tactics.js';
 import { calcMarketValue, calcWage, defaultContract } from '../factories.js';
-import { computeTable, getSquad, getWageBill } from '../selectors.js';
+import { computeTable, getSquad, getUserClub, getWageBill } from '../selectors.js';
 import { marketFloor, marketWorthy, playerWouldJoin, positionCounts, pushInbox, removePlayerFromClub, round50, transferPlayer } from './scouting.js';
 import { clamp, formatMoney, rand, randInt, round1k, uid, weightedPick } from '../utils.js';
 
@@ -120,16 +120,7 @@ export function executeAiSigning(d, c, p, fee, need, cache) {
   delete cache.marketFloor;
   const feeText = from ? `for ${formatMoney(fee)}` : fee > 0 ? `on a free (${formatMoney(fee)} signing fee)` : 'on a free';
   const text = `${c.name} sign ${p.ovr} OVR ${posName(p)} ${p.name}${from ? ` from ${from.name}` : ''} ${needReason(p, need)}`;
-  logNews(d, { type: 'signing', clubId: c.id, text: `${text} (${feeText}).`, ovr: p.ovr, fee });
-  const table = computeTable(d, c.division || 1);
-  const rival = table.findIndex((r) => r.clubId === c.id) < 4;
-  if (p.ovr >= 74 || fee >= M(1500000) || (rival && p.ovr >= 70)) {
-    pushInbox(d, {
-      category: 'news',
-      title: text,
-      body: `${c.name} identified their ${need.label} (${need.type === 'depth' ? 'lack of cover' : `rated ${need.currentOvr}`}) as their weakest area and have signed ${p.name} (${p.age}, ${p.ovr} OVR, potential ${p.potential}) ${feeText}.`,
-    });
-  }
+  logNews(d, { type: 'signing', clubId: c.id, text: `${text} (${feeText}).`, ovr: p.ovr, fee, playerId: p.id });
   return true;
 }
 
@@ -251,7 +242,31 @@ export function runAiTransferWeek(d) {
       c.ai.needs = auditSquad(d, c, cache);
     }
   });
+  sendTransferRoundup(d);
   if (windowOpen) maybeBidForUserPlayer(d, aiClubs);
+}
+
+/**
+ * 3.0.4: one inbox message a week for the notable AI deals, instead of one message per deal.
+ * Deals in our league come first, then the biggest elsewhere; the full list is in League → Transfer News.
+ */
+const ROUNDUP_LINES = 6;
+export function sendTransferRoundup(d) {
+  const week = d.news.items.filter((n) => n.type === 'signing' && n.season === d.calendar.season && d.calendar.day - n.day < 7);
+  if (!week.length) return;
+  const ourDiv = (getUserClub(d) || {}).division || 1;
+  const ours = (n) => d.clubs[n.clubId] && (d.clubs[n.clubId].division || 1) === ourDiv;
+  const notable = week.filter((n) => (ours(n) && n.ovr >= 68) || n.ovr >= 78 || n.fee >= M(1500000));
+  if (!notable.length) return;
+  notable.sort((a, b) => (ours(b) - ours(a)) || (b.fee - a.fee) || (b.ovr - a.ovr));
+  const shown = notable.slice(0, ROUNDUP_LINES);
+  const nOurs = notable.filter(ours).length;
+  const more = week.length - shown.length;
+  pushInbox(d, {
+    category: 'news',
+    title: `Transfer round-up: ${week.length} ${pl(week.length, 'deals')} this week`,
+    body: `${nOurs ? `${nOurs} ${pl(nOurs, 'deals')} in ${DIVISION_NAMES[ourDiv]}.` : 'Nothing major in our league.'}\n\n${shown.map((n) => `• ${n.text}`).join('\n')}${more > 0 ? `\n\n+${more} more in League → Transfer News.` : ''}`,
+  });
 }
 
 export const average = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
