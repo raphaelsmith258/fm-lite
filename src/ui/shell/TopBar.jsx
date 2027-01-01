@@ -2,7 +2,7 @@
 import { Crest, loadGraphics, openGraphicsFolder, useGraphics } from '../graphics.jsx';
 import { dposLabel } from '../../game/engine/tactics.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
-import { ArrowLeftRight, Bookmark, BookmarkPlus, Calendar, Gauge, Check, ChevronRight, ClipboardList, Download, Dumbbell, Flame, FolderOpen, Globe, GraduationCap, HandCoins, HeartPulse, Hourglass, Landmark, Mail, Medal, Menu, Pencil, Play, PlusCircle, Repeat, Rows3, Rows4, Save, Search, Shield, Star, Telescope, Timer, Trophy, Upload, UserCog, Users, Wallet } from 'lucide-react';
+import { ArrowLeftRight, Sparkles, Bookmark, BookmarkPlus, Calendar, Gauge, Check, ChevronRight, ClipboardList, Download, Dumbbell, Flame, FolderOpen, Globe, GraduationCap, HandCoins, HeartPulse, Hourglass, Landmark, Mail, Medal, Menu, Pencil, Play, PlusCircle, Repeat, Rows3, Rows4, Save, Search, Shield, Star, Telescope, Timer, Trophy, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG, DIVISION_NAMES, NATIONS, POSITIONS, STAFF_ROLES, divNation } from '../../game/config.js';
 import { ClubStaffList } from '../panels/Staff.jsx';
@@ -386,6 +386,7 @@ export function makeSaveActions(state, dispatch, ui, openImport) {
     ...(ui.openEditor ? [{ label: 'Editor', icon: UserCog, divider: true, onClick: ui.openEditor }] : []),
     ...(ui.openLeagueDetail ? [{ label: 'League detail', icon: Gauge, hint: 'full / quick', onClick: ui.openLeagueDetail }] : []),
     ...(desktopApi() ? [{ label: 'Open saves folder', icon: FolderOpen, onClick: () => desktopApi().openSavesFolder() }] : []),
+    { label: "What's new", icon: Sparkles, divider: true, onClick: () => window.dispatchEvent(new Event('fmlite:whatsnew')) }, // 3.1.1
   ];
 }
 

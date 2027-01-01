@@ -973,6 +973,10 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - Scouting: single-player watch 3 days home / 5 abroad (was 7/10); report knowledge (50 + 10×judging)% at home (was 35 + 10×), ×0.75 abroad (was 0.6).
 - `ui/playerSort.jsx`: `usePlayerSort`, `sortPlayers` (row picker, estimate getters, list-specific keys), `SortTh`, `SortPicker`. Used by Transfer Market (buy/sell), Shortlist, Scout Reports, Training, Academy prospects, Graduates and Loans (Squad, Search, Data Hub, Stats already sorted).
 
+
+### 3.1.1 — What's new
+- `ui/changelog.js` holds player-facing notes per version (newest first). **Every release adds an entry at the top.** `ui/front/WhatsNew.jsx` shows, once per computer, every entry newer than `localStorage['fmlite.lastVersion']` (up to 6); a player upgrading from before 3.1.1 sees the latest two; a brand-new player (no tutorial or 3.0 card seen) sees nothing. Waits for the 3.0 card, live matches, the title screen and pre-match. Game menu › What's new reopens it (`fmlite:whatsnew` event).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

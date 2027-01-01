@@ -1,5 +1,6 @@
 // FM-Lite · ui/shell/App.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import Welcome3 from '../front/Welcome3.jsx';
+import WhatsNew from '../front/WhatsNew.jsx';
 import { setMoneyScale } from '../../game/moneyScale.js';
 import { setAttrScale } from '../attrDisplay.js';
 import { Crest, loadGraphics } from '../graphics.jsx';
@@ -1711,6 +1712,8 @@ export default function FootballManagerGame() {
       <Toast toast={toast} />
       <MomentsHost state={state} blocked={!!liveMatch || busy || titleOpen} ui={ui} />
       {state && <Welcome3 blocked={!!liveMatch || busy || titleOpen || preMatchOpen} />}
+      {/* 3.1.1: after the 3.0 card has been seen (it takes priority) */}
+      {state && <WhatsNew blocked={!!liveMatch || busy || titleOpen || preMatchOpen || (() => { try { return localStorage.getItem('fmlite.seen3') !== '1'; } catch { return false; } })()} />}
       <TutorialHost state={state} tab={tab} navigate={navigate} blocked={!!liveMatch || busy || titleOpen || preMatchOpen || !!state.reviewPending || !!(state.press && state.press.pending)} />
       {achPopup && !liveMatch && !titleOpen && <AchievementPopup key={achPopup.key} achievement={achPopup.a} count={achPopup.count} onClose={() => setAchPopup(null)} onOpen={() => { setAchPopup(null); navigate('portal.trophies'); }} />}
       {titleOpen && !liveMatch && (
