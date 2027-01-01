@@ -1,5 +1,6 @@
 // FM-Lite · ui/screens/Academy.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { Face } from '../graphics.jsx';
+import { SortPicker, SortTh, sortPlayers, usePlayerSort } from '../playerSort.jsx';
 import { M } from '../../game/moneyScale.js';
 import { SCOUT_SPECS, scoutMeta, scoutableRegions, trackRecord } from '../../game/systems/scouting.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
@@ -8,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ACADEMY_LEVELS, CONFIG, NATIONS, POSITIONS, POSITION_NAMES, SCOUT_FOCI, academyGrowthChance } from '../../game/config.js';
 import { DPOS, ROLES, rolesForDpos } from '../../game/engine/tactics.js';
 import { prospectRange } from '../../game/factories.js';
-import { askingPriceFor, getUserClub, isKnown } from '../../game/selectors.js';
+import { askingPriceFor, getUserClub, isKnown, estimateRange } from '../../game/selectors.js';
 import { BRIEF_DEFAULTS, GRADE_STYLE, SCOUT_DURATIONS, SCOUT_LEVELS, SCOUT_PRESETS, briefLabel, briefPool, presetBrief } from '../../game/systems/scouting.js';
 import { clamp, formatMoney, gameDate, surname } from '../../game/utils.js';
 import { NationTag } from '../panels/Editor.jsx';
@@ -305,10 +306,20 @@ export function ScoutReportCard({ state, r, dispatch, ui }) {
 export function ScoutReportsPanel({ state, dispatch, ui }) {
   const [grade, setGrade] = useState('All');
   const reports = (state.scouting.reports || []).filter((r, i, all) => state.players[r.playerId] && all.findIndex((x) => x.playerId === r.playerId) === i); // 2.44: newest per player
-  const shown = reports.filter((r) => grade === 'All' || r.grade === grade);
+  // 3.1: sort reports by the scout's view of the player
+  const [rSort, setRSort] = usePlayerSort('grade', 1);
+  const rExtra = {
+    grade: { label: 'Grade', asc: true, get: (r) => 'ABCD'.indexOf(r.grade) * 1000 - (r.estRating || 0) },
+    ovr: { label: 'Rating (scout)', asc: false, get: (r) => r.estRating || 0 },
+    potential: { label: 'Potential (scout)', asc: false, get: (r) => r.estPot || 0 },
+    age: { label: 'Age', asc: true, get: (r) => state.players[r.playerId].age },
+    value: { label: 'Value', asc: false, get: (r) => state.players[r.playerId].value || 0 },
+    newest: { label: 'Newest', asc: false, get: (r) => -reports.indexOf(r) },
+  };
+  const shown = sortPlayers(reports.filter((r) => grade === 'All' || r.grade === grade), rSort, { pick: (r) => state.players[r.playerId], extra: rExtra });
   return (
     <Panel title={`Scout Reports · ${reports.length}`} icon={ClipboardList}
-      right={<Segmented size="sm" options={['All', 'A', 'B', 'C', 'D']} value={grade} onChange={setGrade} />}>
+      right={<span className="flex flex-wrap items-center gap-2"><SortPicker sort={rSort} setSort={setRSort} keys={['grade', 'ovr', 'potential', 'age', 'value', 'newest']} extra={rExtra} /><Segmented size="sm" options={['All', 'A', 'B', 'C', 'D']} value={grade} onChange={setGrade} /></span>}>
       {shown.length ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((r) => <ScoutReportCard key={r.id} state={state} r={r} dispatch={dispatch} ui={ui} />)}
@@ -331,7 +342,14 @@ export function ScoutingPanel({ state, dispatch, ui }) {
     ui.notify(sc.lastOffer.pending ? `Bid sent to ${sc.lastOffer.clubName} for ${sc.lastOffer.name}. They'll reply within a few days.` : sc.lastOffer.accepted ? `Bid accepted — ${sc.lastOffer.name} has signed!` : `${sc.lastOffer.clubName} rejected your bid for ${sc.lastOffer.name}.`, sc.lastOffer.pending ? 'info' : sc.lastOffer.accepted ? 'success' : 'error');
   }, [lastOfferId, sc.lastOffer, ui]);
 
-  const shortlist = sc.shortlist.map((id) => state.players[id]).filter((p) => p && p.clubId !== state.userClubId);
+  // 3.1: sortable shortlist (estimates for players you haven't fully scouted)
+  const [slSort, setSlSort, toggleSl] = usePlayerSort('ovr');
+  const est = (field) => (p) => { if (isKnown(state, p)) return p[field]; const [a, b] = estimateRange(p, field, knowledgeOf(state, p)); return (a + b) / 2; };
+  const slExtra = {
+    club: { label: 'Club', asc: true, get: (p) => (p.clubId && state.clubs[p.clubId] ? state.clubs[p.clubId].name : 'zz Free agent') },
+    asking: { label: 'Asking price', asc: true, get: (p) => askingPriceFor(state, p) },
+  };
+  const shortlist = sortPlayers(sc.shortlist.map((id) => state.players[id]).filter((p) => p && p.clubId !== state.userClubId), slSort, { ctx: { ovr: est('ovr'), pot: est('potential') }, extra: slExtra });
   const squadFull = club.playerIds.length >= CONFIG.MAX_SQUAD;
 
   return (
@@ -355,6 +373,7 @@ export function ScoutingPanel({ state, dispatch, ui }) {
           <p className="py-8 text-center text-sm text-slate-500">Your shortlist is empty. Send a scout out, or bookmark players from the Transfer Market.</p>
         ) : (
           <>
+          <div className="mb-3"><SortPicker sort={slSort} setSort={setSlSort} keys={['ovr', 'potential', 'age', 'asking', 'value', 'position', 'club', 'name']} extra={slExtra} /></div>
           <div className="space-y-2 md:hidden">
             {shortlist.map((p) => {
               const known = isKnown(state, p);
@@ -390,7 +409,8 @@ export function ScoutingPanel({ state, dispatch, ui }) {
           <table className="hidden w-full min-w-[920px] text-sm md:table">
             <thead>
               <tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-400">
-                {['Name', 'Club', 'Pos', 'Age', 'OVR', 'POT', 'Value', 'Asking', 'Your bid', ''].map((h, i) => <th key={i} className="px-3 py-2 font-semibold">{h}</th>)}
+                {[['name', 'Name'], ['club', 'Club'], ['position', 'Pos'], ['age', 'Age'], ['ovr', 'OVR'], ['potential', 'POT'], ['value', 'Value'], ['asking', 'Asking']].map(([k, h]) => <SortTh key={k} k={k} sort={slSort} onSort={toggleSl} className="px-3 py-2 font-semibold">{h}</SortTh>)}
+                <th className="px-3 py-2 font-semibold">Your bid</th><th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody>

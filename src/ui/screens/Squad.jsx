@@ -1,5 +1,6 @@
 // FM-Lite · ui/screens/Squad.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { knowledgeOf } from '../../game/systems/knowledge.js';
+import { SortPicker, sortPlayers, usePlayerSort } from '../playerSort.jsx';
 import { Activity, BookmarkPlus, Check, ClipboardList, FileSignature, Gauge, Lock, Plane, Shield, Tag, Users, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CONFIG, FORMATIONS, POS_ORDER, SQUAD_ROLES, sharpOf } from '../../game/config.js';
@@ -221,10 +222,13 @@ export function SquadTab({ state, dispatch, ui }) {
 }
 
 export function LoansPanel({ state, dispatch, ui }) {
-  const list = userLoanees(state);
+  const [sort, setSort] = usePlayerSort('ovr'); // 3.1
+  const lExtra = { growth: { label: 'Growth on loan', asc: false, get: (p) => p.ovr - (p.loan ? p.loan.startOvr : p.ovr) } };
+  const list = sortPlayers(userLoanees(state), sort, { extra: lExtra });
   const squadFull = getUserClub(state).playerIds.length >= CONFIG.MAX_SQUAD;
   return (
-    <Panel title={`Out on loan · ${list.length}/${CONFIG.LOAN.MAX_OUT}`} icon={Plane}>
+    <Panel title={`Out on loan · ${list.length}/${CONFIG.LOAN.MAX_OUT}`} icon={Plane}
+      right={list.length > 1 ? <SortPicker sort={sort} setSort={setSort} keys={['ovr', 'potential', 'age', 'growth', 'form', 'apps', 'position', 'name']} extra={lExtra} /> : null}>
       {!list.length ? (
         <p className="p-4 text-sm text-slate-400">No one is out on loan. Players aged {CONFIG.LOAN.MAX_AGE} or under can go out on loan during a transfer window: tap their name, then <span className="font-semibold text-slate-200">Loan out</span>. Loanees don't count towards your squad size, the loan club pays their wages, and regular games make them develop faster.</p>
       ) : (

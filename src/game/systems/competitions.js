@@ -8,6 +8,7 @@ import { clubsInDivision } from '../factories.js';
 import { allFixtures, clubDivision, computeTable, cupActive, getNextUserFixture, getRecentResults, getSquad, getUserClub, involves, playingClubId, resultLetter, userDivision, userLoanees, cupName } from '../selectors.js';
 import { changeGrudge } from './fun.js';
 import { pushInbox } from './scouting.js';
+import { addPressTopics, followUpFor, pressPack, reporterFor } from './pressPack.js';
 import { clamp, formatMoney, gameDate, ordinal, pick, rand, round1k, uid } from '../utils.js';
 
 
@@ -162,7 +163,15 @@ export function buildPressQuestions(d, phase, fixture) {
   const isCup = !!fixture.competition;
   const qs = [];
   const A = (label, tone, hint, effects = {}) => ({ label, tone, hint, effects });
-  const q = (text, answers) => qs.push({ id: `q${qs.length}`, text, answers: shuffled(answers).map((a, i) => ({ id: `a${i}`, ...a })), answered: null });
+  // 3.1: every question comes from a named reporter whose beat fits the topic.
+  const pack = pressPack(club);
+  let curKey = 'headline';
+  let lastReporter = null;
+  const q = (text, answers) => {
+    const reporter = reporterFor(pack, curKey, rnd, lastReporter);
+    lastReporter = reporter.key;
+    qs.push({ id: `q${qs.length}`, text, reporter, answers: shuffled(answers).map((a, i) => ({ id: `a${i}`, ...a })), answered: null });
+  };
   const squad = squadPlayers(d);
   const div = club.division || 1;
   const table = computeTable(d, div);
@@ -194,6 +203,7 @@ export function buildPressQuestions(d, phase, fixture) {
       let r = rnd() * total;
       const idx = pool.findIndex(([w]) => (r -= w) <= 0);
       const chosen = pool[idx >= 0 ? idx : 0];
+      curKey = chosen[2];
       chosen[1]();
       d.press.asked.push({ k: chosen[2], p: chosen[3], t: pressDay(d) });
       pool = pool.filter((x) => x !== chosen && x[2] !== chosen[2]);
@@ -346,13 +356,17 @@ export function buildPressQuestions(d, phase, fixture) {
 
   if (phase === 'pre' && d.rivals && d.rivals.taunt && d.rivals.taunt.fixtureId === fixture.id && d.rivals.taunt.quote && opp.manager) {
     const mgr = opp.manager;
+    curKey = 'rival';
     q(`${mgr.name} said this week: “${d.rivals.taunt.quote}” How do you respond?`, [
       A(`He should worry about his own team. We'll do our talking on the pitch.`, 'Fire back', 'Squad fired up; he will hold a grudge. Beat him and it gets better', { squad: 3, grudge: { clubId: opp.id, delta: 15 }, mindGames: true }),
       A("I don't get involved in that. Good luck to him.", 'Rise above it', 'Board likes the class; his grudge eases', { board: 2, grudge: { clubId: opp.id, delta: -6 } }),
       A(`That's the funniest thing I've heard all week.`, 'Laugh it off', 'Fans love it; he is not amused', { fans: 0.04, grudge: { clubId: opp.id, delta: 8 } }),
     ]);
   }
+  // 3.1: more topics (old clubs, head-to-heads, form, weather, late drama, red cards, xG, set pieces…)
+  addPressTopics({ d, phase, fixture, club, opp, home, isCup, rnd, pick, q, A, T, addExtra, choose, squad });
   if (phase === 'pre') {
+    curKey = 'headline';
     // ---------- headline: the opponent ----------
     const cupFinal = isCup && fixture.roundIndex === (d.cup.rounds || []).length - 1;
     const cupSemi = isCup && fixture.roundIndex === (d.cup.rounds || []).length - 2;
@@ -391,7 +405,7 @@ export function buildPressQuestions(d, phase, fixture) {
         A("Every game is worth three points. I don't make it bigger than it is.", 'Calm', 'No real effect'),
       ]);
     } else {
-      q(pick([`${opp.name} are ${ordinal(oppPos)} in the ${DIVISION_NAMES[oppDiv]}. How do you see this one going?`, `What are you expecting from ${opp.name}?`, `${home ? `${opp.name} come to you` : `You travel to ${opp.name}`}. What's the message to the players?`]), [
+      q(pick([`${opp.name} are ${ordinal(oppPos)} in the ${DIVISION_NAMES[oppDiv]}. How do you see this one going?`, `What are you expecting from ${opp.name}?`, `${home ? `${opp.name} come to you` : `You travel to ${opp.name}`}. What's the message to the players?`, `Where will this game be won or lost against ${opp.name}?`, `What worries you most about ${opp.name}?`, `${home ? 'At home' : 'Away from home'} against ${opp.name}. What would you take right now?`]), [
         promiseWin("We fear nobody. We'll win this."),
         promiseUnbeaten("We'll be difficult to beat, I can promise that."),
         A("They're a dangerous side, we'll need to be at our best.", 'Respectful', 'Board likes the caution', { board: 1 }),
@@ -399,10 +413,11 @@ export function buildPressQuestions(d, phase, fixture) {
       ]);
     }
     runExtras(rnd() < 0.5 ? 1 : 2);
-    return qs;
+    return withFollowUps(qs, { rnd, oppName: opp.name, oppId: opp.id, fine: M(10000) });
   }
 
   // ---------- post-match headline: the result ----------
+  curKey = 'headline';
   const r = fixture.result;
   const us = home ? 'home' : 'away';
   const them = home ? 'away' : 'home';
@@ -432,7 +447,7 @@ export function buildPressQuestions(d, phase, fixture) {
         A("We should have scored more, though.", 'Demanding', 'Board likes it; squad a bit flat', { board: 1, squad: -1 }),
       ]);
     } else {
-      q(pick([`A ${score} ${cupWord}win over ${opp.name}. What pleased you most?`, isCup ? `Through to the next round at ${opp.name}'s expense. Job done?` : `Three points against ${opp.name}. Job done?`, `A hard-fought ${score} ${cupWord}win. Were you nervous at the end?`]), [
+      q(pick([`A ${score} ${cupWord}win over ${opp.name}. What pleased you most?`, `Talk us through that ${score} against ${opp.name}.`, `Was that the complete performance, or is there more to come?`, isCup ? `Through to the next round at ${opp.name}'s expense. Job done?` : `Three points against ${opp.name}. Job done?`, `A hard-fought ${score} ${cupWord}win. Were you nervous at the end?`]), [
         A('The players were magnificent today.', 'Praise', 'Squad morale up', { squad: 3 }),
         A('Good win, but we can still improve.', 'Grounded', 'Board impressed', { board: 2, squad: 1 }),
         A('The fans drove us on. That noise was incredible.', 'Fans', 'Bigger crowds at the next home game', { fans: 0.08 }),
@@ -453,7 +468,7 @@ export function buildPressQuestions(d, phase, fixture) {
         A("That's on me. I'll take responsibility.", 'Accountable', 'Players appreciate it; board less so', { board: -2, squad: 3 }),
       ]);
     } else {
-      q(pick([`A ${score} defeat against ${opp.name}. What went wrong?`, `How do you explain that result against ${opp.name}?`, `Another setback against ${opp.name}. Where do you go from here?`]), [
+      q(pick([`A ${score} defeat against ${opp.name}. What went wrong?`, `How do you explain that result against ${opp.name}?`, `What did you say to the players in the dressing room after that?`, `Was that a bad day or a worrying sign?`, `Another setback against ${opp.name}. Where do you go from here?`]), [
         A("That's on me. I'll take responsibility.", 'Accountable', 'Players appreciate it; board less so', { board: -2, squad: 3 }),
         A('Simply not good enough from the players.', 'Critical', 'Board approves; squad stung', { squad: -3, board: 2 }),
         A('Some of those refereeing decisions were baffling.', 'Deflect', `Squad likes it, but a ${formatMoney(M(10000))} fine`, { squad: 1, fine: M(10000) }),
@@ -461,7 +476,8 @@ export function buildPressQuestions(d, phase, fixture) {
       ]);
     }
     if (ga - gf >= 3) {
-      q('That was a heavy defeat. Is your job under threat?', [
+      curKey = 'pressure';
+      q(pick(['That was a heavy defeat. Is your job under threat?', 'Humiliating. Should the fans be worried about your position?', 'Have you lost the dressing room?']), [
         A('I have full confidence in this group.', 'Defiant', 'Squad lifted, board unconvinced', { squad: 2, board: -1 }),
         A("We'll put it right. Judge us at the end of the season.", 'Measured', 'Board steadied', { board: 2 }),
       ]);
@@ -479,7 +495,7 @@ export function buildPressQuestions(d, phase, fixture) {
       A("The spirit to keep fighting was superb.", 'Supportive', 'Squad morale up', { squad: 2 }),
     ]);
   } else {
-    q(pick([`A ${score} draw with ${opp.name}. A fair result?`, `A point against ${opp.name}. Two dropped or one gained?`]), [
+    q(pick([`A ${score} draw with ${opp.name}. A fair result?`, `A point against ${opp.name}. Two dropped or one gained?`, `Honours even with ${opp.name}. Happy with that?`, `Who will be happier with a draw, you or ${opp.name}?`]), [
       A(gap >= 6 ? 'A good point against a strong side.' : 'A fair point against a good side.', 'Calm', 'No real effect'),
       A('We should have won that. Not good enough.', 'Demanding', 'Board likes the ambition; squad a bit flat', { board: 2, squad: -2 }),
       A("I'm proud of the effort we showed.", 'Supportive', 'Squad morale up', { squad: 2 }),
@@ -534,6 +550,16 @@ export function buildPressQuestions(d, phase, fixture) {
     ]));
   }
   runExtras(rnd() < 0.45 ? 1 : 2);
+  return withFollowUps(qs, { rnd, oppName: opp.name, oppId: opp.id, fine: M(10000) });
+}
+
+/** 3.1: bold answers carry a ready-made follow-up; the reducer asks it (once per conference) if you pick that answer. */
+function withFollowUps(qs, ctx) {
+  qs.forEach((qq) => qq.answers.forEach((a) => {
+    const f = followUpFor(a, qq, ctx);
+    if (!f) return;
+    a.follow = { text: f.text, reporter: qq.reporter, answers: f.answers.map((x, i) => ({ id: `a${i}`, ...x })) };
+  }));
   return qs;
 }
 

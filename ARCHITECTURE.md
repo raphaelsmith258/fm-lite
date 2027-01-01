@@ -967,6 +967,12 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 ### 3.0.9 — later retirement
 - `retireAges`: outfield 35–40 (was 34–38), keepers 37–42 (was 36–40). Yearly chance past the minimum 15/30/45/65/85% (was 20/35/55/85), ×0.8 for players still 75+. Persuasion penalty starts at 35.
 
+
+### 3.1.0 — press, scouting, sorting
+- Press (`systems/pressPack.js`): six regular reporters per club (local paper, local radio, tabloid, broadsheet, data, TV; names fixed by club id), each with a beat; `buildPressQuestions` tags every question with `reporter`. 3.1 topics via `addPressTopics`: old club, last meeting, opponent form, home/away runs, fitness doubts, weather (from `matchVenue`), fan unrest, debt, tactics, academy; post-match late winners/equalisers, comebacks, lost leads, red cards, xG, possession, set pieces, debut and old-club goals, keeper heroics, attendance. Bold answers carry `follow` (promise, outspoken, firm/critical, firing back); `ANSWER_PRESS` asks one per conference. `lastTransfer.from` records the selling club. Press still uses its own RNG (results unchanged).
+- Scouting: single-player watch 3 days home / 5 abroad (was 7/10); report knowledge (50 + 10×judging)% at home (was 35 + 10×), ×0.75 abroad (was 0.6).
+- `ui/playerSort.jsx`: `usePlayerSort`, `sortPlayers` (row picker, estimate getters, list-specific keys), `SortTh`, `SortPicker`. Used by Transfer Market (buy/sell), Shortlist, Scout Reports, Training, Academy prospects, Graduates and Loans (Squad, Search, Data Hub, Stats already sorted).
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

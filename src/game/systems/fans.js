@@ -185,7 +185,7 @@ export function fanViews(s) {
 
 /* ---------- media ---------- */
 
-const TONE_REL = { Witty: 2, Gracious: 2, Honest: 2, Accountable: 2, Humble: 2, Diplomatic: 2, Calm: 1, Respectful: 1, Professional: 1, Measured: 1, Composed: 1, Grounded: 1, Positive: 1, Proud: 1, Relaxed: 1, Evasive: -1, Coy: -1, Defensive: -1, Blunt: -1, Critical: -1, Shrug: -2 };
+const TONE_REL = { Witty: 2, Gracious: 2, Honest: 2, Accountable: 2, Humble: 2, Diplomatic: 2, Calm: 1, Respectful: 1, Professional: 1, Measured: 1, Composed: 1, Grounded: 1, Positive: 1, Proud: 1, Relaxed: 1, Evasive: -1, Coy: -1, Defensive: -1, Blunt: -1, Critical: -1, Shrug: -2, Analytical: 1, Careful: 1, Inspiring: 1, Tactical: 1, Guarded: -1, Backtrack: -1, Cold: -1, Provocative: -1 }; // 3.1: new tones
 export function mediaAfterAnswer(d, tone) {
   ensureFans(d);
   d.media.rel = clamp(d.media.rel + (TONE_REL[tone] || 0), -50, 50);

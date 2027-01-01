@@ -1,5 +1,6 @@
 // FM-Lite · ui/panels/Youth.jsx (2.22: recruitment, approaches, prospect card, U18 league, graduates)
 import { pl } from '../../game/plural.js';
+import { SortPicker, SortTh, sortPlayers, usePlayerSort } from '../playerSort.jsx';
 import { attrScale100, showVal } from '../attrDisplay.js';
 import { Award, Binoculars, FileSignature, GraduationCap, Handshake, HeartHandshake, Shield, Trophy, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -197,11 +198,15 @@ export function ProspectModal({ state, prospectId, dispatch, ui, onClose }) {
 export function ProspectsPanel({ state, onOpen }) {
   const a = state.academy;
   const cap = academyCapacity(a);
-  const prospects = a.prospects.slice().sort((x, y) => prospectRange(y)[1] - prospectRange(x)[1] || y.ovr - x.ovr);
+  // 3.1: sortable (potential is the range midpoint you can see)
+  const [sort, setSort, toggle] = usePlayerSort('potential');
+  const yExtra = { potential: { label: 'Potential', asc: false, get: (p) => { const [lo, hi] = prospectRange(p); return (lo + hi) / 2; } } };
+  const prospects = sortPlayers(a.prospects.slice().sort((x, y) => prospectRange(y)[1] - prospectRange(x)[1] || y.ovr - x.ovr), sort, { extra: yExtra });
   return (
     <Panel title={`Prospects · ${a.prospects.length}/${cap}`} icon={GraduationCap} bodyClass="overflow-x-auto p-3 sm:p-4">
       {prospects.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No prospects in the academy. Run a youth trial or wait for the next intake.</p> : (
         <>
+          <div className="mb-2"><SortPicker sort={sort} setSort={setSort} keys={['potential', 'ovr', 'age', 'position', 'name']} extra={yExtra} /></div>
           <div className="space-y-2 md:hidden">
             {prospects.map((p) => {
               const [lo, hi] = prospectRange(p);
@@ -224,7 +229,8 @@ export function ProspectsPanel({ state, onOpen }) {
           <table className="hidden w-full min-w-[820px] text-sm md:table" data-testid="prospects">
             <thead>
               <tr className="border-b border-white/[0.06] text-left text-[11px] uppercase tracking-wider text-slate-400">
-                {['Name', 'Pos', 'Age', 'OVR', 'Potential', 'Personality', 'U18 apps · goals · avg', 'Contract', 'Mentor'].map((h) => <th key={h} className="px-2.5 py-2 font-semibold">{h}</th>)}
+                {[['name', 'Name'], ['position', 'Pos'], ['age', 'Age'], ['ovr', 'OVR'], ['potential', 'Potential']].map(([k, h]) => <SortTh key={k} k={k} sort={sort} onSort={toggle} className="px-2.5 py-2 font-semibold">{h}</SortTh>)}
+                {['Personality', 'U18 apps · goals · avg', 'Contract', 'Mentor'].map((h) => <th key={h} className="px-2.5 py-2 font-semibold">{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -302,12 +308,19 @@ export function GraduatesPanel({ state, ui }) {
   const grads = (a.graduates || []).slice().reverse();
   const honours = (a.u18Honours || []).filter((h) => h.pos === 1);
   if (!grads.length && !honours.length) return null;
-  const now = grads.map((g) => ({ g, p: state.players[g.id] }));
+  const [gSort, setGSort] = usePlayerSort('newest', -1); // 3.1
+  const gExtra = {
+    newest: { label: 'Newest', asc: false, get: (x) => -grads.indexOf(x.g) },
+    ovr: { label: 'Rating now', asc: false, get: (x) => (x.p ? x.p.ovr : -1) },
+    age: { label: 'Age', asc: true, get: (x) => (x.p ? x.p.age : 99) },
+  };
+  const now = sortPlayers(grads.map((g) => ({ g, p: state.players[g.id] })), gSort, { pick: (x) => x.p || { name: x.g.name }, extra: gExtra });
   const atClub = now.filter((x) => x.p && x.p.clubId === state.userClubId).length;
   const earned = grads.reduce((x, g) => x + (g.fee || 0), 0);
   return (
     <Panel title={`Graduates · ${grads.length}`} icon={Award}
       right={<span className="text-xs text-slate-400">{atClub} in our squad · {formatMoney(earned)} earned in sales{honours.length ? ` · U18 titles: ${honours.length}` : ''}</span>}>
+      {now.length > 1 && <div className="mb-2"><SortPicker sort={gSort} setSort={setGSort} keys={['newest', 'ovr', 'age']} extra={gExtra} /></div>}
       <ul className="divide-y divide-white/[0.04]" data-testid="graduates">
         {now.slice(0, 12).map(({ g, p }) => {
           const club = p && p.clubId ? state.clubs[p.clubId] : null;

@@ -368,6 +368,13 @@ export const ACTIONS = {
       dq.answered = answerId;
       applyPressEffects(d, ans.effects, d.press.pending.fixtureId);
       mediaAfterAnswer(d, ans.tone); // 2.28: the press remember how you treat them
+      // 3.1: a bold answer gets a follow-up from the same reporter, at most once per conference
+      const pend = d.press.pending;
+      if (ans.follow && !pend.followed) {
+        pend.followed = true;
+        const at = pend.questions.indexOf(dq) + 1;
+        pend.questions.splice(at, 0, { id: `f${pend.questions.length}`, text: ans.follow.text, reporter: ans.follow.reporter, followUp: true, answers: ans.follow.answers, answered: null });
+      }
     });
   },
 

@@ -1214,6 +1214,14 @@ export function PressConferenceModal({ state, dispatch, ui }) {
         <p className="text-xs text-slate-400">Your answers affect squad morale, individual players, the fans and the board. Board confidence: <span className={`font-semibold ${moodTone}`}>{mood} ({state.board.confidence}/100)</span></p>
         {pend.questions.map((q) => (
           <div key={q.id} className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+            {q.reporter && (
+              <p className="mb-1 flex items-center gap-1.5 pl-6 text-[11px] text-slate-400">
+                <span className="font-semibold text-slate-300">{q.reporter.name}</span>
+                <span>·</span>
+                <span>{q.reporter.outlet}</span>
+                {q.followUp && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">Follow-up</span>}
+              </p>
+            )}
             <p className="flex gap-2 text-sm font-medium text-slate-100"><Mic className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />{q.text}</p>
             <div className="mt-2 space-y-1.5">
               {q.answers.map((a) => {

@@ -1,5 +1,6 @@
 // FM-Lite · ui/screens/Training.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { PosTrainCell, PosTrainSuggestions } from '../panels/PosTraining.jsx';
+import { SortPicker, SortTh, sortPlayers, usePlayerSort } from '../playerSort.jsx';
 import { Check, ClipboardList, Dumbbell, Minus, Target, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useState } from 'react';
 import { INDIVIDUAL_FOCI, POSITIONS, TRAINING_SCHEDULES, planSchedule, sharpOf } from '../../game/config.js';
@@ -29,7 +30,14 @@ export function TrainingTab({ state, dispatch, ui }) {
   const schedule = plan.name === 'Custom' || plan.intensity !== 'Normal' ? plan : state.training.trainingSchedule;
   const report = state.training.lastReport;
   const [posFilter, setPosFilter] = useState('ALL');
-  const squad = getSquad(state, club.id).filter((p) => posFilter === 'ALL' || p.position === posFilter).sort(sortByPosition);
+  // 3.1: sortable
+  const [sort, setSort, toggle] = usePlayerSort('position');
+  const tExtra = {
+    sharp: { label: 'Sharpness', asc: false, get: (p) => sharpOf(p) },
+    mins: { label: 'Minutes this week', asc: false, get: (p) => p.weekMinutes || 0 },
+    trend: { label: 'Trend', asc: false, get: (p) => weeklyDevelopmentGain(p, schedule, true) },
+  };
+  const squad = sortPlayers(getSquad(state, club.id).filter((p) => posFilter === 'ALL' || p.position === posFilter).sort(sortByPosition), sort, { extra: tExtra });
   const daysToSession = (7 - (state.calendar.day % 7)) % 7 || 7;
 
   return (
@@ -44,6 +52,7 @@ export function TrainingTab({ state, dispatch, ui }) {
         <Panel title="Individual Development" icon={Users} bodyClass="overflow-x-auto p-4"
           right={<Segmented size="sm" options={['ALL', ...POSITIONS]} value={posFilter} onChange={setPosFilter} />}>
           <PosTrainSuggestions state={state} dispatch={dispatch} />
+          <div className="mb-2"><SortPicker sort={sort} setSort={setSort} keys={['position', 'ovr', 'potential', 'age', 'form', 'sharp', 'mins', 'trend', 'name']} extra={tExtra} /></div>
           <div className="space-y-2 md:hidden">
             {squad.map((p) => (
               <div key={p.id} className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
@@ -71,7 +80,10 @@ export function TrainingTab({ state, dispatch, ui }) {
           <table className="hidden w-full min-w-[1160px] text-sm md:table">
             <thead>
               <tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-400">
-                {['Name', 'Pos', 'Age', 'OVR', 'POT', 'Avg Rtg', 'Form', 'Sharpness', 'Mins (wk)', 'Trend', 'Individual focus', 'New position'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h === 'New position' ? <span className="inline-flex items-center">{h}<InfoTip title="New position" text="Train a player to play somewhere new, like FC career mode. Easy moves (RW to LW, CB to RB) take a few weeks; big changes take most of a season. Younger players, versatile players and better coaches learn faster, and starting him in that position speeds it up. While learning he gets steadily more comfortable there, and growth slows a little. At 100% it becomes one of his positions; if he then keeps starting there it can become his main position." /></span> : h}</th>)}
+                {[['name', 'Name'], ['position', 'Pos'], ['age', 'Age'], ['ovr', 'OVR'], ['potential', 'POT'], ['form', 'Avg Rtg']].map(([k, h]) => <SortTh key={k} k={k} sort={sort} onSort={toggle} className="px-3 py-2 font-semibold">{h}</SortTh>)}
+                <th className="px-3 py-2 font-semibold">Form</th>
+                {[['sharp', 'Sharpness'], ['mins', 'Mins (wk)'], ['trend', 'Trend']].map(([k, h]) => <SortTh key={k} k={k} sort={sort} onSort={toggle} className="px-3 py-2 font-semibold">{h}</SortTh>)}
+                <th className="px-3 py-2 font-semibold">Individual focus</th><th className="px-3 py-2 font-semibold">New position</th>
               </tr>
             </thead>
             <tbody>

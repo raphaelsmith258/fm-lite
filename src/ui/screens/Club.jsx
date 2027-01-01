@@ -1,5 +1,6 @@
 // FM-Lite · ui/screens/Club.jsx (split from FootballManager.jsx; see ARCHITECTURE.md)
 import { logoIcon } from '../graphics.jsx';
+import { SortPicker, SortTh, sortPlayers, usePlayerSort } from '../playerSort.jsx';
 import { facilityLevel } from '../../game/stadium.js';
 import { knowledgeOf } from '../../game/systems/knowledge.js';
 import { ArrowLeftRight, BookmarkPlus, Building2, Dumbbell, Handshake, Medal, Play, Star, Stethoscope, Ticket, Trophy, Wallet } from 'lucide-react';
@@ -240,10 +241,21 @@ export function TransfersTab({ state, dispatch, ui }) {
     .map((l) => {
       const known = isKnown(state, l.player);
       const [lo, hi] = known ? [l.player.ovr, l.player.ovr] : estimateRange(l.player, 'ovr', knowledgeOf(state, l.player));
-      return { ...l, known, sortOvr: (lo + hi) / 2 };
-    })
-    .sort((a, b) => b.sortOvr - a.sortOvr);
-  const squad = getSquad(state, club.id).filter((p) => posFilter === 'ALL' || p.position === posFilter).sort(sortByPosition);
+      return { ...l, known, sortOvr: (lo + hi) / 2, sortPot: known ? l.player.potential : (() => { const [a, b] = estimateRange(l.player, 'potential', knowledgeOf(state, l.player)); return (a + b) / 2; })() };
+    });
+  // 3.1: sort by any column (estimates for unscouted players, never their hidden ratings)
+  const [buySort, setBuySort, toggleBuy] = usePlayerSort('ovr');
+  const [sellSort, setSellSort, toggleSell] = usePlayerSort('position');
+  const buyExtra = {
+    ovr: { label: 'Rating', asc: false, get: (l) => l.sortOvr },
+    potential: { label: 'Potential', asc: false, get: (l) => l.sortPot },
+    club: { label: 'Club', asc: true, get: (l) => (l.player.clubId && state.clubs[l.player.clubId] ? state.clubs[l.player.clubId].name : 'zz Free agent') },
+    asking: { label: 'Asking price', asc: true, get: (l) => l.askingPrice },
+    wage: { label: 'Wage', asc: true, get: (l) => calcWage(l.player) },
+  };
+  const sellExtra = { offer: { label: 'Offer', asc: false, get: (p) => instantSaleFee(p) } };
+  const sortedListings = sortPlayers(listings, buySort, { pick: (l) => l.player, extra: buyExtra });
+  const squad = sortPlayers(getSquad(state, club.id).filter((p) => posFilter === 'ALL' || p.position === posFilter).sort(sortByPosition), sellSort, { extra: sellExtra });
 
   const buy = (pid) => {
     const check = canBuy(state, pid);
@@ -270,10 +282,13 @@ export function TransfersTab({ state, dispatch, ui }) {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented options={['Buy', 'Sell']} value={view} onChange={(v) => { setView(v); setConfirmId(null); }} />
         <Segmented size="sm" options={['ALL', ...POSITIONS]} value={posFilter} onChange={setPosFilter} />
+        {view === 'Buy'
+          ? <SortPicker sort={buySort} setSort={setBuySort} keys={['ovr', 'potential', 'age', 'asking', 'value', 'wage', 'position', 'club', 'name']} extra={buyExtra} />
+          : <SortPicker sort={sellSort} setSort={setSellSort} keys={['position', 'ovr', 'potential', 'age', 'offer', 'value', 'wage', 'contract', 'name']} extra={sellExtra} />}
         <span className="text-xs text-slate-500">{view === 'Buy' ? 'Dashed ratings are estimates — scout players to reveal exact numbers. Market refreshes weekly.' : 'Instant sales go to the richest club at 85% of market value. Better bids may arrive in your inbox.'}</span>
       </div>
       <div className="space-y-2 md:hidden">
-        {view === 'Buy' ? listings.map(({ player: p, askingPrice, known }) => {
+        {view === 'Buy' ? sortedListings.map(({ player: p, askingPrice, known }) => {
           const affordable = club.budget >= askingPrice;
           const owner = p.clubId ? state.clubs[p.clubId] : null;
           return (
@@ -327,11 +342,15 @@ export function TransfersTab({ state, dispatch, ui }) {
       <table className="hidden w-full min-w-[860px] text-sm md:table">
         <thead>
           <tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-400">
-            {['Name', 'Pos', 'Age', 'OVR', 'POT', view === 'Buy' ? 'Club' : 'Contract', 'Value', view === 'Buy' ? 'Asking' : 'Offer', 'Wage/wk', ''].map((h, i) => <th key={i} className="px-3 py-2 font-semibold">{h}</th>)}
+            {(view === 'Buy'
+              ? [['name', 'Name'], ['position', 'Pos'], ['age', 'Age'], ['ovr', 'OVR'], ['potential', 'POT'], ['club', 'Club'], ['value', 'Value'], ['asking', 'Asking'], ['wage', 'Wage/wk']]
+              : [['name', 'Name'], ['position', 'Pos'], ['age', 'Age'], ['ovr', 'OVR'], ['potential', 'POT'], ['contract', 'Contract'], ['value', 'Value'], ['offer', 'Offer'], ['wage', 'Wage/wk']]
+            ).map(([k, h]) => <SortTh key={k} k={k} sort={view === 'Buy' ? buySort : sellSort} onSort={view === 'Buy' ? toggleBuy : toggleSell} className="px-3 py-2 font-semibold">{h}</SortTh>)}
+            <th className="px-3 py-2" />
           </tr>
         </thead>
         <tbody>
-          {view === 'Buy' ? listings.map(({ player: p, askingPrice, known }) => {
+          {view === 'Buy' ? sortedListings.map(({ player: p, askingPrice, known }) => {
             const affordable = club.budget >= askingPrice;
             const owner = p.clubId ? state.clubs[p.clubId] : null;
             return (

@@ -114,13 +114,14 @@ export function transferPlayer(d, pid, toClubId, fee, opts = {}) {
     const into = toClubId === d.userClubId;
     d.seasonMoves = [...(d.seasonMoves || []).filter((m) => m.season >= d.calendar.season - 1), { season: d.calendar.season, pid, name: p.name, in: into, fee, other: into ? (p.clubId && d.clubs[p.clubId] ? d.clubs[p.clubId].name : 'Free agent') : d.clubs[toClubId].name }];
   }
+  const prevClubId = p.clubId; // 3.1: remembered, so the press can ask about facing an old club
   if (p.clubId) d.clubs[p.clubId].budget += fee;
   d.clubs[toClubId].budget -= fee;
   if (p.clubId === d.userClubId) book(d, 'transfersIn', fee);
   if (toClubId === d.userClubId) book(d, 'transfersOut', -fee);
   removePlayerFromClub(d, pid);
   addPlayerToClub(d, pid, toClubId);
-  p.lastTransfer = { season: d.calendar.season, day: d.calendar.day };
+  p.lastTransfer = { season: d.calendar.season, day: d.calendar.day, from: prevClubId || null };
   p.contractYears = Math.max(p.contractYears, 3);
   p.wage = Math.round(calcWage(p) * 1.1 / M(50)) * M(50);
   p.morale = clamp(p.morale + 8, 0, 100);
@@ -629,11 +630,11 @@ export const familiarity = (s, scoutId, region) => (s.scouting.familiar && s.sco
 export function scoutFit(s, scout, p) {
   const region = playerRegion(s, p);
   const home = !region || region === scout.region || familiarity(s, scout.id, region) >= 8;
-  return { home, region, errMult: home ? 1 : 1.5, gainMult: home ? 1 : 0.6 };
+  return { home, region, errMult: home ? 1 : 1.5, gainMult: home ? 1 : 0.75 }; // 3.1: abroad 0.75 (was 0.6)
 }
 export function reportGain(scout, fit, p) {
   const spec = scout.spec === 'Youth' && p.age <= 21 ? 1.2 : scout.spec === 'First team' && p.age > 21 ? 1.1 : 1;
-  return Math.round((35 + scout.judging * 10) * fit.gainMult * spec);
+  return Math.round((50 + scout.judging * 10) * fit.gainMult * spec); // 3.1: 60–100% per report at home (was 45–85)
 }
 
 /** Countries that have leagues in this game (where a scout can be sent to watch). */
@@ -650,7 +651,8 @@ function addReports(sc, list) {
 }
 
 /** Days a single-player report takes: a week at home, ten days away. */
-export const singleDays = (s, scout, p) => (scoutFit(s, scoutMeta(s, scout), p).home ? 7 : 10);
+// 3.1: 3 days at home, 5 abroad (was 7 / 10)
+export const singleDays = (s, scout, p) => (scoutFit(s, scoutMeta(s, scout), p).home ? 3 : 5);
 
 function completeSingle(d, a) {
   const sc = d.scouting;
