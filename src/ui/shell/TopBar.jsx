@@ -305,7 +305,7 @@ export function GameMenu({ actions, dispatch, prefs, setPrefs }) {
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} title="Game menu"
         className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold tracking-wide ring-1 ring-inset transition ${open ? 'bg-white/10 text-white ring-white/20' : 'text-slate-300 ring-white/[0.08] hover:bg-white/[0.06] hover:bg-slate-800'}`}>
-        <Menu className="h-4 w-4" /> FM
+        <Menu className="h-4 w-4" /> Menu
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-50 mt-1.5 w-56 rounded-xl bg-slate-900/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-xl">

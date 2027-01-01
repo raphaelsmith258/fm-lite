@@ -20,7 +20,7 @@ const TIPS = [
   'Scout before you buy: a player\'s attributes are only exact once your scouts know him well.',
   'Fan mood rises with wins, derbies and good signings, and the board listens to the fans.',
   'Give a half-time team talk that suits the score. The assistant suggests one each match.',
-  'Put your own badges and player photos in Documents\\FM-Lite\\Graphics (FM menu → Graphics).',
+  'Put your own badges and player photos in Documents\\FM-Lite\\Graphics (Game menu → Graphics).',
   'Loan out young players to get them games. They grow faster when they play.',
   'Big moments get their own scene. Win something and lift the trophy yourself.',
 ];

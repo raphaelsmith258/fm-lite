@@ -25,7 +25,7 @@ export default function Welcome3({ blocked, onTry }) {
         <div className="relative bg-gradient-to-br from-emerald-500/25 via-sky-500/10 to-transparent px-6 pb-4 pt-6">
           <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"><X className="h-4 w-4" /></button>
           <div className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-300">Welcome to</div>
-          <div className="mt-1 text-4xl font-black tracking-tight text-white">FM-Lite <span className="text-emerald-400">3.0</span></div>
+          <div className="mt-1 text-4xl font-black tracking-tight text-white">Gaffer <span className="text-emerald-400">3.0</span></div>
           <p className="mt-2 text-sm text-slate-300">The match engine looks brand new. Here's what changed in the 3D view:</p>
         </div>
         <ul className="grid gap-2 px-6 py-4 sm:grid-cols-2">

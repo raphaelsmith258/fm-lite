@@ -1,7 +1,7 @@
 {
   "name": "fm-lite",
-  "productName": "FM-Lite",
-  "version": "3.1.1",
+  "productName": "Gaffer",
+  "version": "3.2.0",
   "description": "FM-Lite football management game",
   "author": "Rafi",
   "main": "electron/main.cjs",
@@ -45,7 +45,7 @@
   },
   "build": {
     "appId": "com.rafi.fmlite",
-    "productName": "FM-Lite",
+    "productName": "Gaffer",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -59,14 +59,15 @@
       "target": [
         "nsis"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "executableName": "FM-Lite"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "FM-Lite",
-      "artifactName": "FM-Lite-Setup-${version}.${ext}"
+      "shortcutName": "Gaffer",
+      "artifactName": "Gaffer-Setup-${version}.${ext}"
     },
     "publish": [
       {

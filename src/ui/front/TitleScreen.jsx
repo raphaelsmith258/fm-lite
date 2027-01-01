@@ -46,13 +46,12 @@ export function StadiumBackdrop({ tint = '#10b981' }) {
   );
 }
 
-/** The FM-Lite wordmark. */
+/** The Gaffer wordmark (3.2; was FM Lite). */
 export function Logo({ size = 'lg' }) {
   const big = size === 'lg';
   return (
     <div className="flex items-end gap-2 select-none">
-      <span className={`font-black italic leading-none tracking-tighter text-transparent ${big ? 'text-7xl sm:text-8xl' : 'text-3xl'}`} style={{ backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #a7f3d0 55%, #10b981 100%)', WebkitBackgroundClip: 'text', backgroundClip: 'text', filter: 'drop-shadow(0 6px 24px rgba(16,185,129,0.35))' }}>FM</span>
-      <span className={`mb-1 font-bold uppercase tracking-[0.35em] text-emerald-200/90 ${big ? 'text-xl sm:text-2xl' : 'text-xs'}`}>Lite</span>
+      <span className={`font-black italic leading-none tracking-tighter text-transparent ${big ? 'text-7xl sm:text-8xl' : 'text-3xl'} pr-2`} style={{ backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #a7f3d0 55%, #10b981 100%)', WebkitBackgroundClip: 'text', backgroundClip: 'text', filter: 'drop-shadow(0 6px 24px rgba(16,185,129,0.35))' }}>Gaffer</span>
     </div>
   );
 }
@@ -87,7 +86,7 @@ function CareerCard({ state }) {
           <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">Career in progress{state.manager && state.manager.profile && state.manager.profile.name ? ` · ${state.manager.profile.name}` : ''}</div>
           <div className="truncate text-xl font-black text-white">{club.name}</div>
           <div className="text-[13px] text-white/75">Season {state.calendar.season} · {gameDate(state.calendar.season, state.calendar.day)}</div>
-          <div className="text-[12.5px] text-white/60">{pos ? `${ordinal(pos)} in the ${DIVISION_NAMES[div]}` : DIVISION_NAMES[div]}{opp ? ` · next: ${opp.name}` : ''}</div>
+          <div className="text-[12.5px] text-white/60">{pos && table.some((r) => r.p > 0) ? `${ordinal(pos)} in the ${DIVISION_NAMES[div]}` : DIVISION_NAMES[div]}{opp ? ` · next: ${opp.name}` : ''}</div>
         </div>
       </div>
     </div>
@@ -123,7 +122,7 @@ export function TitleScreen({ state, onContinue, onNew, onLoad, onImport, cloud,
           <div className="fmt-in" style={{ animationDelay: '.26s' }}><MenuButton primary={!state} icon={PlusCircle} label="New career" sub="Pick a world, a club and make your name" onClick={() => (state ? setAsk(true) : onNew())} testid="title-new" /></div>
           {ask && (
             <div className="fmt-in rounded-xl bg-rose-500/10 p-3 text-[13px] text-rose-100 ring-1 ring-rose-400/40">
-              Start a new career? Your current career is kept only if you've saved it (FM menu → Save, or Export).
+              Start a new career? Your current career is kept only if you've saved it (Game menu → Save, or Export).
               <div className="mt-2 flex gap-2">
                 <button type="button" onClick={onNew} className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-400" data-testid="title-new-confirm">Start a new career</button>
                 <button type="button" onClick={() => setAsk(false)} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-white/20">Cancel</button>

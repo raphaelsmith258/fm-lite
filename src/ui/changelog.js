@@ -5,6 +5,14 @@
 
 export const CHANGELOG = [
   {
+    version: '3.2.0',
+    title: 'FM-Lite is now Gaffer',
+    items: [
+      ['sparkles', 'A new name', 'The game is now called Gaffer: the boss in the dugout. New title screen, window name and desktop shortcut.'],
+      ['clipboard', 'Nothing lost', 'Your careers, saves, settings and custom graphics are exactly where they were, in Documents › FM-Lite.'],
+    ],
+  },
+  {
     version: '3.1.1',
     title: "What's new pop-up",
     items: [

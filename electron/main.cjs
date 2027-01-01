@@ -5,6 +5,8 @@ const path = require('path');
 const fs = require('fs');
 const { SaveStore } = require('./storage.cjs');
 
+// 3.2 rename to Gaffer: files and settings stay where they were, so nothing is lost.
+app.setPath('userData', path.join(app.getPath('appData'), 'FM-Lite'));
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const savesDir = () => path.join(app.getPath('documents'), 'FM-Lite', 'Saves');
@@ -18,10 +20,10 @@ const windowStateFile = () => path.join(app.getPath('userData'), 'window.json');
 const graphicsDir = () => path.join(app.getPath('documents'), 'FM-Lite', 'Graphics');
 const GFX_KINDS = { badges: 'Badges', faces: 'Faces', competitions: 'Competitions' };
 const GFX_EXT = /\.(png|jpe?g|webp|gif|svg)$/i;
-const GFX_README = `FM-Lite graphics folder
+const GFX_README = `Gaffer graphics folder
 =======================
 
-Put your own images here and FM-Lite shows them in the game. Name each file after what it shows:
+Put your own images here and Gaffer shows them in the game. Name each file after what it shows:
 
   Badges\\Manchester United.png        club badges, by club name (as in the game)
   Faces\\Marcus Rashford.png           player faces, by player name
@@ -30,7 +32,7 @@ Put your own images here and FM-Lite shows them in the game. Name each file afte
 PNG, JPG, WEBP, GIF or SVG. Subfolders are fine (graphics packs often use them). Accents and capitals don't matter.
 If two players share a name, add the club: "Danilo (Juventus).png".
 
-After adding files, use FM menu > Graphics > Reload, or restart FM-Lite.
+After adding files, use Game menu > Graphics > Reload, or restart Gaffer.
 These images stay on your PC: they are not part of the game and are never uploaded anywhere.
 `;
 function ensureGraphicsDir() {
@@ -100,7 +102,7 @@ function createWindow() {
     y: st.y,
     minWidth: 1100,
     minHeight: 680,
-    title: 'FM-Lite',
+    title: 'Gaffer',
     backgroundColor: '#020617',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
@@ -145,7 +147,7 @@ function createWindow() {
       { role: 'reload', label: 'Reload' },
     ] },
     { label: 'Help', submenu: [
-      { label: 'About FM-Lite', click: () => dialog.showMessageBox(win, { type: 'info', title: 'FM-Lite', message: `FM-Lite ${app.getVersion()}`, detail: `Your saves are in:\n${dbFile()}\n\nTip: press Alt to show this menu, F11 for full screen.` }) },
+      { label: 'About Gaffer', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Gaffer', message: `Gaffer ${app.getVersion()}`, detail: `Your saves are in:\n${dbFile()}\n\nTip: press Alt to show this menu, F11 for full screen.` }) },
     ] },
   ]);
   Menu.setApplicationMenu(menu);
@@ -167,7 +169,7 @@ ipcMain.handle('fm:open-graphics-folder', () => { ensureGraphicsDir(); return sh
 ipcMain.handle('fm:save-file-dialog', async (e, filename, text) => {
   ensureDir(exportsDir());
   const win = BrowserWindow.fromWebContents(e.sender);
-  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(exportsDir(), filename), filters: [{ name: 'FM-Lite file', extensions: ['json'] }] });
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(exportsDir(), filename), filters: [{ name: 'Gaffer file', extensions: ['json'] }] });
   if (r.canceled || !r.filePath) return 'declined';
   try { fs.writeFileSync(r.filePath, text, 'utf8'); return 'saved'; } catch (err) { return 'failed'; }
 });
@@ -201,9 +203,9 @@ function startAutoUpdates() {
       buttons: ['Restart and update', 'Later'],
       defaultId: 0,
       cancelId: 1,
-      title: 'FM-Lite update',
-      message: `FM-Lite ${info.version} is ready`,
-      detail: 'Restart now to use the new version, or it will be installed the next time you close FM-Lite. Your saves are kept.',
+      title: 'Gaffer update',
+      message: `Gaffer ${info.version} is ready`,
+      detail: 'Restart now to use the new version, or it will be installed the next time you close Gaffer. Your saves are kept.',
     });
     if (response === 0) setImmediate(() => autoUpdater.quitAndInstall());
   });

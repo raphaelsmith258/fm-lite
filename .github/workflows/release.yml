@@ -45,6 +45,6 @@ jobs:
         run: |
           v=${{ steps.check.outputs.version }}
           ls release
-          gh release create "v$v" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FM-Lite $v" \
-            --notes "Download FM-Lite-Setup-$v.exe and run it. Installed copies update themselves." \
-            "release/FM-Lite-Setup-$v.exe" "release/FM-Lite-Setup-$v.exe.blockmap" release/latest.yml
+          gh release create "v$v" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Gaffer $v" \
+            --notes "Download Gaffer-Setup-$v.exe and run it. Installed copies update themselves." \
+            "release/Gaffer-Setup-$v.exe" "release/Gaffer-Setup-$v.exe.blockmap" release/latest.yml

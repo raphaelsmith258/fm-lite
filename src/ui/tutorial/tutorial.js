@@ -25,7 +25,7 @@ export function resetTips() { const t = read(); t.seen = {}; t.tips = true; writ
 
 /** The guided tour: each step points at an element with data-tour="…". */
 export const TOUR = [
-  { target: null, title: 'Welcome to FM-Lite', text: 'You\'re the manager now. This quick tour shows where everything is. It takes under a minute, and you can replay it any time from the ? button.' },
+  { target: null, title: 'Welcome to Gaffer', text: 'You\'re the manager now. This quick tour shows where everything is. It takes under a minute, and you can replay it any time from the ? button.' },
   { target: 'nav', title: 'Six sections', text: 'Portal, Squad, Tactics, Recruitment, Training and Club. Hover or click one to see its pages. The bar underneath lists the pages of the section you\'re in.' },
   { target: 'continue', title: 'Continue', text: 'This moves the game on. Days pass until something needs you: a match, a message that needs a reply, or a transfer deadline. On matchday it becomes Play Match.' },
   { target: 'messages', title: 'Your inbox', text: 'The board, your staff, agents and the press all write here. Messages marked "needs a reply" wait for your decision.' },

@@ -261,7 +261,7 @@ export async function exportDatabaseXlsx(state) {
     playerRows.push([c.name, p.name, p.age, p.dpos ? dposLabel(p.dpos) : p.position, (p.alt || []).map(dposLabel).join(' '), p.nation && NATIONS[p.nation] ? NATIONS[p.nation].name : '', p.ovr, p.potential, ...ATTRS.map(([k]) => p.attributes[k])].map((v) => ({ value: v })));
   }));
   const readme = [
-    ['FM-Lite database'], [''],
+    ['Gaffer database'], [''],
     ['Edit the Clubs and Players sheets, save as .xlsx, then load the file:'],
     ['• New career: club selection screen → Load database'],
     ['• Running game: Editor → Import database'], [''],

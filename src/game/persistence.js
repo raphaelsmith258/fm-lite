@@ -212,7 +212,7 @@ export const Persistence = {
   },
   deserialize(text) {
     const parsed = JSON.parse(text);
-    if (!parsed || parsed.app !== 'fm-lite' || !parsed.state || !parsed.state.clubs) throw new Error('This file is not an FM-Lite save.');
+    if (!parsed || parsed.app !== 'fm-lite' || !parsed.state || !parsed.state.clubs) throw new Error('This file is not a Gaffer save.');
     // 2.52: a version that isn't a whole number (e.g. a hand-edited "2.52") must not loop forever in migrateState.
     const from = Math.max(1, Math.min(CONFIG.STATE_VERSION, parseInt(parsed.version, 10) || 1));
     return migrateState(parsed.state, from);

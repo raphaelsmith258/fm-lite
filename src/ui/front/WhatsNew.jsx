@@ -40,7 +40,7 @@ export default function WhatsNew({ blocked }) {
         <div className="relative shrink-0 bg-gradient-to-br from-emerald-500/25 via-sky-500/10 to-transparent px-6 pb-4 pt-6">
           <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"><X className="h-4 w-4" /></button>
           <div className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-300">What's new</div>
-          <div className="mt-1 text-3xl font-black tracking-tight text-white">FM-Lite <span className="text-emerald-400">{CURRENT}</span></div>
+          <div className="mt-1 text-3xl font-black tracking-tight text-white">Gaffer <span className="text-emerald-400">{CURRENT}</span></div>
           {shown.length > 1 && <p className="mt-1 text-sm text-slate-300">Here's everything since you last played.</p>}
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">

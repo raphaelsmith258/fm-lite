@@ -1307,7 +1307,7 @@ export function messageSender(state, msg) {
     case 'finance': case 'facilities': return { name: 'Club Secretary', role: '' };
     case 'board': return { name: 'Chairman', role: '' };
     case 'press': return { name: 'Media Officer', role: '' };
-    case 'news': return { name: 'FM-Lite News', role: '' };
+    case 'news': return { name: 'Gaffer News', role: '' };
     case 'cup': return { name: 'Competitions', role: '' };
     case 'achievement': return { name: 'Club Historian', role: '' };
     default: return nm(st.assistant, 'Assistant Manager');
