@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    version: '3.2.1',
+    title: 'New Gaffer icon',
+    items: [
+      ['sparkles', 'A new icon', 'The app, taskbar and shortcuts now show the Gaffer "G" instead of the old pitch icon.'],
+    ],
+  },
+  {
     version: '3.2.0',
     title: 'FM-Lite is now Gaffer',
     items: [
