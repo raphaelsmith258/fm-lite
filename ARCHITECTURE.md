@@ -978,9 +978,10 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - `ui/changelog.js` holds player-facing notes per version (newest first). **Every release adds an entry at the top.** `ui/front/WhatsNew.jsx` shows, once per computer, every entry newer than `localStorage['fmlite.lastVersion']` (up to 6); a player upgrading from before 3.1.1 sees the latest two; a brand-new player (no tutorial or 3.0 card seen) sees nothing. Waits for the 3.0 card, live matches, the title screen and pre-match. Game menu › What's new reopens it (`fmlite:whatsnew` event).
 
 
-### 3.2.0–3.2.1 — Gaffer
+### 3.2.0–3.2.2 — Gaffer
 - Renamed FM-Lite → Gaffer for everything visible (productName, window, installer `Gaffer-Setup-x.y.z.exe`, shortcut, title wordmark, texts). Kept on purpose: package name `fm-lite`, appId `com.rafi.fmlite`, `win.executableName` `FM-Lite` (the updater relaunches the same exe), install folder, Documents\FM-Lite (saves, graphics), save/DB formats, `fmlite.*` storage keys, GitHub repo. `main.cjs` sets userData to %APPDATA%\FM-Lite before the single-instance lock so settings survive. Silent updates don't add the new "Gaffer" shortcut; a fresh install does.
 - 3.2.1: new icon (`build/icon.png`, italic gradient "G" on a dark pitch tile), also `public/favicon.png`.
+- 3.2.2: icon is now a neon blue "G" on a pitch (centre circle, vertical halfway line). Windows uses `build/icon.ico`, whose 16–48 px sizes are drawn bolder without the pitch lines; `build/icon.png`, `icon-256.png` and `public/favicon.png` match.
 
 ## Saves
 

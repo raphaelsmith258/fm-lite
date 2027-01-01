@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    version: '3.2.2',
+    title: 'Glowing blue icon',
+    items: [
+      ['sparkles', 'A new look', 'The Gaffer "G" is now glowing blue, drawn as the centre circle with the halfway line running through it.'],
+    ],
+  },
+  {
     version: '3.2.1',
     title: 'New Gaffer icon',
     items: [
