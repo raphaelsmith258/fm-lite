@@ -924,8 +924,13 @@ export const MODULES = [
         }
         if (p.injuryDays > 0) {
           p.injuryDays -= 1;
-          if (p.injuryDays === 0 && p.clubId === d.userClubId) {
-            pushInbox(d, { category: 'medical', title: `${p.name} is fit again`, body: `The medical team has cleared ${p.name} to return to full training. He is available for selection.` });
+          p.injuredFor = (p.injuredFor || 0) + 1; // 3.2.3: days out, for the "fit again" message
+          if (p.injuryDays === 0) {
+            if (p.clubId === d.userClubId) {
+              const out = p.injuredFor;
+              pushInbox(d, { category: 'medical', title: `${p.name} is fit again`, body: `The medical team has cleared ${p.name} to return to full training after ${out} ${out === 1 ? 'day' : 'days'} out. He is available for selection, though he may need a game or two to get his sharpness back.`, ref: { playerId: p.id, back: true, days: out } });
+            }
+            delete p.injuredFor;
           }
         }
       });

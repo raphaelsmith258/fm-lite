@@ -114,7 +114,8 @@ export function assistantAdvice(s) {
 export function staffApproach(d, person, club) {
   if (!person || !club || person.clubId !== d.userClubId) return false;
   const fee = staffCompensation(person);
-  const wage = Math.round(staffDemand(person, person.role, club) * traitFx.wage(person) / M(50)) * M(50);
+  // 3.2.3: nobody moves for less money: at least 15% more than he earns now
+  const wage = Math.round(Math.max(staffDemand(person, person.role, club) * traitFx.wage(person), person.wage * 1.15) / M(50)) * M(50);
   pushInbox(d, {
     id: `msg_staffap_${d.calendar.season}_${d.calendar.day}_${person.id}`,
     category: 'board', title: `${club.name} want ${person.name}`,
@@ -177,9 +178,15 @@ export function weeklyStaffApproaches(d) {
   if (pending) return;
   staffOf(d, user.id).filter((p) => roleRating(p, p.role) >= 13).some((p) => {
     if (hashUnit(`${p.id}:${d.calendar.season}:${d.calendar.day}:ap`) > 0.015 * traitFx.poach(p)) return false;
-    const suitors = Object.values(d.clubs).filter((c) => c.id !== user.id && c.reputation >= user.reputation + 6).sort((a, b) => b.reputation - a.reputation);
+    // 3.2.3: a realistic step up (not the world's biggest clubs), and only clubs he'd actually improve
+    const mine = roleRating(p, p.role);
+    const suitors = Object.values(d.clubs).filter((c) => {
+      if (c.id === user.id || c.reputation < user.reputation + 6 || c.reputation > user.reputation + 22) return false;
+      const theirs = staffInRole(d, c.id, p.role)[0];
+      return !theirs || roleRating(theirs, p.role) < mine;
+    }).sort((a, b) => a.reputation - b.reputation);
     if (!suitors.length) return false;
-    const club = suitors[Math.floor(hashUnit(`${p.id}:${d.calendar.day}:club`) * Math.min(5, suitors.length))];
+    const club = suitors[Math.floor(hashUnit(`${p.id}:${d.calendar.day}:club`) * Math.min(8, suitors.length))];
     return staffApproach(d, p, club);
   });
 }

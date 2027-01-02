@@ -3,7 +3,7 @@ import { Crest, Face } from '../graphics.jsx';
 import { Activity, ArrowUpRight, BookmarkPlus, Briefcase, Calendar, Check, ChevronRight, ClipboardList, Crosshair, Dumbbell, FileSignature, GraduationCap, HandCoins, Handshake, HeartPulse, Landmark, Layers, Lightbulb, Mail, Medal, Play, Repeat, Shield, SkipForward, Smile, Sparkles, Telescope, Trophy, Users, Wallet, X } from 'lucide-react';
 import { MatchBoxScore } from '../panels/Stats.jsx';
 import { useMemo, useRef, useState } from 'react';
-import { DIVISION_NAMES, NATIONS, SQUAD_ROLES, divShort } from '../../game/config.js';
+import { DIVISION_NAMES, NATIONS, SQUAD_ROLES, divShort, sharpOf, sharpTier } from '../../game/config.js';
 import { boardExpectation } from '../../game/factories.js';
 import { instantSaleFee, sellOnPctFor } from '../../game/reducer.js';
 import { allFixtures, clubDivision, computeTable, fixtureLabel, getNextUserFixture, getRecentResults, getSquad, getTodayUserFixture, getUserClub, getWageBill, isKnown, isSeasonOver, resultLetter, cupName } from '../../game/selectors.js';
@@ -285,7 +285,15 @@ export function MessageDetail({ msg, state, dispatch, ui }) {
       ]} />
     );
   } else if (msg.category === 'medical' && p) {
-    breakdown = <BreakdownTable title="Medical" rows={[['Expected time out', `${(msg.ref && msg.ref.days) || (/(\d+) days?/.exec(msg.body) || [])[1] || '?'} days`, 'text-rose-300'], ['Currently', p.injuryDays > 0 ? `Injured (${p.injuryDays}d left)` : 'Fit again', p.injuryDays > 0 ? 'text-rose-300' : 'text-emerald-300'], ['Fitness', `${Math.round(p.fitness)}%`]]} />;
+    // 3.2.3: a "fit again" note shows how long he was out and his sharpness; an injury note the expected time out (only when known)
+    const days = (msg.ref && msg.ref.days) || Number((/(\d+) days?/.exec(msg.body) || [])[1]) || null;
+    const back = (msg.ref && msg.ref.back) || /fit again/i.test(msg.title);
+    const rows = [];
+    if (days) rows.push(back ? ['Time out', `${days} ${days === 1 ? 'day' : 'days'}`] : ['Expected time out', `${days} ${days === 1 ? 'day' : 'days'}`, 'text-rose-300']);
+    rows.push(['Currently', p.injuryDays > 0 ? `Injured (${p.injuryDays}d left)` : 'Fit', p.injuryDays > 0 ? 'text-rose-300' : 'text-emerald-300']);
+    rows.push(['Fitness', `${Math.round(p.fitness)}%`]);
+    if (back) { const sh = sharpOf(p); const [lab, , tone] = sharpTier(sh); rows.push(['Match sharpness', `${Math.round(sh)}% · ${lab}`, tone]); }
+    breakdown = <BreakdownTable title="Medical" rows={rows} />;
   }
 
   return (

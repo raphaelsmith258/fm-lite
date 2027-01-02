@@ -154,7 +154,7 @@ export function completeUserSigning(d, playerId, deal, terms = null) {
     target.wage = round50(terms.wage);
     target.contractYears = terms.years;
     target.squadRole = terms.role;
-    target.contract = { ...defaultContract(), lastOfferSeason: d.calendar.season, lastOfferDay: d.calendar.day };
+    target.contract = { ...defaultContract(), lastOfferSeason: d.calendar.season, lastOfferDay: d.calendar.day, signedSeason: d.calendar.season };
     const club = getUserClub(d);
     club.budget -= (terms.bonus || 0) + (terms.agentFee || 0);
     book(d, 'transfersOut', -((terms.bonus || 0) + (terms.agentFee || 0)));

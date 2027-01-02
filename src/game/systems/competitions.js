@@ -7,7 +7,7 @@ import { CONFIG, DIVISION_NAMES, FACILITIES, TICKET_PRICES, divBelow, divNation,
 import { clubsInDivision } from '../factories.js';
 import { allFixtures, clubDivision, computeTable, cupActive, getNextUserFixture, getRecentResults, getSquad, getUserClub, involves, playingClubId, resultLetter, userDivision, userLoanees, cupName } from '../selectors.js';
 import { changeGrudge } from './fun.js';
-import { pushInbox } from './scouting.js';
+import { isFreshDeal, pushInbox } from './scouting.js';
 import { addPressTopics, followUpFor, pressPack, reporterFor } from './pressPack.js';
 import { clamp, formatMoney, gameDate, ordinal, pick, rand, round1k, uid } from '../utils.js';
 
@@ -253,7 +253,7 @@ export function buildPressQuestions(d, phase, fixture) {
     A("He has to prove himself, like everyone else.", 'Demanding', 'Squad stays competitive', { squad: 1 }),
     A("The loan is doing exactly what we hoped.", 'Calm', 'Board pleased', { board: 1 }),
   ]));
-  const expiring = choose(squad.filter((p) => p.contractYears <= 1 && p.ovr >= 60).sort((a, b) => b.ovr - a.ovr));
+  const expiring = choose(squad.filter((p) => p.contractYears <= 1 && p.ovr >= 60 && !isFreshDeal(d, p) && p.age < 33).sort((a, b) => b.ovr - a.ovr)); // 3.2.3
   if (expiring && T('contract', expiring.id)) addExtra(1.5, () => q(`${expiring.name}'s contract is running down. Will he sign a new deal?`, [
     A("We want him to stay. Talks will happen.", 'Committed', `${firstName(expiring)} feels wanted`, { player: { pid: expiring.id, delta: 5 } }),
     A("We'll see. Nobody is guaranteed a contract.", 'Hard-nosed', `Board approves; ${firstName(expiring)} unsettled`, { player: { pid: expiring.id, delta: -4 }, board: 1 }),

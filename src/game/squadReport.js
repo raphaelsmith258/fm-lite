@@ -8,7 +8,7 @@ import { clubsInDivision, prospectRange } from './factories.js';
 import { instantSaleFee } from './reducer.js';
 import { askingPriceFor, estimateRange, getSquad, getUserClub, getWageBill, isAvailable, isKnown, userDivision, userLoanees } from './selectors.js';
 import { seasonalDecline, vetStartAge } from './systems/aiSquads.js';
-import { clubRoles, isKeyPlayer } from './systems/scouting.js';
+import { clubRoles, isFreshDeal, isKeyPlayer } from './systems/scouting.js';
 import { formatMoney } from './utils.js';
 
 
@@ -174,7 +174,7 @@ export function buildSquadReport(s) {
       add({ severity: 'high', category: 'Contracts', title: `${p.name} has asked to leave`, detail: `${p.name} (${p.ovr} OVR, ${role}) handed in a transfer request. Offer an improved deal now, or cash in before his value drops.`, actions: [{ label: 'Open contract talks', kind: 'contract', payload: p.id }, { label: `Sell now (${formatMoney(instantSaleFee(p))})`, kind: 'sell', payload: p.id }] });
     } else if (p.contract.status === 'demanding') {
       add({ severity: important ? 'high' : 'medium', category: 'Contracts', title: `${p.name} wants a new deal`, detail: `He has been waiting ${p.contract.unhappyWeeks} week${p.contract.unhappyWeeks === 1 ? '' : 's'}. After ${CONFIG.CONTRACT_UNHAPPY_WEEKS} he will hand in a transfer request.${p.contract.demandWage ? ` His agent mentioned around ${formatMoney(p.contract.demandWage)}/week.` : ''}`, actions: [{ label: 'Open contract talks', kind: 'contract', payload: p.id }] });
-    } else if (p.contractYears <= 1 && important) {
+    } else if (p.contractYears <= 1 && important && !isFreshDeal(s, p) && p.age < 33) { // 3.2.3: not just-signed deals or veterans on rolling one-year deals
       add({ severity: 'medium', category: 'Contracts', title: `Renew ${p.name} before his final year bites`, detail: `${p.name} (${p.ovr} OVR, ${role}) has ${p.contractYears} year left. Players in their final year get anxious and their morale drops. Offering an extension now keeps him settled.`, actions: [{ label: 'Open contract talks', kind: 'contract', payload: p.id }] });
     }
   });

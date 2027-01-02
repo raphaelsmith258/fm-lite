@@ -983,6 +983,13 @@ All in `engine/tactics.js`; nothing changes a match unless the user uses it (bot
 - 3.2.1: new icon (`build/icon.png`, italic gradient "G" on a dark pitch tile), also `public/favicon.png`.
 - 3.2.2: icon is now a neon blue "G" on a pitch (centre circle, vertical halfway line). Windows uses `build/icon.ico`, whose 16–48 px sizes are drawn bolder without the pitch lines; `build/icon.png`, `icon-256.png` and `public/favicon.png` match.
 
+
+### 3.2.3 — contracts, woodwork, medical, staff
+- `isFreshDeal` (contract `signedSeason` this season, or joined this season): no final-year anxiety, demands, underpaid complaints, assistant renewal advice or press question. Assistant and press also skip 33+ on rolling deals. `preferredYears` is 1 from 34.
+- Woodwork (`matchDirector`, display only): 6% of big-chance misses, 2.5% of others (was 35% of all misses).
+- "Fit again" messages carry `ref.days`/`back` (tracked in `p.injuredFor`); the medical panel shows time out and sharpness and never "? days".
+- Staff approaches: suitors are 6–22 reputation above you and must improve on their own staff in that role; the offer is at least +15% on his current wage.
+
 ## Saves
 
 - **Browser version:** saves go in the browser's localStorage, as before.

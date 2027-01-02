@@ -505,8 +505,10 @@ export function clubRoles(s, clubId) {
   return roles;
 }
 // 3.0.5: a 75+ player only counts as key if he's also in the first XI by rank; in a real-player world a whole squad is 75+.
+/** 3.2.3: signed or renewed this season (incl. joining): he knew how long the deal was, so no final-year worries yet. */
+export const isFreshDeal = (d, p) => !!((p.contract && p.contract.signedSeason === d.calendar.season) || (p.lastTransfer && p.lastTransfer.season === d.calendar.season));
 export const isKeyPlayer = (p, role) => role === 'Key Player' || (role === 'First Team' && p.ovr >= 75);
-export const preferredYears = (p) => (p.age <= 23 ? 5 : p.age <= 28 ? 4 : p.age <= 31 ? 3 : 2);
+export const preferredYears = (p) => (p.age <= 23 ? 5 : p.age <= 28 ? 4 : p.age <= 31 ? 3 : p.age <= 33 ? 2 : 1); // 3.2.3: 34+ take a year at a time
 export const recentlyOffered = (s, p) => p.contract.lastOfferSeason === s.calendar.season && s.calendar.day - p.contract.lastOfferDay <= 28;
 
 /** What a player believes he is worth per week: Overall, age and recent form. */
@@ -533,8 +535,8 @@ export function weeklyContractReview(d) {
   getSquad(d, d.userClubId).forEach((p) => {
     if (p.loanIn) return; // 2.19: borrowed players' contracts are their club's business
     const c = p.contract;
-    const finalYear = p.contractYears <= 1;
-    const underpaid = p.wage < fairWage(p) * 0.75;
+    const finalYear = p.contractYears <= 1 && !isFreshDeal(d, p); // 3.2.3
+    const underpaid = p.wage < fairWage(p) * 0.75 && !isFreshDeal(d, p); // 3.2.3: he only just agreed this wage
     if (finalYear && c.status !== 'transferRequest' && !recentlyOffered(d, p)) p.morale = Math.min(p.morale, 44); // anxious
     if (c.status === 'content' && (underpaid || finalYear)) {
       c.status = 'demanding';
@@ -559,7 +561,7 @@ export function weeklyContractReview(d) {
     pushInbox(d, {
       category: 'contract',
       title: `${p.name} wants a new contract`,
-      body: `${why}\n\nHis agent is looking for roughly ${formatMoney(p.contract.demandWage)}/week over ${preferredYears(p)} years. Leave him waiting too long and he may hand in a transfer request.`,
+      body: `${why}\n\nHis agent is looking for roughly ${formatMoney(p.contract.demandWage)}/week over ${preferredYears(p)} ${preferredYears(p) === 1 ? 'year' : 'years'}. Leave him waiting too long and he may hand in a transfer request.`,
       action: { kind: 'contractDemand', playerId: p.id },
     });
   } else if (asks.length > 1) {

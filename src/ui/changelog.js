@@ -5,6 +5,16 @@
 
 export const CHANGELOG = [
   {
+    version: '3.2.3',
+    title: 'Contracts, woodwork and staff fixes',
+    items: [
+      ['clipboard', 'No contract nagging after a new deal', "Sign or renew someone on a short deal and nobody asks about it running out that season. Players 34+ are happy with one-year deals, and the assistant no longer chases veterans' renewals."],
+      ['gauge', 'Realistic woodwork', 'Shots hit the post about as often as in real football (under once a game), instead of on 35% of misses.'],
+      ['list', 'Clearer "fit again" messages', 'They show how long the player was out and his match sharpness, instead of "? days".'],
+      ['users', 'Sensible staff moves', 'Only clubs a realistic step up come for your staff, and they always offer a pay rise.'],
+    ],
+  },
+  {
     version: '3.2.2',
     title: 'Glowing blue icon',
     items: [

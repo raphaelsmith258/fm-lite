@@ -276,7 +276,8 @@ export function shotSteps(v, m, e, shooterKey) {
       );
     }
   } else {
-    const post = !e.penalty && Math.random() < 0.35;
+    // 3.2.3: real football sees ~0.65 woodwork hits a game; the engine makes ~18 misses, so 6% of big chances and 2.5% of the rest (was 35% of every miss)
+    const post = !e.penalty && Math.random() < (e.bigChance || (e.shot && e.shot.xg >= 0.3) ? 0.06 : 0.025);
     if (gkKey) steps.push({ t: 'dive', key: gkKey, x: lineX, y: 0.5 + corner * rand(0.2, 0.7) * GOAL_HALF });
     if (post) {
       steps.push(

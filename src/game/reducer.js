@@ -1003,7 +1003,7 @@ export const ACTIONS = {
         pl.wage = round50(wage);
         pl.contractYears = years;
         pl.squadRole = role;
-        pl.contract = { ...defaultContract(), lastOfferSeason: season, lastOfferDay: day };
+        pl.contract = { ...defaultContract(), lastOfferSeason: season, lastOfferDay: day, signedSeason: season }; // 3.2.3: signedSeason
         pl.morale = clamp(pl.morale + 10, 1, 100);
         pl.value = calcMarketValue(pl);
         pushInbox(d, { category: 'contract', title: `${pl.name} signs a new contract`, body: `${pl.name} has agreed a ${years}-year deal worth ${formatMoney(pl.wage)}/week as a ${role}.` });
